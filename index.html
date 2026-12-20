@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070d16">
+<title>Illume</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235cc3ff' d='M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3C/svg%3E">
+<script>if (sessionStorage.vista) document.documentElement.classList.add('volta')</script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="fundo" aria-hidden="true"><i></i></div>
+<header>
+  <button type="button" class="marca" data-a="inicio" title="Ir para o início"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg><span>Illume</span></button>
+  <nav id="abas" aria-label="Páginas"></nav>
+  <div id="acoes"></div>
+</header>
+<main>
+<div id="faixa"></div>
+<div id="tela"></div>
+</main>
+<div id="balao" role="dialog" aria-label="Detalhes da peça" hidden></div>
+<div id="recado" role="status" hidden></div>
+<dialog id="janela"></dialog>
+<div id="palco" class="p-abrir"><div class="ceu"></div><div class="caixa"><svg class="astro" viewBox="-60 -60 120 120" aria-hidden="true"><circle class="anel" r="46" pathLength="1"/><path class="estrela" pathLength="1" d="M0-40L9-9 40 0 9 9 0 40-9 9-40 0-9-9z"/></svg><b>Illume</b></div></div>
+<script>
+// o programa que está rodando é de antes da última atualização: ele ainda não conhece os arquivos novos
+function velho() { document.documentElement.classList.remove('volta'); document.querySelector('#palco .caixa').innerHTML = '<h1>O Illume foi atualizado</h1><p class="lema">Feche a janela preta e abra o programa de novo.</p>' }
+</script>
+<script src="/topo.js" onerror="velho()"></script>
+<script src="/builds.js" onerror="velho()"></script>
+<script src="/dano.js" onerror="velho()"></script>
+<script src="/dps.js" onerror="velho()"></script>
+<script src="/app.js"></script>
+</body>
+</html>
