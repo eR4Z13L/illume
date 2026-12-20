@@ -1,0 +1,44 @@
+name: Abre num Windows limpo
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  abrir:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.14', 'nenhum']
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.python != 'nenhum'
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Baixar o ZIP, extrair, abrir e conferir
+        shell: pwsh
+        run: |
+          $pasta = "$env:RUNNER_TEMP\Pasta do João\Illume"
+          git archive --format=zip -o "$env:RUNNER_TEMP\illume.zip" HEAD
+          Expand-Archive "$env:RUNNER_TEMP\illume.zip" $pasta
+          Set-Location $pasta
+          if ('${{ matrix.python }}' -eq 'nenhum') {
+            $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'python' }) -join ';'
+            Get-Command python, py -All -ErrorAction SilentlyContinue | ForEach-Object { Rename-Item $_.Source "$($_.Name).fora" }
+            Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*", "$env:ProgramFiles\Python3*" -Directory -ErrorAction SilentlyContinue | Rename-Item -NewName { "fora-$($_.Name)" }
+            if (Get-Command python, py -ErrorAction SilentlyContinue) { throw 'ainda ha Python nesta maquina: o teste nao vale' }
+          }
+          Set-Content teclas.txt 'S'
+          $p = Start-Process cmd -ArgumentList '/c "".\Abrir Illume.cmd" --sem-abrir"' -PassThru -RedirectStandardInput teclas.txt -RedirectStandardOutput saida.txt -RedirectStandardError erro.txt
+          $ok = $false
+          foreach ($i in 1..300) {
+            try { Invoke-WebRequest http://127.0.0.1:8777/ -UseBasicParsing | Out-Null; $ok = $true; break } catch { if ($p.HasExited) { break }; Start-Sleep 2 }
+          }
+          Get-Content saida.txt, erro.txt
+          if (-not $ok) { throw 'nao abriu' }
+          if (-not (Test-Path .venv\Scripts\python.exe)) { throw 'nao baixou nada: o teste nao vale' }
+          .venv\Scripts\python.exe -X utf8 .github\testar.py
+          $saiu = $LASTEXITCODE
+          taskkill /pid $p.Id /t /f | Out-Null
+          exit $saiu

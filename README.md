@@ -1,0 +1,31 @@
+# Illume
+
+Site que roda no seu PC e mostra o próximo passo do seu personagem em Aion 2 Global: equipamento, soul bind, Arcanas, skills, Daevanion, ranking e uma calculadora de DPS (por enquanto, só Assassin).
+
+## Como abrir (Windows)
+
+1. Aqui no GitHub, clique em **Code** e depois em **Download ZIP**.
+2. Clique com o botão direito no arquivo baixado e escolha **Extrair Tudo**.
+3. Na pasta extraída, dê dois cliques em **Abrir Illume**.
+4. Se o Windows avisar que protegeu o PC, clique em **Mais informações** e depois em **Executar assim mesmo**.
+
+Na primeira vez ele baixa o que falta (uns 50 MB). Se você não tiver o Python, ele oferece instalar.
+
+O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Feche-a para desligar.
+
+## Bom saber
+
+- **Seus dados ficam com você.** O programa só lê a página pública do jogo e os rankings. Personagens, builds e metas ficam salvos no seu navegador.
+- **Não mexe no jogo.** Ele não lê nem altera nada dentro do Aion 2.
+- **Lutas gravadas (opcional).** Quem usa o medidor Aion2Dps vê a própria barra e a média real de DPS ao lado da estimativa.
+- **Para atualizar:** baixe o ZIP de novo e abra a versão nova. O que você salvou continua.
+
+## Para quem for mexer
+
+`coletar.py`, `coreia.py`, `daelideres.py` e `nomes.py` só refazem os arquivos de `dados/`. Para usar o site, ninguém precisa deles.
+
+## Fontes
+
+Personagens: site oficial do Aion 2. Rankings e chances: [MetaBot.gg](https://metabot.gg/en/aion-2), [Cielui](https://cielui.com/ranking), [Kisk](https://kisk.app/scoring) e [GameWith](https://gamewith.ai/aion2/en). Danos por nível: projeto aberto Aion-2-tools.
+
+Projeto de fã, sem ligação com a NCSOFT. Imagens e nomes do jogo pertencem a ela.
