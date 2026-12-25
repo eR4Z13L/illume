@@ -26,6 +26,8 @@ function diferencas(a, b) {
     const texto = q => contar(l.filter(q).map(n => n.ef[0] || n.nome)).map(([n, v]) => v > 1 ? `${v}× ${n}` : n).join(', '), sai = texto(n => A.has(n.id) && !N.has(n.id)), entra = texto(n => N.has(n.id) && !A.has(n.id));
     if (sai || entra) add('dae:' + t, `Daevanion · ${((D && D.tabuleiros) || {})[t] || t}`, sai, entra);
   }
+  const [antes, agora] = [a, b].map(x => { const f = x.perfil && x.perfil.faccao; return f ? lerPantheon(x, f) : null });
+  if (antes && agora) for (const t in agora.por) { const texto = p => Object.entries(p.por[t]).map(([g, v]) => `${g} ${v}`).join(', '); if (texto(antes) != texto(agora)) add('pan:' + t, 'Pantheon · ' + TIPOS_PAN[t][0], antes.colosso && t == 'colosso' ? antes.colosso.n : texto(antes), agora.colosso && t == 'colosso' ? agora.colosso.n : texto(agora)) }
   return r;
 }
 /* um aviso curto no canto, para o que deu certo sem mudar de página */
@@ -44,7 +46,7 @@ async function atualizar(manual = false) {
   const de = perfil.c, outro = base == 'jogador' && jogador && jogador.c && !coreano() ? jogador : null, antes = D && !coreano() ? missoes().L : [], mudou = {}; let pausa = CADA;
   const uma = async (q, c, chegou) => {
     L[q] = {...L[q], lendo: true, erro: '', n: null};
-    try { const j = await json('/api/personagem', {c: c.c, s: c.s, r: c.r}); if (!perfil || de != perfil.c) return; artes(j.itens); mudou[q] = chegou(j); L[q] = {quando: Date.now(), n: mudou[q] && mudou[q].length} }
+    try { const j = await json('api/personagem', {c: c.c, s: c.s, r: c.r}); if (!perfil || de != perfil.c) return; artes(j.itens); mudou[q] = chegou(j); L[q] = {quando: Date.now(), n: mudou[q] && mudou[q].length} }
     catch (e) { if (!perfil || de != perfil.c) return; if (e.limite) pausa = ESPERA_LIMITE; L[q] = {...L[q], lendo: false, erro: e.message} }
     desenhar();
   };
@@ -67,7 +69,7 @@ function relogio() {
 }
 
 /* ---------- avisos do que mudou ---------- */
-const umaMudanca = (m, extra = '') => `<div class="muda">${m.img ? `<img src="${esc(m.img)}" alt="">` : `<i>${icone(m.k.startsWith('dae') ? 'Daevanion' : 'Personagem')}</i>`}<div><b>${esc(m.o)}</b>${typeof extra == 'string' ? extra : ''}<span><span class="de">${esc(m.de)}</span>${SETA}<span class="para">${esc(m.para)}</span></span></div></div>`;
+const umaMudanca = (m, extra = '') => `<div class="muda">${m.img ? `<img src="${esc(m.img)}" alt="">` : `<i>${icone(m.k.startsWith('dae') ? 'Daevanion' : m.k.startsWith('pan') ? 'Pantheon' : 'Personagem')}</i>`}<div><b>${esc(m.o)}</b>${typeof extra == 'string' ? extra : ''}<span><span class="de">${esc(m.de)}</span>${SETA}<span class="para">${esc(m.para)}</span></span></div></div>`;
 const quantas = n => `${n} mudança${n > 1 ? 's' : ''}`;
 function contarNovidades(manual, mudou) {
   const quem = [['eu', D && D.perfil.nome], ['meta', jogador && jogador.nome]].filter(([q]) => q in mudou || L[q].erro && manual), total = soma(quem.map(([q]) => (mudou[q] || []).length)); if (!quem.length || (!manual && !total)) return;
@@ -77,7 +79,7 @@ function contarNovidades(manual, mudou) {
 }
 
 /* ---------- cabeçalho: páginas por assunto, e quem está sendo comparado com quem ---------- */
-const GRUPOS = [['', ['Início']], ['O que fazer', ['Objetivos', 'Builds']], ['Seu personagem', ['Personagem', 'Equipamento', 'Arcanas', 'Skills', 'Daevanion']], ['Outros jogadores', ['Ranking']]], NOME_ABA = {Personagem: 'Visão geral'};
+const GRUPOS = [['', ['Início']], ['O que fazer', ['Objetivos', 'Builds']], ['Seu personagem', ['Personagem', 'Equipamento', 'Arcanas', 'Skills', 'Daevanion', 'Pantheon']], ['Outros jogadores', ['Ranking']]], NOME_ABA = {Personagem: 'Visão geral'};
 const telaAbas = () => GRUPOS.map(([g, l]) => [g, l.filter(t => abasVisiveis().includes(t))]).filter(x => x[1].length).map(([g, l]) => `<div class="grupo" role="group" aria-label="${g || 'Início'}"><small>${g == 'Seu personagem' && visita() ? 'Perfil aberto' : g}</small><div>${l.map(t => bt('aba', t, icone(t) + (NOME_ABA[t] || t), t == aba ? 'sel' : '', t == aba ? 'aria-current="page"' : '')).join('')}</div></div>`).join('');
 const telaAcoes = () => !perfil ? bt('boasVindas', '', 'Escolher personagem', 'mini') : `<div class="atualiza ${auto ? 'ligado' : ''}"><button type="button" data-a="atualizar" ${lendo ? 'disabled' : ''} title="${base == 'jogador' && jogador ? esc(`Lê ${D ? D.perfil.nome : 'o seu personagem'} e ${jogador.nome} na página oficial`) : 'Lê o personagem na página oficial'}"><svg class="${lendo ? 'gira' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg>${lendo ? 'Lendo…' : 'Atualizar'}</button><label title="${auto ? 'Automático ligado: o tempo é o que falta para a próxima leitura' : `Automático: lê de novo a cada ${CADA / 60} minutos enquanto a página estiver aberta`}"><input type="checkbox" id="auto" role="switch" aria-label="Atualizar sozinho a cada ${CADA / 60} minutos" ${auto ? 'checked' : ''}><i></i><span id="contagem">Auto</span></label></div>`;
 const estadoDe = q => { const x = L[q]; return `<span class="lido"><i class="${x.lendo ? 'lendo' : x.erro ? 'ruim' : ''}"></i><span data-lido="${q}" class="${x.erro ? 'falta' : ''}" title="${esc(x.erro || '')}"></span>${!x.lendo && !x.erro && x.n != null ? x.n ? bt('janela', 'historico', quantas(x.n), 'link') : '<span>· nada mudou</span>' : ''}</span>` };
@@ -120,14 +122,14 @@ const fecharJanela = () => $('janela').close();
 async function procurar(form) {
   const quem = form.dataset.busca, n = form.querySelector('input').value.trim(), a = form.nextElementSibling; if (!n) return;
   a.innerHTML = '<p class="nota">procurando…</p>';
-  try { achados[quem] = await json('/api/buscar', {n}) } catch (e) { a.innerHTML = `<p class="falta">${esc(e.message)}</p>`; return }
+  try { achados[quem] = await json('api/buscar', {n}) } catch (e) { a.innerHTML = `<p class="falta">${esc(e.message)}</p>`; return }
   const acao = {eu: 'abrir', alvo: 'alvo', palco: 'palcoEscolher'}[quem];
   a.innerHTML = achados[quem].length ? achados[quem].slice(0, 12).map((c, i) => achado(acao, `${quem}:${i}`, c)).join('') : '<p class="nota">Nenhum personagem com esse nome. Confira as letras: o nome precisa ser o mesmo do jogo.</p>';
 }
 async function usarAlvo(c) {
   const de = perfil && perfil.c; if (!D) return; if (janela != 'comparar' || !$('janela').open) abrirJanela('comparar');
   const a = $('janela').querySelector('form + .achados'), diz = (t, cls) => a.innerHTML = `<p class="${cls}">${esc(t)}</p>`; diz(`lendo ${c.nome}…`, 'nota'); let j;
-  try { j = await json('/api/personagem', {c: c.c, s: c.s, r: c.r}) } catch (e) { return diz(e.message, 'falta') }
+  try { j = await json('api/personagem', {c: c.c, s: c.s, r: c.r}) } catch (e) { return diz(e.message, 'falta') }
   if (!perfil || de != perfil.c) return;
   if (j.perfil.classe != classe()) return diz(`${c.nome} é ${j.perfil.classe}. Escolha alguém da classe ${classe()}.`, 'falta');
   artes(j.itens); const novo = deLeitura(j, c); lembrar('recentesAlvo', {...c, img: novo.img});

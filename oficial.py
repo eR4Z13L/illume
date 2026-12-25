@@ -163,7 +163,7 @@ def _montar(q, daevanion, nome_de, item_de):
     p, pw, stats = info["profile"], eq.get("petwing") or {}, (info.get("stat") or {}).get("statList") or []
     return {"perfil": {"nome": p.get("characterName"), "classe": p.get("className"), "servidor": p.get("serverName"),
                        "nivel": p.get("characterLevel"), "cp": p.get("combatPower"), "img": p.get("profileImage"),
-                       "titulo": p.get("titleName"), "legiao": p.get("regionName"),
+                       "titulo": p.get("titleName"), "legiao": p.get("regionName"), "faccao": p.get("raceName"),
                        "nivelItem": next((s["value"] for s in stats if s["type"] == "ItemLevel"), None)},
             "atributos": [[nome_de("atributos", {"id": s["type"], "name": s["name"]}), s["value"], s.get("statSecondList") or []] for s in stats if s["type"] != "ItemLevel" and s["value"]],
             "extras": [{"tipo": t, "nome": pw[k].get("name"), "img": pw[k].get("icon")} for k, t in (("wing", "Asas"), ("pet", "Pet")) if pw.get(k)],

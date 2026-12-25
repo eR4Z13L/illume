@@ -1,10 +1,13 @@
 """Redistribuicao dos nos do Daevanion (tabuleiros 1-4, que dividem os mesmos cristais): sobe as skills da meta mexendo o minimo."""
 import re
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 CUSTO = {"Common": 1, "Rare": 2, "Legend": 3, "Unique": 4}
 TABS = (1, 2, 3, 4)
+# duas contas ao mesmo tempo derrubavam o programa (falha de memoria no HiGHS, do scipy): todas passam por esta fila, uma de cada vez
+FILA = ThreadPoolExecutor(1)
 
 def valor_stat(t):
     s = t.lower()
@@ -57,8 +60,8 @@ def resolver(boards, metas, alvo=()):
         linha([(k, 1) for k in entra[i]] + [(k, -1) for k in sai[i]] + [(i, -1)], 0, 0)
     obj = np.zeros(nv); obj[:n] = [-v + 1e-3 * c for v, c in zip(val, custo)]
     inteiro = np.zeros(nv); inteiro[:n] = 1
-    res = milp(obj, constraints=LinearConstraint(np.array(A), lo, hi), integrality=inteiro, bounds=Bounds(lb, ub),
-               options={"time_limit": 15, "mip_rel_gap": 1e-3})
+    res = FILA.submit(milp, obj, constraints=LinearConstraint(np.array(A), lo, hi), integrality=inteiro, bounds=Bounds(lb, ub),
+               options={"time_limit": 15, "mip_rel_gap": 1e-3}).result()
     if res.x is None:
         raise RuntimeError("nao consegui calcular o Daevanion")
     return {"abertos": [d["id"] for i, d in enumerate(nos) if res.x[i] > 0.5 and d["t"] != "Start"], "cristais": orcamento}

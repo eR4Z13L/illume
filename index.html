@@ -5,7 +5,7 @@
 <title>Illume</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235cc3ff' d='M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3C/svg%3E">
 <script>if (sessionStorage.vista) document.documentElement.classList.add('volta')</script>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div id="fundo" aria-hidden="true"><i></i></div>
@@ -26,10 +26,13 @@
 // o programa que está rodando é de antes da última atualização: ele ainda não conhece os arquivos novos
 function velho() { document.documentElement.classList.remove('volta'); document.querySelector('#palco .caixa').innerHTML = '<h1>O Illume foi atualizado</h1><p class="lema">Feche a janela preta e abra o programa de novo.</p>' }
 </script>
-<script src="/topo.js" onerror="velho()"></script>
-<script src="/builds.js" onerror="velho()"></script>
-<script src="/dano.js" onerror="velho()"></script>
-<script src="/dps.js" onerror="velho()"></script>
-<script src="/app.js"></script>
+<script src="topo.js" onerror="velho()"></script>
+<script src="builds.js" onerror="velho()"></script>
+<script src="dano.js" onerror="velho()"></script>
+<script src="barra.js" onerror="velho()"></script>
+<script src="dps.js" onerror="velho()"></script>
+<script src="pantheon.js" onerror="velho()"></script>
+<script src="arcanas.js" onerror="velho()"></script>
+<script src="app.js"></script>
 </body>
 </html>

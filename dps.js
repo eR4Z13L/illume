@@ -1,23 +1,13 @@
 'use strict';
 /* ---------- calculadora de DPS, na página de Skills ---------- */
-/* o cálculo fica em dano.js; aqui ficam a barra lida como teclas, o que a pessoa testa (níveis, macro, Daevanion, Arcanas) e a tela */
+/* o cálculo fica em dano.js; a barra e a macro, em barra.js; aqui ficam o que a pessoa testa (níveis, Daevanion, Arcanas) e a tela */
 const CENARIOS = {chefe: ['Chefe', 'luta real: com pausas para andar e desviar e os bônus do grupo'], livre: ['Chefe parado', 'batendo sem parar, sem bônus de grupo'], boneco: ['Boneco', 'o boneco de treino, sozinho']};
-const MODOS = {mao: ['mão', 'Você aperta. Cada skill sai cerca de 1,3 s depois de ficar pronta'], macro: ['macro', 'A macro aperta esta tecla sem parar'], segurar: ['segurar', 'Você segura a tecla; ela alterna com a macro, uma por uma']};
-const BARRA_COMUM = {'0-0': 'Quick Slice', '0-1': 'Insignia Explosion', '1-1': 'Heart Gore', '2-1': 'Savage Roar', '0-2': 'Flash Slice', '0-3': 'Illusive Clone', '1-3': 'Swift Contract', '0-4': 'Assault Ambush', '0-5': 'Savage Fang', '1-5': 'Ambush', '0-6': 'Shadowstrike'};
 const VAGAS_ESPEC = [8, 12, 20], NIVEL_OPCAO = [8, 8, 8, 12, 16]; // em que nível abre cada escolha, e cada opção
-let medidor = {de: '', r: null}, contas = {}, rende = {chave: '', l: {}};
+let contas = {}, rende = {chave: '', l: {}};
 
 const temDps = () => !!D && !coreano() && DPS.tem(classe());
 const usaDps = () => ({alvo: 'chefe', dae: false, arc: false, mais: {}, ...ler('dps', {})});
 const mudaDps = x => gravar('dps', {...usaDps(), ...x});
-const barraUsada = () => Object.keys(barra).length ? barra : BARRA_COMUM;
-/* sem escolha da pessoa: o ataque básico fica segurado e a tecla do Heart Gore fica na macro */
-function modoDe(c) {
-  const m = ler('modos', {})[c]; if (m) return m; const p = pilhaDe(c);
-  return p.includes('Heart Gore') ? 'macro' : p.includes('Quick Slice') ? 'segurar' : 'mao';
-}
-const pilhaDe = (c, b = barraUsada()) => [0, 1, 2, 3].map(r => b[r + '-' + c]).filter(Boolean);
-const teclasDe = () => TECLAS.map((_, c) => ({c, modo: modoDe(c), pilha: pilhaDe(c)})).filter(k => k.pilha.length);
 const vagas = n => VAGAS_ESPEC.filter(v => (sk(n) || {v: 0}).v >= v).length;
 const especDe = n => ler('espec', {})[n] || ((medidor.r && medidor.r.lutas || {}).espec || {})[n] || DPS.PADRAO[n] || [];
 const bonusConjunto = l => l.flatMap(([n, q]) => (JOGO.conjuntos[n] || []).filter(b => b[0] <= q).map(b => b[1]));
@@ -52,16 +42,6 @@ function pedirRende(m, teclas, alvo, espec, nomes, base) {
     if (fila.length) setTimeout(passo, 0); else if (aba == 'Skills') desenhar();
   }; setTimeout(passo, 30);
 }
-async function pedirMedidor() {
-  if (!temDps() || visita()) { medidor = {de: '', r: null}; return }
-  const de = perfil.c; if (medidor.de == de) return; medidor = {de, r: null};
-  try { const r = await json('/api/medidor', {n: D.perfil.nome, s: perfil.s, classe: classe()}); if (medidor.de != de) return; medidor.r = r; if (!Object.keys(barra).length && r && r.barra) usarBarraDoJogo(); if (aba == 'Skills') desenhar() } catch { /* sem o medidor, a barra é a que a pessoa montar */ }
-}
-function usarBarraDoJogo() {
-  const j = medidor.r.barra; barra = Object.fromEntries(Object.entries(j.barra).filter(([, n]) => sk(n))); gravar('barra', barra);
-  gravar('modos', Object.fromEntries(TECLAS.map((_, c) => [c, j.macro.includes(c) ? 'macro' : (barra['0-' + c] == 'Quick Slice' ? 'segurar' : 'mao')]))); apagar('espec');
-}
-
 /* ---------- tela ---------- */
 const mil = v => v >= 1e6 ? (v / 1e6).toLocaleString('pt-BR', {maximumFractionDigits: 2}) + ' mi' : (v / 1e3).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' mil';
 const pct = x => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1})}%`;
@@ -94,13 +74,10 @@ function telaEspec(n) {
   const tem = especDe(n).slice(0, vagas(n)), q = vagas(n);
   return `<h4>Especializações <small>${q ? `${tem.length} de ${q}` : 'a primeira abre no nível 8'}${q && q < 3 ? ` · a próxima vaga abre no nível ${VAGAS_ESPEC[q]}` : ''}</small></h4><div class="espec">${l.map(([, t], i) => { const abre = s.v >= NIVEL_OPCAO[i]; return bt('espec', n + '|' + (i + 1), esc(t), 'fraco ' + (tem.includes(i + 1) ? 'sel' : ''), `${abre && q ? '' : 'disabled'} aria-pressed="${tem.includes(i + 1)}"`) }).join('')}</div>`;
 }
-const linhaModos = () => !temDps() ? '' : TECLAS.map((_, c) => { const p = pilhaDe(c, barra), m = modoDe(c); return p.length ? bt('modo', c, MODOS[m][0], 'modo m-' + m, `title="${MODOS[m][1]}. Clique para mudar"`) : '<span></span>' }).join('');
 const ACOES_DPS = {
   dpsAlvo: v => mudaDps({alvo: v}), dpsZera: () => mudaDps({dae: false, arc: false, mais: {}}),
   dpsNivel: v => { const [n, d] = v.split('|'), mais = {...usaDps().mais}; mais[n] = (mais[n] || 0) + +d; if (!mais[n]) delete mais[n]; mudaDps({mais}) },
   dpsFixa: () => { const o = usaDps(); gravar('dpsFixo', {o: {dae: o.dae, arc: o.arc, mais: o.mais}, teclas: teclasDe(), espec: especs()}) }, dpsSolta: () => apagar('dpsFixo'),
-  modo: c => { const l = Object.keys(MODOS); gravar('modos', {...Object.fromEntries(TECLAS.map((_, i) => [i, modoDe(i)])), [c]: l[(l.indexOf(modoDe(c)) + 1) % 3]}) },
   espec: v => { const [n, i] = v.split('|'), tem = especDe(n).slice(0, vagas(n)), novo = tem.includes(+i) ? tem.filter(x => x != i) : [...tem.slice(tem.length >= vagas(n) ? 1 : 0), +i]; gravar('espec', {...ler('espec', {}), [n]: novo}) },
-  barraJogo: () => { if (Object.keys(barra).length && !confirm('Trocar a barra daqui pela que está no jogo?')) return false; usarBarraDoJogo() },
 };
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.dps; if (k) { mudaDps({[k]: e.target.checked}); desenhar() } });

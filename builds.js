@@ -169,7 +169,7 @@ function mexerNo(b, id) {
 }
 
 /* ---------- guardar, copiar e importar ---------- */
-const CAMPOS = ['metas', 'estig', 'conj', 'cartas', 'nos', 'barra', 'teclas'];
+const CAMPOS = ['metas', 'estig', 'conj', 'cartas', 'nos'];
 function guardar(b) { gravar('presets', [...minhasBuilds(), b]); return b.id }
 const copiaDe = (b, nome) => ({id: 'm' + Date.now(), nome, classe: b.classe, metas: {...b.metas}, estig: b.estig.filter(x => x[1] >= 50).slice(0, ESTIGMAS).map(x => x[0]), conj: {...b.conj}, cartas: JSON.parse(JSON.stringify(b.cartas)), nos: [...b.nos]});
 /* muda a build aberta; se é a que está em uso, as metas acompanham */
@@ -183,7 +183,6 @@ function lerCodigo(t) {
   const p = JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/^A2:/, ''))))), niveis = (o, max) => Object.fromEntries(Object.entries(o || {}).filter(([n, v]) => n.length < 60 && Number.isInteger(v) && v > 0 && v <= max));
   if (typeof p.nome != 'string' || !CLASSES.classes[p.classe]) throw 0;
   const r = {id: 'm' + Date.now(), nome: p.nome.slice(0, 40), classe: p.classe, metas: niveis(p.metas, MAX_NIVEL)}; if (!Object.keys(r.metas).length) throw 0;
-  const barra = Object.entries(p.barra || {}).filter(([k, n]) => /^[0-3]-(\d|1[01])$/.test(k) && typeof n == 'string'); if (barra.length) r.barra = Object.fromEntries(barra);
   if (Array.isArray(p.estig)) r.estig = p.estig.filter(n => typeof n == 'string').slice(0, 13);
   if (Array.isArray(p.nos)) r.nos = p.nos.filter(Number.isInteger).slice(0, 400);
   if (p.conj) r.conj = Object.fromEntries(SLOTS_CARTA.filter(s => ARTE_DE[p.conj[s]]).map(s => [s, p.conj[s]]));
@@ -196,7 +195,7 @@ const ACOES_BUILD = {
   novaBuild: () => { abrirBuild('nova'); novaClasse = D && !coreano() ? classe() : ''; novaDe = 'padrao'; novoNome = '' }, novaClasse: v => { novoNome = $('nomeBuild').value; novaClasse = v; if (novaDe == 'uso') novaDe = 'padrao' }, novaDe: v => { novoNome = $('nomeBuild').value; novaDe = v },
   criarBuild: () => { const nome = $('nomeBuild').value.trim() || 'Minha build de ' + novaClasse, vazia = {classe: novaClasse, metas: {}, estig: [], conj: {}, cartas: {}, nos: []}; vendoBuild = guardar(copiaDe(novaDe == 'vazia' ? vazia : novaDe == 'uso' ? B : padrao(novaClasse), nome)); parte = 'Skills'; scrollTo(0, 0) },
   copiarBuild: v => { const b = acharBuild(v); vendoBuild = guardar(copiaDe(b, (b.minha ? 'Cópia de ' : 'Minha · ') + b.nome)); scrollTo(0, 0) },
-  guardarBuild: () => { const nome = 'Minha build de ' + classe(); guardar({...copiaDe(B || padrao(classe()), nome), metas: {...metas}, barra, teclas}); avisar(`Guardada como "${nome}". Ela está na lista abaixo.`) },
+  guardarBuild: () => { const nome = 'Minha build de ' + classe(); guardar({...copiaDe(B || padrao(classe()), nome), metas: {...metas}}); avisar(`Guardada como "${nome}". Ela está na lista abaixo.`) },
   desajustar: () => { ajustar(null); aviso = ''; acertar(); pedirPlano() },
   parte: v => { parte = v; no = null }, tabuBuild: v => { tabuBuild = v; no = null },
   nivelBuild: v => { const [n, d] = v.split('|'); mudarBuild(b => { const m = {...b.metas}, x = Math.min(MAX_NIVEL, (m[n] || (d > 0 ? Math.max(0, ((CLASSES.classes[b.classe] || {skills: {}}).skills[n] || 1) - 1) : 0)) + +d); if (x > 0) m[n] = x; else delete m[n]; return {metas: m} }) },

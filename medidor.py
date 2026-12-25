@@ -1,4 +1,4 @@
-"""Le (so leitura) o que o medidor Aion2Dps ja gravou neste PC: a barra e a macro do jogo, e as ultimas lutas de chefe.
+"""Le (so leitura) o que o medidor Aion2Dps ja gravou neste PC: a barra, a macro e as Arcanas do jogo, e as ultimas lutas de chefe.
 Nada e enviado para fora. Sem o medidor instalado, devolve None e o site usa a barra montada a mao."""
 import collections, gzip, json, os, pathlib, sqlite3
 
@@ -9,20 +9,72 @@ CORRENTE = {13030000: "Quick Slice", 13040000: "Quick Slice", 13110000: "Savage 
 guardado = {}
 
 
-def nomes(classe):
-    skills = json.loads((AQUI / "dados/dano.json").read_text(encoding="utf-8")).get(classe, {})
-    return {s["id"]: n for n, s in skills.items()}
+# a barra do jogo tem 12 colunas, em 3 grupos de 4: skills, vagas de estigma e, no fim, Q, E e os botoes do mouse.
+# O numero que o medidor grava e o da vaga, nao o do lugar na tela: aqui, a vaga que fica em cada coluna
+COLUNAS = [4, 5, 6, 7, 20, 21, 22, 23, 2, 3, 0, 1]
+TECLA = {"LeftMouseButton": "Esq", "RightMouseButton": "Dir", "MiddleMouseButton": "Meio", "ThumbMouseButton": "M4", "ThumbMouseButton2": "M5", "SpaceBar": "Espa\u00e7o",
+         "LeftShift": "Shift", "RightShift": "Shift", "LeftControl": "Ctrl", "RightControl": "Ctrl", "LeftAlt": "Alt", "RightAlt": "Alt", "CapsLock": "Caps",
+         "Zero": "0", "One": "1", "Two": "2", "Three": "3", "Four": "4", "Five": "5", "Six": "6", "Seven": "7", "Eight": "8", "Nine": "9",
+         "Hyphen": "-", "Equals": "=", "Comma": ",", "Period": ".", "Slash": "/", "Semicolon": ";", "Apostrophe": "'", "Tilde": "~", "LeftBracket": "[", "RightBracket": "]"}
 
 
-def barra(nome, servidor, de):
+def nomes():
+    """Codigo -> nome das skills de todas as classes."""
+    return {int(i): n for i, n in json.loads((AQUI / "dados/nomes.json").read_text(encoding="utf-8"))["skills"].items()}
+
+
+def tecla(atalhos, nome):
+    """O nome curto da tecla ligada a uma acao do jogo: [["Q", "LeftShift"], []] vira Shift+Q."""
+    combo = next((c for c in atalhos.get(nome) or [] if c), [])
+    return "+".join(TECLA.get(k, k) for k in [*combo[1:], *combo[:1]])
+
+
+def do_jogo(nome, servidor, parte):
+    """O que o medidor gravou deste personagem, se ele ja leu essa parte."""
     arq = PASTA / "character.json"
     if not arq.exists():
         return None
-    for c in json.loads(arq.read_text(encoding="utf-8")).get("characters", {}).values():
-        if c.get("name") == nome and str(c.get("serverId")) == str(servidor) and c.get("quickSlots"):
-            b = {f"{i}-{q['slot']}": de[s] for q in c["quickSlots"] if q["slot"] < 12 for i, s in enumerate(q["stack"][:4]) if s in de}
-            return {"barra": b, "macro": [m["slot"] for m in (c.get("macro") or {}).get("slots", []) if m["slot"] < 12], "quando": c.get("capturedUtc")}
-    return None
+    return next((c for c in json.loads(arq.read_text(encoding="utf-8")).get("characters", {}).values()
+                 if c.get("name") == nome and str(c.get("serverId")) == str(servidor) and c.get(parte)), None)
+
+
+# o codigo da carta: 8101 a 8106 e a peca (slots 41 a 46), o quinto digito e a cor e o ultimo, o conjunto
+CONJUNTO = {1: "Vigor", 2: "Magic", 5: "Punishment", 6: "Protection", 7: "Indomitability"}
+COR = {3: "Unique", 4: "Legend"}
+DEUS = {7: "Justice", 8: "Freedom", 9: "Illusion", 10: "Life", 11: "Time", 12: "Space", 13: "Destruction", 14: "Death", 15: "Wisdom", 16: "Destiny"}
+
+
+def arcanas(nome, servidor, de):
+    """Todas as Arcanas da pessoa, equipadas e guardadas."""
+    c = do_jogo(nome, servidor, "arcanas")
+    if not c:
+        return None
+    lista = [{"slot": x["id"] // 100000 % 10 + 40, "conj": CONJUNTO.get(x["id"] % 10, ""), "grau": COR.get(x["id"] // 10000 % 10, ""),
+              "mais": x["enchant"], "exp": x.get("enchantExp") or 0, "nivel": x.get("level") or 0, "onde": x["where"],
+              "deus": {DEUS[s["id"]]: s["value"] for s in x["stats"] if s["id"] in DEUS},
+              "skills": [{"n": de[s["id"]], "v": s["level"]} for s in x["skills"] if s["id"] in de]}
+             for x in c["arcanas"] if 810100000 <= x["id"] < 810700000]
+    return {"lista": lista, "quando": c.get("capturedUtc")} if lista else None
+
+
+def barra(nome, servidor, de):
+    c = do_jogo(nome, servidor, "quickSlots")
+    if not c:
+        return None
+    b, fora = {}, []
+    for q in c["quickSlots"]:
+        pilha = [de[s] for s in q["stack"][:4] if s in de]
+        if q["slot"] in COLUNAS:
+            b.update({f"{i}-{COLUNAS.index(q['slot'])}": n for i, n in enumerate(pilha)})
+        else:
+            fora += pilha
+    macro, atalhos = c.get("macro") or {}, c.get("keySetting") or {}
+    teclas = [tecla(atalhos, f"QuickSlot_Skill_{v + 1}" if v < 20 else f"QuickSlot_Stigma_{v - 19}") for v in COLUNAS]
+    gatilho = tecla(atalhos, "Macro") or "+".join(TECLA.get(k, k) for k in macro.get("keys") or [])
+    if gatilho and not teclas[-1]:  # a macro fica no botao direito, e a coluna dele perde a tecla propria
+        teclas[-1] = gatilho
+    return {"barra": b, "fora": fora, "teclas": teclas, "gatilho": gatilho, "fila": bool(macro.get("skillQueue")),
+            "macro": [{"c": COLUNAS.index(m["slot"]), "ms": m.get("delayMs") or 0} for m in macro.get("slots") or [] if m["slot"] in COLUNAS], "quando": c.get("capturedUtc")}
 
 
 def lutas(nome, classe, de):
@@ -64,11 +116,8 @@ def urllib_path(p):
 
 
 def ler(nome, servidor, classe):
-    de = nomes(classe)
-    if not de:
-        return None
-    r = {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("lutas", lambda: lutas(nome, classe, de))):
+    de, r = nomes(), {}
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
         except (OSError, ValueError, KeyError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele
