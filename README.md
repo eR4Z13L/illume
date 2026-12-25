@@ -1,6 +1,6 @@
 # Illume
 
-Site que roda no seu PC e mostra o próximo passo do seu personagem em Aion 2 Global: equipamento, soul bind, Arcanas, skills, Daevanion, ranking e uma calculadora de DPS (por enquanto, só Assassin).
+Site que roda no seu PC e mostra o próximo passo do seu personagem em Aion 2 Global: equipamento, soul bind, Arcanas, skills, Daevanion, Pantheon, ranking e uma calculadora de DPS (por enquanto, só Assassin).
 
 ## Como abrir (Windows)
 
@@ -17,7 +17,7 @@ O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Fec
 
 - **Seus dados ficam com você.** O programa só lê a página pública do jogo e os rankings. Personagens, builds e metas ficam salvos no seu navegador.
 - **Não mexe no jogo.** Ele não lê nem altera nada dentro do Aion 2.
-- **Lutas gravadas (opcional).** Quem usa o medidor Aion2Dps vê a própria barra e a média real de DPS ao lado da estimativa.
+- **Lutas gravadas (opcional).** Quem usa o medidor Aion2Dps vê a própria barra e a macro na mesma disposição do jogo, e a média real de DPS ao lado da estimativa. Se o medidor também gravar as Arcanas, o Illume compara todas, inclusive as guardadas, e diz em qual vale investir.
 - **Para atualizar:** baixe o ZIP de novo e abra a versão nova. O que você salvou continua.
 
 ## Para quem for mexer
@@ -26,6 +26,6 @@ O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Fec
 
 ## Fontes
 
-Personagens: site oficial do Aion 2. Rankings e chances: [MetaBot.gg](https://metabot.gg/en/aion-2), [Cielui](https://cielui.com/ranking), [Kisk](https://kisk.app/scoring) e [GameWith](https://gamewith.ai/aion2/en). Danos por nível: projeto aberto Aion-2-tools.
+Personagens: site oficial do Aion 2. Rankings e chances: [MetaBot.gg](https://metabot.gg/en/aion-2), [Cielui](https://cielui.com/ranking), [Kisk](https://kisk.app/scoring) e [GameWith](https://gamewith.ai/aion2/en). Danos por nível: projeto aberto Aion-2-tools. Pantheon: [Raid Relay](https://raidrelay.com/aion-2-pantheon-guide), [Aion 2 Tools](https://aion2.tools/guides/pantheon).
 
 Projeto de fã, sem ligação com a NCSOFT. Imagens e nomes do jogo pertencem a ela.

@@ -9,8 +9,8 @@ import ranking
 
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
-ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "dps", "app")},
-            **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano")},
+ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "app")},
+            **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon")},
             **{f"/cartas/{p.name}": (f"cartas/{p.name}", "image/webp") for p in (AQUI / "cartas").glob("*.webp")}}
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
 
@@ -51,12 +51,15 @@ class Pedido(BaseHTTPRequestHandler):
             corpo = (AQUI / nome).read_bytes()
         else:
             status, tipo, corpo = 404, "text/plain", b"nao encontrado"
-        self.send_response(status)
-        self.send_header("Content-Type", tipo + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(corpo)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(corpo)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", tipo + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(corpo)
+        except ConnectionError:
+            pass  # a pagina foi fechada ou recarregada antes da resposta
 
     def log_message(self, *a):
         pass
