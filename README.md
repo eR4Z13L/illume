@@ -22,10 +22,10 @@ O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Fec
 
 ## Para quem for mexer
 
-`coletar.py`, `coreia.py`, `daelideres.py` e `nomes.py` só refazem os arquivos de `dados/`. Para usar o site, ninguém precisa deles.
+`coletar.py`, `coreia.py`, `daelideres.py`, `especializacoes.py` e `nomes.py` só refazem os arquivos de `dados/`. Para usar o site, ninguém precisa deles.
 
 ## Fontes
 
-Personagens: site oficial do Aion 2. Rankings e chances: [MetaBot.gg](https://metabot.gg/en/aion-2), [Cielui](https://cielui.com/ranking), [Kisk](https://kisk.app/scoring) e [GameWith](https://gamewith.ai/aion2/en). Danos por nível: projeto aberto Aion-2-tools. Pantheon: [Raid Relay](https://raidrelay.com/aion-2-pantheon-guide), [Aion 2 Tools](https://aion2.tools/guides/pantheon).
+Personagens: site oficial do Aion 2. Rankings e chances: [MetaBot.gg](https://metabot.gg/en/aion-2), [Cielui](https://cielui.com/ranking), [Kisk](https://kisk.app/scoring) e [GameWith](https://gamewith.ai/aion2/en). Especializações: uso pelo NotMeter, textos do MetaBot.gg. Danos por nível: projeto aberto Aion-2-tools. Pantheon: [Raid Relay](https://raidrelay.com/aion-2-pantheon-guide), [Aion 2 Tools](https://aion2.tools/guides/pantheon).
 
 Projeto de fã, sem ligação com a NCSOFT. Imagens e nomes do jogo pertencem a ela.
