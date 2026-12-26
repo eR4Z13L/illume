@@ -102,9 +102,9 @@ def lutas(nome, classe, de):
             n = CORRENTE.get(mae) or de.get(mae)
             if n and s["casts"]:
                 usos[n] += s["casts"]
-                # os tres digitos do meio do codigo do golpe sao as especializacoes escolhidas
+                # estes dois digitos do codigo do golpe sao especializacoes escolhidas (o jogo so grava duas, mesmo com tres vagas); o ultimo e o estagio do golpe
                 if mae not in CORRENTE:
-                    espec.setdefault(n, list(dict.fromkeys(int(x) for x in f"{s.get('sampleSkillId') or 0:08d}"[5:8] if x in "12345")))
+                    espec.setdefault(n, list(dict.fromkeys(int(x) for x in f"{s.get('sampleSkillId') or 0:08d}"[5:7] if x in "12345")))
     v = [x[2] for x in linhas]
     r = {"n": len(v), "media": sum(v) / len(v), "min": min(v), "max": max(v), "parado": parado / ativo if ativo else 0, "usos": {n: 60 * q / ativo for n, q in usos.items()}, "espec": espec}
     guardado.update(de=[nome, linhas[0][0]], r=r)

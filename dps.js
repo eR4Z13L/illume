@@ -74,6 +74,28 @@ function telaEspec(n) {
   const tem = especDe(n).slice(0, vagas(n)), q = vagas(n);
   return `<h4>Especializações <small>${q ? `${tem.length} de ${q}` : 'a primeira abre no nível 8'}${q && q < 3 ? ` · a próxima vaga abre no nível ${VAGAS_ESPEC[q]}` : ''}</small></h4><div class="espec">${l.map(([, t], i) => { const abre = s.v >= NIVEL_OPCAO[i]; return bt('espec', n + '|' + (i + 1), esc(t), 'fraco ' + (tem.includes(i + 1) ? 'sel' : ''), `${abre && q ? '' : 'disabled'} aria-pressed="${tem.includes(i + 1)}"`) }).join('')}</div>`;
 }
+/* as escolhas mais usadas pelos melhores da classe, em qualquer classe. As da pessoa vêm das lutas gravadas pelo Aion2Dps */
+let ESPEC = {classes: {}};
+const USO_ESPEC = 10; // abaixo disso quase ninguém usa: não vira sugestão
+/* agora: as que cabem no nível de hoje; depois: as outras das três mais usadas */
+function melhoresEspec(x, nivel) {
+  const l = x.o.map(([abre, t, uso], i) => ({i: i + 1, abre, t, uso})).filter(o => o.uso >= USO_ESPEC).sort((a, b) => b.uso - a.uso);
+  const agora = l.filter(o => o.abre <= nivel).slice(0, VAGAS_ESPEC.filter(v => nivel >= v).length);
+  return {agora, depois: l.slice(0, 3).filter(o => !agora.includes(o))};
+}
+function telaMelhoresEspec() {
+  const T = ESPEC.classes[classe()]; if (!T || semComparar()) return '';
+  const gravadas = ((medidor.r && medidor.r.lutas) || {}).espec || {};
+  const cartoes = Object.entries(T.skills).map(([n, x]) => {
+    const s = sk(n), v = s ? s.v : 0, {agora, depois} = melhoresEspec(x, v), tem = gravadas[n]; if (!agora.length && !depois.length) return '';
+    const sobra = tem && agora.length ? tem.filter(i => !agora.some(o => o.i == i)) : [], falta = tem ? agora.filter(o => !tem.includes(o.i)) : [];
+    const cega = agora.length > 2 && tem && tem.length == 2 && !sobra.length; // o jogo só grava duas: a terceira pode já estar lá
+    const um = (o, cls, nota) => `<li class="${cls}"><span>${esc(o.t)}${nota ? ` <small>${nota}</small>` : ''}</span><b>${o.uso}%</b></li>`;
+    return `<div class="esp"><div class="cab"><img src="${esc(x.i)}" alt=""><div><b>${esc(n)}</b><small>nível ${v} · melhores ${num(x.nivel)}</small></div>${!tem || !agora.length ? '' : cega ? '<span class="tag rolar">confira</span>' : falta.length ? `<span class="tag trocar">${sobra.length ? 'trocar' : 'falta ' + falta.length}</span>` : '<span class="tag manter">certa</span>'}</div>
+      <ul>${agora.map(o => um(o, !tem ? '' : tem.includes(o.i) ? 'tem' : cega ? '' : 'falta', !tem ? '' : tem.includes(o.i) ? '✔ você usa' : cega ? 'veja no jogo se está marcada' : 'colocar')).join('')}${depois.map(o => um(o, 'depois', o.abre > v ? `abre no nível ${o.abre}` : 'quando abrir outra vaga')).join('')}</ul>${falta.length && sobra.length ? `<small class="falta">Tirar: ${sobra.map(i => esc((x.o[i - 1] || [])[1])).join(' · ')}</small>` : ''}</div>`;
+  }).join('');
+  return `<div class="painel"><h2>Melhores especializações por skill</h2><p class="nota">% dos ${T.n} melhores ${esc(classe())} do Global que usam cada opção em PvE. As vagas abrem nos níveis ${VAGAS_ESPEC.join(', ')}. ${Object.keys(gravadas).length ? 'As suas são as das últimas lutas de chefe gravadas pelo Aion2Dps, que só mostram duas por skill.' : 'Para comparar com as suas, é preciso ter lutas de chefe gravadas no Aion2Dps.'}</p><div class="esps">${cartoes}</div><p class="nota">${selo('global')} uso pelo NotMeter (${dia(ESPEC.quando)}), textos do MetaBot.</p></div>`;
+}
 const ACOES_DPS = {
   dpsAlvo: v => mudaDps({alvo: v}), dpsZera: () => mudaDps({dae: false, arc: false, mais: {}}),
   dpsNivel: v => { const [n, d] = v.split('|'), mais = {...usaDps().mais}; mais[n] = (mais[n] || 0) + +d; if (!mais[n]) delete mais[n]; mudaDps({mais}) },
