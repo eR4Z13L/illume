@@ -21,6 +21,10 @@ r = dae.resolver({"1": [no(0, "Start", True, []), no(1, "Stat", True, ["HP +10"]
 assert r == {"abertos": [1], "cristais": 1}, r
 print("calculo do Daevanion ok")
 
+for classe, x in json.loads(pedir("/dados/espec.json"))["classes"].items():
+    assert x["skills"] and all(len(s["o"]) == 5 for s in x["skills"].values()), classe
+print("especializacoes ok")
+
 assert json.loads(pedir("/api/medidor", n="Ninguem", s=1, classe="Assassin")) is None
 print("sem o medidor instalado: ok")
 
