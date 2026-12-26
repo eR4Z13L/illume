@@ -185,6 +185,7 @@ input.tecla{padding:2px;text-align:center;font-size:.75rem;color:var(--fraco);ba
 .no img{width:100%;height:100%;opacity:.55;pointer-events:none}.no span{font-size:1.15rem;opacity:.45}
 .no.on{background:#2463b8}.no.on img{opacity:.85}.no.sk{border:2px solid var(--ouro)}.no.ini{background:var(--ouro)}.no.add{background:#1f7a4a}.no.rem{background:#8a2b2b}
 .no.add img,.no.rem img{opacity:.45;mix-blend-mode:luminosity}
+.no:not(.on,.ini,.add){border:2px solid #ff4d4d}.no:not(.on,.ini,.add) img{opacity:.75}.no:not(.on,.ini,.add) span{opacity:.85}
 .g-Common{--g:#9298a8}.g-Rare{--g:#5ccf8c}.g-Legend{--g:#6fb4ff}.g-Unique{--g:#e6b45c}.g-Epic{--g:#ff7a5c}.g-Special{--g:#a47cff}
 b[class^="g-"]{color:var(--g,inherit)}
 .boneco{display:grid;grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);align-items:start;gap:20px}.boneco .retrato{align-self:center}
