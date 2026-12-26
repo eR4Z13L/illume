@@ -706,11 +706,11 @@ function abrir(c, soVer = false) {
 const escolhido = v => { const [k, i] = v.split(':'); return (achados[k] || ler(k, []))[i] };
 
 /* ---------- leitura do site oficial ---------- */
-/* cada conjunto de Arcana tem a sua arte. De Vigor e Magic o site oficial só publica a arte quadrada (menos na Balança);
-   as cartas dessas duas, com a moldura do jogo, estão na pasta cartas */
+/* cada conjunto de Arcana tem a sua arte. O site oficial só publica a arte quadrada, sem a moldura do jogo (desde 23/12/2026, em todas);
+   por isso as 30 cartas, já com a moldura, estão na pasta cartas */
 const CARTA_DE = {41: 'Grail', 42: 'Parchment', 43: 'Compass', 44: 'Bell', 45: 'Mirror', 46: 'Libra'}, ARTE_DE = {Punishment: 'PveSet1', Indomitability: 'PvpSet1', Protection: 'CureSet1', Vigor: 'PveSet2', Magic: 'DefenceSet2'};
-const OFICIAL = 'https://assets.playnccdn.com/static-aion2-gamedata/resources/';
-function imgCarta(slot, conj) { const n = `Icon_Arcana_Card_${CARTA_DE[slot]}_u_${ARTE_DE[conj]}`; return slot != 46 && n.endsWith('Set2') ? `cartas/${n}.webp` : `${OFICIAL}${n}.png` }
+const OFICIAL = 'https://assets.playnccdn.com/static-aion2-gamedata/resources/'; // a reserva, se faltar o arquivo na pasta
+function imgCarta(slot, conj) { return `cartas/Icon_Arcana_Card_${CARTA_DE[slot]}_u_${ARTE_DE[conj]}.webp` }
 const artes = l => l.forEach(x => { x.nome ||= `${PECA[x.slot] || 'Peça'} da Coreia`; x.img = CARTA_DE[x.slot] && ARTE_DE[familia(x.nome)] ? imgCarta(x.slot, familia(x.nome)) : x.img || '' });
 async function pedirPlano() {
   if (semComparar()) { plano = null; return }
