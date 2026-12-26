@@ -487,7 +487,7 @@ function telaSkills() {
   if (s) h += painel(esc(n), s.c == 'Dp' ? `<div class="li"><img class="g" src="${esc(s.i)}" alt=""><span>Nível ${s.v}</span></div>` : `<div class="li"><img class="g" src="${esc(s.i)}" alt=""><span>Nível ${s.v}: ${pontosDe(n)} de pontos, ${nosAbertos(n)} do Daevanion, ${deItens(n)} de itens${sem ? '' : `<br><small>${mediana(n) ? `melhores da classe ${mediana(n)} · ` : ''}teto ${limite(n)}</small>`}</span></div>
     ${sem ? '' : `<div class="fila">${bt('menos', n, '−', 'mini fraco', m ? 'aria-label="Diminuir a meta"' : 'disabled')}<b>${m ? 'meta ' + m : 'sem meta'}</b>${bt('mais', n, '+', 'mini fraco', (m || s.v) >= limite(n) ? 'disabled' : 'aria-label="Aumentar a meta"')}${m ? bt('tirar', n, 'Tirar a meta', 'mini fraco') : ''}</div>`}${aviso ? `<p class="falta">${esc(aviso)}</p>` : ''}${telaEspec(n)}`);
   h += painel('Pontos de skill', [['Active', 'Ativas'], ['Passive', 'Passivas']].map(([c, t]) => { const q = pontos(c); return `<div class="li"><span><b>${t}</b>: ${q.total} pontos · ${q.livres} livres${sem ? '' : ` · metas pedem ${q.pedem}`}</span>${sem ? '' : `<b class="${q.passou ? 'falta' : 'bom'}">${q.passou ? `faltam ${q.passou}` : 'cabe'}</b>`}</div>` }).join(''));
-  return alto + (temDps() ? `<div class="pag-skills"><div>${h}</div><div>${dps}</div></div>` : h + dps);
+  return alto + (temDps() ? `<div class="pag-skills"><div>${h}</div><div>${dps}</div></div>` : h + dps) + telaMelhoresEspec();
 }
 
 function telaArcanas() {
@@ -526,9 +526,21 @@ function mapaSoul() {
     const g = Object.entries(G).sort((x, y) => y[0] - x[0]); if (!g.length) return '';
     return `<div><div class="qual"><b>${esc(n)}</b><span class="${v >= q * .8 ? 'bom' : 'falta'}">${v} de ${num(q)}</span><div class="barra"><i style="width:${Math.min(100, 100 * v / q)}%"></i></div></div><div class="onde">${g.map(([p, cs], i) => `<span class="faixa-ch ${i || g.length < 2 ? '' : 'mais-ch'}"><small>${num(+p)}%</small>${cs.map(c => bt('pecaVer', c.slot, PECA[c.slot], 'mini ' + (c.sub.some(x => x[0] == n) ? 'tem' : 'fraco'))).join('')}</span>`).join('')}</div></div>` }).join('')}</div></div>`;
 }
+/* o botão lê o personagem de novo e lista tudo o que está equipado, com as melhorias de cada peça; as que mais rendem vêm antes */
+let verItens = false;
+function telaItens() {
+  const botao = bt('buscarItens', '', lendo ? 'Buscando…' : verItens ? 'Buscar de novo' : 'Buscar itens e melhorias', '', lendo ? 'disabled' : '');
+  if (!verItens) return `<div class="fila buscar">${botao}<small>Lê o que você tem equipado agora e mostra o que melhorar em cada peça.</small></div>`;
+  const sem = semComparar(), G = Object.fromEntries((sem ? [] : ordenar(grupos(missoes().L))).filter(g => g.slot).map((g, i) => [g.slot, {...g, i}])), ordemDe = c => G[c.slot] ? G[c.slot].i : 1000 + c.slot;
+  const l = [...D.itens].sort((a, b) => ordemDe(a) - ordemDe(b)), quantas = Object.keys(G).length, extras = (D.extras || []).map(x => `${x.tipo}: ${x.nome}`).join(' · ');
+  const uma = c => { const g = G[c.slot]; return `<div class="missao linha a-${c.slot > 40 ? 'Arcanas' : 'Equipamento'}" data-a="${c.slot > 40 ? 'verCarta' : 'pecaVer'}" data-v="${c.slot}"><div class="figura g-${esc(c.grau || '')}" data-dica="${c.slot}"><img src="${esc(c.img)}" alt="">${g ? `<em>${g.i + 1}</em>` : ''}</div>
+    <div class="corpo"><div class="nome"><button type="button">${esc(PECA[c.slot] || 'Peça ' + c.slot)}</button><small>${esc(c.nome)} +${c.mais}</small></div><div>${g ? g.passos.map(x => umPasso(x, 6, true)).join('') : sem ? '' : '<span class="bom">✔ Nada para melhorar</span>'}</div></div><div class="peso">${g ? barrasGanho(ganhoDe(g)) : ''}</div></div>` };
+  return `<div class="painel itens"><div class="titulo"><h2>Itens equipados e melhorias</h2><div class="fila">${botao}${bt('fecharItens', '', 'Fechar', 'mini fraco')}</div></div>${L.eu.erro ? `<p class="falta">${esc(L.eu.erro)} A lista é da leitura anterior.</p>` : ''}
+    <p class="nota">${l.length} peças${sem ? '' : ` · ${quantas} com melhoria`} · lido em ${new Date(quando).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}${extras ? ' · ' + esc(extras) : ''}</p>${sem ? convite('Para ver as melhorias, escolha com quem comparar.') : ''}<div class="fileira">${l.map(uma).join('')}</div></div>`;
+}
 function telaEquipamento() {
   const c = item(peca), sem = semComparar(), P = sem ? [] : procura(), R = c && referencia(c.slot) || {sub: [], god: [], pecas: []};
-  const h = `<div class="cartas pecas-eq">${porSlot(x => x.slot < 40).map(cartaoPeca).join('')}</div>${sem ? '' : '<p class="nota legenda-pontos"><i class="bom"></i> linha boa <i class="meio"></i> serve <i class="ruim"></i> fraca, vale sintonizar</p>'}`; if (!c) return h;
+  const h = telaItens() + `<div class="cartas pecas-eq">${porSlot(x => x.slot < 40).map(cartaoPeca).join('')}</div>${sem ? '' : '<p class="nota legenda-pontos"><i class="bom"></i> linha boa <i class="meio"></i> serve <i class="ruim"></i> fraca, vale sintonizar</p>'}`; if (!c) return h;
   const bloco = (t, x) => x ? `<h4>${t}</h4>${x}` : '', pedra = c.slot <= 8 || c.slot == 19 ? 'Manastone' : 'Soulstone', chancePedras = chancePedra(P.filter(x => x[1] >= PEDRA_BOA).map(x => x[0]));
   const soul = !c.sub.length ? '<small>Esta peça não tem soul bind.</small>' : trocarPeca(c) ? c.sub.map(([n, v]) => linha(n, v)).join('') + `<p>As linhas do ${esc(c.nome)} são fixas. Procure uma peça que dê ${esc(bons(c.slot).slice(0, 3).join(', '))}, como ${esc((R.pecas[0] || ['outra do mesmo tipo'])[0])}.</p>`
     : R.sub.length ? quadroSoul(c, R) : c.sub.map(([n, v]) => linha(n, v)).join('');
@@ -715,7 +727,8 @@ const ACOES = {
   rkMeta: async i => { const c = await rankAchar(i); if (c) { if (visita()) abrir(ler('principal', null)); usarAlvo(c) } },
   visitaMeta: () => { const c = perfil; abrir(ler('principal', null)); usarAlvo(c); return false },
   inicio: () => irPara('Início'), cat: v => { cat = v || null; todas = false }, todas: () => { todas = !todas }, tabu: v => { tabu = v; no = null }, no: v => { no = v }, skill: v => { skill = v; aviso = '' },
-  peca: v => { v > 40 ? carta = +v : peca = +v }, pecaVer: v => { peca = +v; desenhar(); document.querySelector('.peca-det').scrollIntoView({block: 'center', behavior: 'smooth'}); return false }, trocas: v => { trocas = +v; gravar('trocas', trocas); acertar() }, mover, verTabuleiro: v => { voltaBuild = aba; vendoBuild = v; parte = 'Daevanion'; tabuBuild = tabu; irPara('Builds') },
+  peca: v => { v > 40 ? carta = +v : peca = +v }, pecaVer: v => { peca = +v; desenhar(); document.querySelector('.peca-det').scrollIntoView({block: 'center', behavior: 'smooth'}); return false },
+  buscarItens: () => { verItens = true; atualizar(true) }, fecharItens: () => { verItens = false }, verCarta: v => { carta = +v; irPara('Arcanas') }, trocas: v => { trocas = +v; gravar('trocas', trocas); acertar() }, mover, verTabuleiro: v => { voltaBuild = aba; vendoBuild = v; parte = 'Daevanion'; tabuBuild = tabu; irPara('Builds') },
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
@@ -764,6 +777,7 @@ async function migrar() {
   gravar('principal', c); gravar('perfil', c);
 }
 (async () => {
+  json('dados/espec.json').then(x => { ESPEC = x; desenhar() }).catch(() => {}); // o programa aberto antes da atualização ainda não entrega este arquivo
   let DANO; [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon'].map(n => json(`dados/${n}.json`))); DPS.carregar(DANO);
   try { await migrar() } catch (e) { erro = e.message }
   teclas = ler('atalhos', TECLAS); trocas = ler('trocas', 6); ordem = ler('ordem', 'recomendada'); melhores = ler('melhores', 'coreia'); auto = ler('auto', false); perfil = ler('perfil', null) || ler('principal', null);

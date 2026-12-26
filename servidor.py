@@ -10,7 +10,7 @@ import ranking
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
 ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "app")},
-            **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon")},
+            **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec")},
             **{f"/cartas/{p.name}": (f"cartas/{p.name}", "image/webp") for p in (AQUI / "cartas").glob("*.webp")}}
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
 
