@@ -15,6 +15,7 @@ function diferencas(a, b) {
     const y = a.itens.find(i => i.slot == x.slot), k = 'p:' + x.slot, nome = PECA[x.slot] || 'Peça'; if (!y) { add(k, nome, 'vazio', `${x.nome} +${x.mais}`, x.img); continue }
     if (y.nome != x.nome) { add(k, nome, `${y.nome} +${y.mais}`, `${x.nome} +${x.mais}`, x.img); continue }
     if (y.mais != x.mais) add(k, nome, '+' + y.mais, '+' + x.mais, x.img);
+    if ((y.ampl || 0) != (x.ampl || 0)) add(k, `${nome} · amplificação`, '+' + (y.ampl || 0), '+' + (x.ampl || 0), x.img);
     for (const [t, f] of [['soul bind', i => i.sub.map(v => v.join(' '))], ['pedra', i => i.mg.map(v => v.slice(0, 2).join(' '))], ['skills', i => i.skills.map(s => `${s.n} +${s.v}`)], ['Theostone', i => i.god.map(g => g.replace('Theostone: ', ''))]]) {
       const sai = semRepetidos(f(y), f(x)), entra = semRepetidos(f(x), f(y)); if (sai.length + entra.length) add(k, `${nome} · ${t}`, sai.join(', '), entra.join(', '), x.img);
     }
@@ -52,7 +53,7 @@ async function atualizar(manual = false) {
   };
   lendo = true; erro = ''; const todas = [uma('eu', perfil, chegouEu), ...(outro ? [uma('meta', outro, chegouMeta)] : [])]; desenhar();
   await Promise.all(todas); if (!perfil || de != perfil.c) return;
-  erro = L.eu.erro || ''; acertar(); await pedirPlano(); if (!perfil || de != perfil.c) return;
+  erro = L.eu.erro || ''; acertar(); await pedirPlano(); if (!perfil || de != perfil.c) return; pedirNiveis();
   if (antes.length && mudou.eu) conferir(antes, mudou.eu);
   lendo = false; proxima = Date.now() + pausa * 1000; desenhar(); contarNovidades(manual, mudou);
 }
