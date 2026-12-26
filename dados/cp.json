@@ -1,0 +1,11 @@
+{
+  "fonte": "O jogo nao publica a formula do Combat Power. Pesos medidos em 26/12/2026 com 35 mudancas de CP de um Ranger entre 225 mil e 250 mil (logs do Questlog, que gravam o CP e os atributos). Valem so perto disso: a mesma troca rende mais com CP maior. Percentuais em centesimos: 100 = 1%.",
+  "classes": {
+    "Ranger": {
+      "de": 225000, "ate": 275000, "skill": {"Active": 200, "Passive": 300}, "deus": 36,
+      "atributos": {"weaponfixingdamage": 22.3, "amplifyalldamage": 2.61, "pveamplifydamage": 2.79, "decreasedamage": 2.42, "armordefense": 1.24, "hpmax": 0.215, "maxhpratio": 0.3, "mpmax": 0.135, "critical": 8.8, "evasion": 0.7}
+    }
+  },
+  "nomes": {"Attack": "weaponfixingdamage", "Defense": "armordefense", "HP": "hpmax", "MP": "mpmax", "Critical Hit": "critical", "Evasion": "evasion"},
+  "pecas": {"Ludra's Bracelet": {"weaponfixingdamage": 183, "armordefense": 449, "deuses": 60}}
+}

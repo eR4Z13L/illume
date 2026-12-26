@@ -9,8 +9,8 @@ import ranking
 
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
-ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "app")},
-            **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec")},
+ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "cp", "app")},
+            **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec", "cp")},
             **{f"/cartas/{p.name}": (f"cartas/{p.name}", "image/webp") for p in (AQUI / "cartas").glob("*.webp")}}
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
 
@@ -27,7 +27,8 @@ def plano(a):
     return dae.resolver(tabuleiros[a["c"]], json.loads(a["m"]), json.loads(a.get("a", "[]")))
 
 
-API = {"/api/personagem": personagem, "/api/plano": plano, "/api/buscar": lambda a: oficial.buscar(a["n"]),
+API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda a: oficial.niveis(a["c"], int(a["s"]), a["r"], json.loads(a["l"])),
+       "/api/buscar": lambda a: oficial.buscar(a["n"]),
        "/api/ranking": lambda a: ranking.ler(a["de"], a.get("classe"), a.get("r"), a.get("servidor")),
        "/api/medidor": lambda a: medidor.ler(a["n"], a["s"], a["classe"]),
        "/api/achar": lambda a: oficial.achar(a["n"], a["s"], a["r"])}
