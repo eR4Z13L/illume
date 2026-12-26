@@ -553,7 +553,7 @@ function telaDaevanion() {
   const abrir = new Set(m ? m.abre.map(x => x.id) : []), tirar = new Set(m ? m.fecha.map(x => x.id) : []);
   h += `<div class="painel">${grade(nos, {cl: classe(), aberto: x => x.o, marca: x => abrir.has(x.id) ? 'add' : tirar.has(x.id) ? 'rem' : ''})}`;
   const x = nos.find(y => y.id == no);
-  h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.o ? 'aberto' : 'fechado'}` : `<small>Azul: aberto · borda dourada: skill${semComparar() ? '' : ' · verde: abrir · vermelho: tirar'}</small>`}</p>`;
+  h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.o ? 'aberto' : 'fechado'}` : `<small>Azul: aberto · contorno vermelho: não utilizado · contorno dourado: skill${semComparar() ? '' : ' · fundo verde: abrir · fundo vermelho: tirar'}</small>`}</p>`;
   if (comum && B) h += `<p style="text-align:center">${bt('verTabuleiro', base == 'padrao' ? 'padrao' : B.id, `Ver este tabuleiro em ${esc(B.nome)}`, 'mini fraco')}</p>`;
   if (!comum) h += '<small>Este tabuleiro usa cristais próprios e não entra no cálculo.</small>';
   else if (m && m.fecha.length + m.abre.length) h += `<p>${m.fecha.length ? `<span class="falta">Tirar:</span> ${esc(resumoNos(m.fecha))}<br>` : ''}${m.abre.length ? `<span class="bom">Abrir:</span> ${esc(resumoNos(m.abre))}` : ''}</p><small>Os quatro primeiros tabuleiros dividem os mesmos cristais.</small>${trocasDae().rende ? '' : `<p class="nota">Estas trocas ${base == 'padrao' ? 'deixam as metas em dia' : `aproximam os tabuleiros de ${esc(B ? B.nome : '')}`}, mas não aumentam o dano. Por isso ficam fora dos Objetivos.</p>`}`;
