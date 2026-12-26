@@ -65,7 +65,7 @@ function missoesPan(add) {
   const P = lerPantheon(D, faccao()); if (!P) return;
   for (const [tipo, q] of [['colosso', 1], ['estatua', 2], ['obra', 3]]) {
     const onde = {k: 'pan:' + tipo, pan: tipo, nome: TIPOS_PAN[tipo][0], sub: 'Pantheon'}, sai = tipo == 'colosso' && P.colosso ? [[P.colosso.n]] : [];
-    for (const {x, ganho, facil} of buscarPan(P, tipo).slice(0, q)) add('pan:' + idPeca(x), onde, 'Conseguir', sai, [[x.n]], {info: x.f, ganho: PESO_SKILL * ganho, facil});
+    for (const {x, ganho, facil} of buscarPan(P, tipo).slice(0, q)) add('pan:' + idPeca(x), onde, 'Conseguir', sai, [[x.n]], {info: x.f, ganho: PESO_SKILL * ganho, facil, cp: cpPan(x, tipo, P)});
   }
 }
 

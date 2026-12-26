@@ -117,6 +117,29 @@ def ler(char, servidor, regiao, daevanion=True):
     return _montar(dict(region=regiao, lang="en-US", serverId=servidor, characterId=char), daevanion, lambda grupo, x: x["name"], lambda x: x.get("name"))
 
 
+@functools.lru_cache(maxsize=2000)
+def _atributos(char, servidor, regiao, slot, item, nivel):
+    """Atributos principais de uma peca do personagem em qualquer nivel; acima do maximo, com a amplificacao. Percentuais em centesimos."""
+    d, r = get(SITE + "equipment/item", region=regiao, lang="en-US", serverId=servidor, characterId=char, id=item, enchantLevel=nivel, slotPos=slot), {}
+    for s in d.get("mainStats") or []:
+        for v in (str(s.get("value") or 0), str(s.get("extra") or 0)):
+            r[s["id"].lower()] = r.get(s["id"].lower(), 0) + float(v.strip("+%").replace(",", "") or 0) * (100 if "%" in v else 1)
+    return r
+
+
+def niveis(char, servidor, regiao, pedidos):
+    """O que cada peca ganha de um nivel a outro: {"slot:id:de:ate": {atributo: ganho}}. O site so responde sobre pecas do proprio personagem."""
+    def um(p):
+        slot, item, de, ate = map(int, p)
+        try:
+            a, b = (_atributos(char, servidor, regiao, slot, item, n) for n in (de, ate))
+        except SemResposta:
+            return None
+        return f"{slot}:{item}:{de}:{ate}", {k: round(b.get(k, 0) - a.get(k, 0), 2) for k in {*a, *b} if b.get(k, 0) != a.get(k, 0)}
+    with ThreadPoolExecutor(5) as ex:
+        return dict(x for x in ex.map(um, pedidos[:60]) if x)
+
+
 def ler_coreia(char, servidor):
     d = _montar(dict(lang="ko", serverId=servidor, characterId=char), False, traduzir, nome_item)
     p = d["perfil"]
@@ -134,7 +157,7 @@ def _montar(q, daevanion, nome_de, item_de):
     def peca(it):
         d = get(SITE + "equipment/item", **q, id=it["id"], enchantLevel=it["enchantLevel"], slotPos=it["slotPos"])
         conj, god = d.get("set"), d.get("godStoneStat") or []
-        return {"slot": it["slotPos"], "nome": item_de(d), "mais": it["enchantLevel"], "img": d.get("icon"),
+        return {"slot": it["slotPos"], "id": it["id"], "maxAmpl": d.get("maxExceedEnchantLevel") or 0, "nome": item_de(d), "mais": it["enchantLevel"], "img": d.get("icon"),
                 "grau": d.get("grade"), "nivel": d.get("level"), "max": d.get("maxEnchantLevel"), "ampl": it.get("exceedLevel") or 0,
                 "base": [[nome_de("atributos", s), s.get("value", ""), s.get("extra") or "0"] for s in d.get("mainStats") or []],
                 "sub": [[nome_de("atributos", s), s.get("value", "")] for s in d.get("subStats") or []],

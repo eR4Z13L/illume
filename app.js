@@ -3,9 +3,9 @@
 const PECA = {1:'Arma',2:'Secundária',3:'Elmo',4:'Ombreiras',5:'Peitoral',6:'Calças',7:'Luvas',8:'Botas',10:'Colar',11:'Brinco 1',12:'Brinco 2',13:'Anel 1',14:'Anel 2',15:'Bracelete 1',16:'Bracelete 2',17:'Cinto',19:'Capa',22:'Amuleto',23:'Runa 1',24:'Runa 2',41:'Cálice',42:'Pergaminho',43:'Bússola',44:'Sino',45:'Espelho',46:'Balança',
   9:'Pingente',18:'Broche 1',20:'Broche 2',25:'Selo 1',26:'Selo 2',47:'Chave',48:'Ampulheta',49:'Dado',50:'Lanterna'}; // segunda linha: peças que só existem na Coreia
 const ORDEM_PECAS = [1,2,10,11,12,13,14,5,6,3,4,7,8,19,15,16,17,22,23,24]; // prioridade nos objetivos
-const CATEGORIAS = {Skills:['sk'],Arcanas:['us','en','tr','rol','cj'],Equipamento:['tp','ap','sb','pc','mg'],Pantheon:['pan'],Daevanion:['dae']}; // tipos na ordem de prioridade
+const CATEGORIAS = {Skills:['sk'],Arcanas:['us','en','tr','rol','cj'],Equipamento:['tp','ap','am','sb','pc','mg'],Pantheon:['pan'],Daevanion:['dae']}; // tipos na ordem de prioridade
 const MISSOES = 10, PRINCIPAIS = 4;     // missões na tela antes de "mostrar todas"; as primeiras trazem uma de cada área
-const ORDENS = {recomendada:'Recomendada',ganho:'Maior ganho',facil:'Mais fácil',peca:'Por peça',minha:'Minha ordem'};
+const ORDENS = {recomendada:'Recomendada',ganho:'Maior ganho',cp:'Maior CP',facil:'Mais fácil',peca:'Por peça',minha:'Minha ordem'};
 const RUNAS = [[/damage boost/i,'ᛞ'],[/critical/i,'ᛋ'],[/tolerance|defense|resist/i,'ᛉ'],[/accuracy|precision/i,'ᚨ'],[/attack/i,'ᛏ'],[/hp/i,'ᛒ'],[/mp/i,'ᛚ'],[/evasion|block/i,'ᚱ']];
 const PONTOS_CARTA = 9, MAX_CARTA = 4;  // Arcana Unique +5: 4 skills no nível 1 e mais 5 aprimoramentos; cada skill vai até 4
 const MAX_PONTOS = 10;                  // pontos por skill; acima disso só Daevanion e itens
@@ -277,7 +277,7 @@ function missoes() {
   const P = planoArcanas(), L = [], seta = conjuntoMeta(); if (semComparar()) return {L, P};
   /* onde: o que o passo muda (a skill, a peça, a carta ou o tabuleiro). sai e entra: listas de [texto, imagem].
      ganho e facil (0 a 100) só ordenam; chance é a de cada tentativa, quando há sorteio */
-  const add = (id, onde, verbo, sai, entra, {info = '', ganho = 10, facil = 100, de = '', chance = 0} = {}) => L.push({id, onde, verbo, sai, entra, info, ganho, facil, chance, de: alvo && ['ap', 'tp'].includes(id.split(':')[0]) ? '' : de,
+  const add = (id, onde, verbo, sai, entra, {info = '', ganho = 10, facil = 100, de = '', chance = 0, cp = null} = {}) => L.push({id, onde, verbo, sai, entra, info, ganho, facil, chance, cp, de: alvo && ['ap', 'tp'].includes(id.split(':')[0]) ? '' : de,
     acao: `${onde.nome}: ${verbo.toLowerCase()} ${sai.map(x => x[0]).join(', ')}`.trim(), alvo: entra.map(x => x[0]).join(', ') || info});
   const daPeca = c => ({k: 'p:' + c.slot, slot: c.slot, nome: PECA[c.slot], sub: `${c.nome} +${c.mais}`, img: c.img, grau: c.grau});
   const comIcone = (n, v) => [n + (v ? ' ' + v : ''), (sk(n) || {}).i], texto = l => l.map(n => [n]);
@@ -287,32 +287,33 @@ function missoes() {
     const bonus = Math.max(0, metas[n] - MAX_PONTOS) - nosAbertos(n) - deItens(n), x = passos[n], vez = (fila.length - fila.indexOf(n)) / 10; // empate: a ordem das metas decide
     const falta = bonus > 0 ? `${bonus > 1 ? `os outros ${bonus} vêm` : 'o outro vem'} das Arcanas, das peças ou do Daevanion` : ''; // esses já são missões das cartas e peças: aqui só entram os pontos
     const onde = {k: 'sk:' + n, skill: n, nome: n, sub: s.c == 'Passive' ? 'Passiva' : 'Skill', img: s.i, nivel: [s.v, metas[n]]};
-    if (x) add('sk:' + n, onde, 'Passar pontos', x.tira.map(([d, k]) => comIcone(d, '−' + k)), [[`+${x.sobe} ponto${x.sobe > 1 ? 's' : ''}`]], {info: [x.livres ? `${x.livres} já livres` : '', x.falta ? 'sem pontos sobrando' : '', falta].filter(Boolean).join(' · '), ganho: PESO_SKILL * x.sobe + vez, facil: x.falta ? 30 : 100});
+    if (x) add('sk:' + n, onde, 'Passar pontos', x.tira.map(([d, k]) => comIcone(d, '−' + k)), [[`+${x.sobe} ponto${x.sobe > 1 ? 's' : ''}`]], {info: [x.livres ? `${x.livres} já livres` : '', x.falta ? 'sem pontos sobrando' : '', falta].filter(Boolean).join(' · '), ganho: PESO_SKILL * x.sobe + vez, facil: x.falta ? 30 : 100, cp: cpSkill(n, x.sobe, x.tira)});
   }
   const niveis = s => soma(Object.entries(P.fica[s]).map(([n, v]) => metas[n] ? Math.max(0, v - doItem(item(s), n)) : 0)); // os que a carta ganha nas skills das metas
   const quero = contar(Object.values(seta)), tenho = conjuntosDe(D.itens), [forte, quantas] = quero[0] || ['', 0], jaTem = uso(tenho, forte), faltam = quantas - jaTem; // o bônus de 4 vale para a carta que falta
-  for (const s of P.rolar) { const c = item(s), a = P.fica[s], k = Object.keys(a); add('rol:' + s, daPeca(c), 'Rolar', k.filter(n => a[n] < doItem(c, n)).map(n => comIcone(n)), k.filter(n => a[n] > doItem(c, n)).map(n => comIcone(n, '+' + a[n])), {info: 'passa níveis de uma skill para outra, na mesma carta', ganho: PESO_SKILL * niveis(s), facil: 60}) }
+  for (const s of P.rolar) { const c = item(s), a = P.fica[s], k = Object.keys(a); add('rol:' + s, daPeca(c), 'Rolar', k.filter(n => a[n] < doItem(c, n)).map(n => comIcone(n)), k.filter(n => a[n] > doItem(c, n)).map(n => comIcone(n, '+' + a[n])), {info: 'passa níveis de uma skill para outra, na mesma carta', ganho: PESO_SKILL * niveis(s), facil: 60, cp: cpCarta(c, a, familia(c.nome), c.mais)}) }
   for (const s of P.trocar) {
     const c = item(s), nova = seta[s], outra = nova && nova != familia(c.nome), conta = outra && nova == forte && quantas >= 4 && jaTem < 4, sobe = niveis(s);
     const info = conta ? `conjunto ${forte}: você tem ${jaTem} de ${quantas} cartas` : outra ? `para o conjunto ${nova}` : nova ? `a sua já é ${nova}: o que muda são as skills` : '';
-    add('tr:' + s, daPeca(c), 'Trocar a carta', outra ? [[`${familia(c.nome)}`, c.img]] : [], [...(nova ? [[outra ? `Carta ${nova}` : `Outra carta ${nova}`, imgCarta(s, nova)]] : []), ...Object.entries(P.fica[s]).map(([n, v]) => comIcone(n, '+' + v))], {info, ganho: PESO_SKILL * sobe + (conta ? PESO_CONJUNTO / faltam : 0) || 10, facil: 25});
+    add('tr:' + s, daPeca(c), 'Trocar a carta', outra ? [[`${familia(c.nome)}`, c.img]] : [], [...(nova ? [[outra ? `Carta ${nova}` : `Outra carta ${nova}`, imgCarta(s, nova)]] : []), ...Object.entries(P.fica[s]).map(([n, v]) => comIcone(n, '+' + v))], {info, ganho: PESO_SKILL * sobe + (conta ? PESO_CONJUNTO / faltam : 0) || 10, facil: 25, cp: cpCarta(c, P.fica[s], nova || familia(c.nome), 5, true)});
   }
-  for (const [s, n] of P.pecas) { const p = chanceSoul(item(s), [], 1); add('pc:' + s + n, daPeca(item(s)), 'Sintonizar uma skill', [], [comIcone(n, '+1')], {chance: p, ganho: PESO_SKILL, facil: p}) }
+  for (const [s, n] of P.pecas) { const p = chanceSoul(item(s), [], 1); add('pc:' + s + n, daPeca(item(s)), 'Sintonizar uma skill', [], [comIcone(n, '+1')], {chance: p, ganho: PESO_SKILL, facil: p, cp: cpSkill(n)}) }
   const procuradas = procura(), boas = pedrasBoas(), chance = chancePedra(boas.flatMap(x => x[1]));
   for (const c of D.itens.filter(x => x.slot < 40)) {
     const R = referencia(c.slot), onde = daPeca(c);
-    if (trocarPeca(c)) { const [nome, , img] = R.pecas[0] || ['outra do mesmo tipo']; add('tp:' + c.slot, onde, 'Trocar a peça', [], [[nome, img]], {info: `que dê ${bons(c.slot).slice(0, 3).join(', ')}`, ganho: 100, facil: 20, de: origem(c.slot)}); continue }
+    if (trocarPeca(c)) { const [nome, , img] = R.pecas[0] || ['outra do mesmo tipo']; add('tp:' + c.slot, onde, 'Trocar a peça', [], [[nome, img]], {info: `que dê ${bons(c.slot).slice(0, 3).join(', ')}`, ganho: 100, facil: 20, de: origem(c.slot), cp: cpTroca(c, nome)}); continue }
     const quer = bons(c.slot).filter(n => !c.sub.some(x => x[0] == n)), p = chanceSoul(c, quer);
     const fracas = linhasRuins(c).slice(0, quer.length); // cada linha fraca dá lugar a um atributo que falta
     if (fracas.length) add('sb:' + c.slot, onde, 'Sintonizar', texto(fracas), texto(quer), {chance: p, ganho: soma(fracas.map((n, i) => uso(R.sub, quer[i]) - uso(R.sub, n))), facil: p, de: origem(c.slot)});
     const ate = Math.min(c.max || 0, (R || {}).mais || 0);
-    if (ate > c.mais) { const k = custoAprimorar(c, ate), q = ate - c.mais; add('ap:' + c.slot, onde, 'Aprimorar', [['+' + c.mais]], [['+' + ate]], {info: k ? `cerca de ${Math.round(k.vezes)} tentativa${k.vezes >= 1.5 ? 's' : ''}, ${milhoes(k.kinah)} de Kinah` : '', ganho: q * (PESO_NIVEL[c.slot] || 4), facil: k ? 100 * q / k.vezes : 50, de: 'global'}) }
+    if (ate > c.mais) { const k = custoAprimorar(c, ate), q = ate - c.mais; add('ap:' + c.slot, onde, 'Aprimorar', [['+' + c.mais]], [['+' + ate]], {info: k ? `cerca de ${Math.round(k.vezes)} tentativa${k.vezes >= 1.5 ? 's' : ''}, ${milhoes(k.kinah)} de Kinah` : '', ganho: q * (PESO_NIVEL[c.slot] || 4), facil: k ? 100 * q / k.vezes : 50, de: 'global', cp: cpNivel(c, c.mais, ate)}) }
+    if (podeAmplificar(c)) { const a = c.ampl || 0; add('am:' + c.slot, onde, 'Amplificar', [['+' + a]], [['+' + (a + 1)]], {info: `vai até +${c.maxAmpl}`, ganho: GANHO_AMPL(c), facil: 50, cp: cpNivel(c, c.mais + a, c.mais + a + 1)}) }
     const ruins = [...new Set(c.mg.map(x => x[0]).filter(n => boas.length && uso(procuradas, n) < PEDRA_RUIM))];
     if (ruins.length) add('mg:' + c.slot, onde, 'Trocar pedra', ruins.map(n => [n, c.mg.find(x => x[0] == n)[2]]), texto(boas.map(x => x[0])), {chance, ganho: PESO_PEDRA * ruins.length, facil: chance, de: 'global'});
   }
-  for (const [s, c] of Object.entries(P.usar)) { const x = P.minhas.investir.find(y => y.c == c), eq = item(s); add('us:' + s, daPeca(eq), 'Usar a guardada', [[familia(eq.nome), eq.img]], [[`${c.conj} +${c.mais}`, imgCarta(+s, c.conj)], ...c.skills.filter(k => metas[k.n]).map(k => comIcone(k.n, '+' + k.v))], {info: x.passa > c.mais ? `aprimore antes: passa a atual no +${x.passa}` : 'já rende mais do que a atual', ganho: x.ganho, facil: 70}) }
+  for (const [s, c] of Object.entries(P.usar)) { const x = P.minhas.investir.find(y => y.c == c), eq = item(s); add('us:' + s, daPeca(eq), 'Usar a guardada', [[familia(eq.nome), eq.img]], [[`${c.conj} +${c.mais}`, imgCarta(+s, c.conj)], ...c.skills.filter(k => metas[k.n]).map(k => comIcone(k.n, '+' + k.v))], {info: x.passa > c.mais ? `aprimore antes: passa a atual no +${x.passa}` : 'já rende mais do que a atual', ganho: x.ganho, facil: 70, cp: cpCarta(eq, Object.fromEntries(c.skills.map(k => [k.n, k.v])), c.conj, c.mais)}) }
   const investe = s => P.minhas && P.minhas.investir.find(x => !x.nova && x.c.slot == s); // com as cartas lidas do jogo, o ganho é o medido entre elas; a EXP não se perde quando a carta vira material
-  for (const c of D.itens.filter(x => x.slot > 40 && !P.usar[x.slot] && x.mais < (x.max || 5) && (!P.trocar.includes(x.slot) || investe(x.slot)))) add('en:' + c.slot, daPeca(c), 'Aprimorar', [['+' + c.mais]], [['+' + (c.max || 5)]], {info: investe(c.slot) ? 'a que mais vale entre as que você tem' : '', ganho: investe(c.slot) ? investe(c.slot).ganho : PESO_SKILL * ((c.max || 5) - c.mais), facil: 60});
+  for (const c of D.itens.filter(x => x.slot > 40 && !P.usar[x.slot] && x.mais < (x.max || 5) && (!P.trocar.includes(x.slot) || investe(x.slot)))) add('en:' + c.slot, daPeca(c), 'Aprimorar', [['+' + c.mais]], [['+' + (c.max || 5)]], {info: investe(c.slot) ? 'a que mais vale entre as que você tem' : '', ganho: investe(c.slot) ? investe(c.slot).ganho : PESO_SKILL * ((c.max || 5) - c.mais), facil: 60, cp: cpCartaMais(c, (c.max || 5) - c.mais)});
   const dae = trocasDae();
   if (dae.rende) for (const {b, fecha, abre, saldo} of dae.l) add('dae:' + b, {k: 'dae:' + b, tabu: b, nome: D.tabuleiros[b], sub: 'Tabuleiro do Daevanion'}, !abre.length ? 'Fechar' : fecha.length ? 'Trocar nós' : 'Abrir', contarNos(fecha), contarNos(abre), {info: !abre.length ? 'libera cristais para os outros tabuleiros' : fecha.length ? '' : 'com cristais livres', ganho: Math.max(5, saldo), facil: 100});
   missoesPan(add);
@@ -324,14 +325,15 @@ function grupos(L) {
   const G = {};
   for (const x of L) (G[x.onde.k] ||= {...x.onde, cat: categoria(x), passos: []}).passos.push(x);
   const antes = x => tipo(x) == 'us' ? 2 : +(x.verbo == 'Aprimorar' && x.onde.slot > 40); // a carta ganha um nível de skill ao aprimorar: rolar vem depois
-  return Object.values(G).map(g => { g.passos.sort((a, b) => antes(b) - antes(a) || b.ganho * b.facil - a.ganho * a.facil); return g });
+  return Object.values(G).map(g => { g.passos.sort((a, b) => (porCp() ? (b.cp ? b.cp.v : -1e9) - (a.cp ? a.cp.v : -1e9) : 0) || antes(b) - antes(a) || b.ganho * b.facil - a.ganho * a.facil); return g });
 }
+const porCp = () => ordem == 'cp' && !!faixaCp(); // fora da faixa medida, volta para a recomendada
 const ganhoDe = g => soma(g.passos.map(x => x.ganho));
-const NOTAS = {recomendada: g => Math.max(...g.passos.map(x => x.ganho * x.facil)), ganho: ganhoDe, facil: g => Math.max(...g.passos.map(x => x.facil)),
+const NOTAS = {recomendada: g => Math.max(...g.passos.map(x => x.ganho * x.facil)), ganho: ganhoDe, cp: melhorCp, facil: g => Math.max(...g.passos.map(x => x.facil)),
   peca: g => -100 * Object.keys(CATEGORIAS).indexOf(g.cat) - (g.slot < 40 ? ORDEM_PECAS.indexOf(g.slot) : g.slot || 0)};
 /* "Minha ordem" parte da recomendada; a lista guardada tem o nome da missão ou, nas antigas, o de um passo dela */
 function ordenar(l) {
-  const nota = NOTAS[ordem] || NOTAS.recomendada, peso = g => { const i = ORDEM_PECAS.indexOf(g.slot); return i < 0 ? 99 : i }, r = [...l].sort((a, b) => nota(b) - nota(a) || peso(a) - peso(b)); if (ordem != 'minha') return r;
+  const nota = NOTAS[ordem == 'cp' && !porCp() ? 'recomendada' : ordem] || NOTAS.recomendada, peso = g => { const i = ORDEM_PECAS.indexOf(g.slot); return i < 0 ? 99 : i }, r = [...l].sort((a, b) => nota(b) - nota(a) || peso(a) - peso(b)); if (ordem != 'minha') return r;
   const minha = Object.values(ler('minhaOrdem', [])).flat(), lugar = g => { const i = [g.k, ...g.passos.map(x => x.id)].map(k => minha.indexOf(k)).filter(i => i >= 0); return i.length ? Math.min(...i) : minha.length };
   return r.sort((a, b) => lugar(a) - lugar(b));
 }
@@ -365,7 +367,7 @@ const porSlot = f => D.itens.filter(f).sort((a, b) => a.slot - b.slot);
 const faixaTrocas = () => `<div class="fila"><small>Arcanas que aceito trocar:</small>${[[0, 'nenhuma'], [1, 'uma'], [6, 'várias']].map(([k, t]) => bt('trocas', k, t, 'mini op ' + (trocas == k ? 'sel' : ''))).join('')}</div>`;
 const etiquetas = (l, cls, max) => l.slice(0, max).map(([t, i]) => `<span class="at ${cls}">${i ? `<img src="${esc(i)}" alt="">` : ''}${esc(t)}</span>`).join('') + (l.length > max ? `<span class="at" title="${esc(l.slice(max).map(x => x[0]).join(', '))}">mais ${l.length - max}</span>` : '');
 const SETA = '<svg class="seta" viewBox="0 0 24 24" aria-label="vira"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
-const umPasso = (x, max, chance) => `<div class="passo"><b>${esc(x.verbo)}</b>${etiquetas(x.sai, 'sai', max)}${x.sai.length && x.entra.length ? SETA : ''}${etiquetas(x.entra, 'entra', max)}${x.info || chance && x.chance ? `<small>${esc([chance && x.chance ? `${num(x.chance)}% por tentativa` : '', x.info].filter(Boolean).join(' · '))}</small>` : ''}${selo(x.de)}</div>`;
+const umPasso = (x, max, chance) => `<div class="passo"><b>${esc(x.verbo)}</b>${etiquetas(x.sai, 'sai', max)}${x.sai.length && x.entra.length ? SETA : ''}${etiquetas(x.entra, 'entra', max)}${x.info || chance && x.chance ? `<small>${esc([chance && x.chance ? `${num(x.chance)}% por tentativa` : '', x.info].filter(Boolean).join(' · '))}</small>` : ''}${seloCp(x.cp)}${selo(x.de)}</div>`;
 const nivelGanho = v => v >= 90 ? 'alto' : v >= 40 ? 'médio' : 'baixo';
 const barrasGanho = v => { const n = nivelGanho(v); return `<span class="ganho ${n == 'alto' ? 'bom' : n == 'médio' ? 'meio' : ''}" title="Quanto isto rende perto das outras melhorias"><i></i><i class="${n == 'baixo' ? 'nao' : ''}"></i><i class="${n == 'alto' ? '' : 'nao'}"></i>ganho ${n}</span>` };
 const DADO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></svg>';
@@ -390,7 +392,7 @@ function telaObjetivos() {
   if (semComparar()) return convite('Você está vendo só o personagem, sem comparação. Os objetivos aparecem quando há com quem comparar.');
   const {L, P} = missoes(), tudo = ordenar(grupos(L)), metasSk = Object.keys(metas).filter(sk), l = cat ? tudo.filter(g => g.cat == cat) : variar(tudo), feitas = concluidas.filter(x => !cat || categoria(x) == cat);
   const filtro = (c, t, q) => bt('cat', c, `${t} <small>${q}</small>`, 'mini op ' + ((cat || '') == c ? 'sel' : ''), `aria-pressed="${(cat || '') == c}"`), sobe = ordem == 'minha';
-  let h = `<div class="fila ordem">${filtro('', 'Tudo', tudo.length)}${Object.keys(CATEGORIAS).map(c => filtro(c, c, tudo.filter(g => g.cat == c).length)).join('')}<label><small>Ordem</small> <select id="ordem">${Object.entries(ORDENS).map(([k, t]) => `<option value="${k}" ${ordem == k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
+  let h = `<div class="fila ordem">${filtro('', 'Tudo', tudo.length)}${Object.keys(CATEGORIAS).map(c => filtro(c, c, tudo.filter(g => g.cat == c).length)).join('')}<label><small>Ordem</small> <select id="ordem">${Object.entries(ORDENS).filter(([k]) => k != 'cp' || faixaCp()).map(([k, t]) => `<option value="${k}" ${ordem == k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
   if (!metasSk.length) h += `<div class="painel">Escolha suas metas de skill para montar as missões de Skills, Arcanas e Daevanion. ${bt('aba', 'Builds', 'Escolher metas', 'mini')}</div>`;
   if (P.falta.length) h += `<div class="painel falta">Estas metas não fecham juntas: ${P.falta.map(([x, v]) => `${esc(x)} (faltam ${v})`).join(', ')}. ${bt('aba', 'Builds', 'Ajustar metas', 'mini')}</div>`;
   if (l.length > PRINCIPAIS && !cat && ordem == 'recomendada') h += '<h2 class="antes">Comece por estas <small>a melhor de cada área</small></h2>';
@@ -778,6 +780,7 @@ async function migrar() {
 }
 (async () => {
   json('dados/espec.json').then(x => { ESPEC = x; desenhar() }).catch(() => {}); // o programa aberto antes da atualização ainda não entrega este arquivo
+  json('dados/cp.json').then(x => { CP = x; desenhar(); pedirNiveis() }).catch(() => {});
   let DANO; [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon'].map(n => json(`dados/${n}.json`))); DPS.carregar(DANO);
   try { await migrar() } catch (e) { erro = e.message }
   teclas = ler('atalhos', TECLAS); trocas = ler('trocas', 6); ordem = ler('ordem', 'recomendada'); melhores = ler('melhores', 'coreia'); auto = ler('auto', false); perfil = ler('perfil', null) || ler('principal', null);
