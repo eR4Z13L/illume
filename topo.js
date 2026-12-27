@@ -92,7 +92,7 @@ function telaFaixa() {
   if (!perfil || aba == 'Mapa') return ''; // o mapa não compara ninguém e precisa do espaço
   const vendo = visita(), q = D ? D.perfil : perfil, kr = coreano();
   return `<div class="palanque">${alguem({cls: `eu ${vendo ? 'vendo' : ''} ${L.eu.lendo ? 'lendo' : ''}`, rotulo: vendo ? 'Vendo o perfil de' : 'Meu personagem', img: q.img || perfil.img, nome: q.nome, sub: [q.classe, q.servidor, kr && 'Coreia', q.cp && 'CP ' + num(q.cp)].filter(Boolean).join(' · '), pe: vendo && !kr ? `<span class="lido">${bt('principalTrocar', '', 'é o meu personagem', 'link')}</span>` : estadoDe('eu'),
-    acoes: vendo ? bt('principalAbrir', '', 'Voltar ao meu', 'mini') + (D && D.perfil.classe == minhaClasse() ? bt('visitaMeta', '', 'Comparar comigo', 'mini fraco') : '') : bt('janela', 'eu', 'Trocar', 'mini fraco')})}${kr || !D ? '' : cartaoComparado()}</div>`;
+    acoes: vendo ? bt('principalAbrir', '', 'Voltar ao meu', 'mini') + (D && D.perfil.classe == minhaClasse() ? bt('visitaMeta', '', 'Comparar comigo', 'mini fraco') : '') : bt('janela', 'eu', 'Trocar', 'mini fraco')})}${kr || !D ? '' : cartaoComparado()}</div>${seletorFoco()}`;
 }
 function cartaoComparado() {
   const troca = bt('janela', 'comparar', 'Trocar', 'mini fraco');

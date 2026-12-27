@@ -1,7 +1,8 @@
 """Confere o Illume que ja esta aberto neste PC: cada arquivo do site, o calculo do Daevanion e uma leitura de verdade."""
-import functools, gzip, http.server, io, json, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile, threading, types, urllib.error, urllib.parse, urllib.request, zipfile
+import functools, gzip, http.server, io, json, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile, threading, time, types, urllib.error, urllib.parse, urllib.request, zipfile
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ))
 import atualizar, dae, medidor, oficial, servidor
 
 BASE = f"http://127.0.0.1:{servidor.PORTA}"
@@ -103,7 +104,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         z.writestr("illume/dados/novo.json", "{}")
     (casa / "versao.txt").write_text(velha)
     respostas = {f"compare/{velha}...main": {"status": "ahead", "commits": [{"commit": {"message": "Mudou\n\ndetalhe"}, "parents": [1]}, {"commit": {"message": "Merge"}, "parents": [1, 2]}]},
-                 "commits/main/check-runs": {"check_runs": [{"conclusion": "success", "head_sha": nova}]}}
+                 "commits/main/check-runs": {"check_runs": [{"status": "completed", "conclusion": "success", "head_sha": nova}]}}
     atualizar.AQUI, atualizar._vista = casa, (0.0, None)
     atualizar._ler = lambda url: zip_novo.getvalue() if url.endswith(f"/archive/{nova}.zip") else json.dumps(respostas[url.split("/illume/")[1]]).encode()
     sys.path.insert(0, str(casa))
@@ -112,7 +113,23 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
     assert aberto.RequestHandlerClass is sys.modules["servidor"].Pedido and pathlib.Path(sys.modules["servidor"].__file__).parent.samefile(casa)
     assert (casa / "topo.js").read_text() == "// mudou" and (casa / "dados/novo.json").exists() and (casa / "versao.txt").read_text() == nova
     assert sorted(p.name for p in (casa / "versao-anterior").iterdir()) == ["topo.js", "versao.txt"]
+atualizar._vista, respostas["commits/main/check-runs"]["check_runs"][0] = (0.0, None), {"status": "in_progress", "conclusion": None, "head_sha": nova}
+atualizar.instalada = lambda: velha
+assert atualizar.nova() is None and 0 < atualizar.ESPERA - (time.time() - atualizar._vista[0]) <= atualizar.LOGO, "com os testes andando, pergunta de novo logo"
 print("atualizacao pelo proprio Illume ok")
+
+# a conta de dano, com um personagem inventado: rende o esperado e respeita o teto de critico
+if shutil.which("node"):
+    conta = '''const D = require(process.argv[1]); D.carregar(JSON.parse(require("fs").readFileSync(process.argv[2], "utf8")));
+      const f = {flat: 3000, atk: 20, crit: 1300, critP: 15, cdb: 15, db: 24, pve: 16, boss: 4, arma: 30, vel: 20, multi: 10, dobro: 10, perf: 10, pveAtk: 100, bossAtk: 100, costasAtk: 100, costas: 0, pen: 1600, recarga: 5, pedras: []};
+      const nivel = {"Quick Slice": 12, "Savage Roar": 16, "Heart Gore": 16, "Insignia Explosion": 16, "Ambush": 16, "Exploit Weakness": 16, "Rear Smite": 16, "Assault Stance": 16, "Impact Hit": 16, "Determination": 16};
+      const teclas = [{modo: "mao", pilha: ["Ambush"]}, {modo: "segurar", pilha: ["Quick Slice"]}, {modo: "macro", pilha: ["Insignia Explosion", "Heart Gore", "Savage Roar"]}];
+      const dps = (x = {}, alvo = "chefe") => D.simular({...f, ...x}, nivel, teclas, {alvo}).dps, b = dps();
+      console.log(JSON.stringify({chefe: b, boneco: dps({}, "boneco"), critico: dps({crit: 2000}) / b, pouco: dps({crit: 600}) / b, dano: dps({db: 34}) / b, arma: dps({arma: 40}) / b}))'''
+    c = json.loads(subprocess.run(["node", "-e", conta, str(RAIZ / "dano.js"), str(RAIZ / "dados/dano.json")], capture_output=True, text=True, check=True).stdout)
+    assert 15e3 < c["chefe"] < 60e3 and c["boneco"] > 2 * c["chefe"], c
+    assert abs(c["critico"] - 1) < 1e-9 and c["pouco"] < .97 and 1.08 < c["dano"] < 1.2 and 1.04 < c["arma"] < 1.12, c
+    print("conta de dano ok")
 
 try:
     a = json.loads(pedir("/api/buscar", n="Kellin"))[0]

@@ -56,7 +56,7 @@ let cortes = [];
 const ajustada = () => !!ler('ajustes', {})[base];
 function ajustar(m) { const a = ler('ajustes', {}); if (m) a[base] = m; else delete a[base]; gravar('ajustes', a) }
 function usarBase(id) {
-  base = id; gravar('base', base); aviso = ''; plano = null; acertar(); desenhar();
+  base = id; gravar('base', base); aviso = ''; plano = null; acertar(); desenhar(); pedirNiveis();
   if (base == 'jogador' && Date.now() - (jogador.quando || 0) > CADA * 1000) atualizar(); else pedirPlano();
 }
 
@@ -93,7 +93,7 @@ function telaEmUso() {
   const nomes = Object.keys(metas).filter(sk), pede = n => (B && B.metas[n]) || 0;
   return `<div class="painel"><div class="titulo"><h2>Metas de skill · ${esc(B ? B.nome : 'suas')}</h2>${ajustada() ? `<span><small>ajustadas por você</small> ${bt('desajustar', '', 'Voltar aos níveis da build', 'mini fraco')}</span>` : ''}</div>
     ${nomes.length ? `<div class="metas">${nomes.map((n, i) => { const s = sk(n), max = limite(n); return `<div class="meta-sk"><img src="${esc(s.i)}" alt=""><div><b>${esc(n)}</b><div class="nivel"><b>${s.v}</b><div class="barra"><i style="width:${Math.min(100, 100 * s.v / metas[n])}%"></i></div><b class="${cumprida(n) ? 'bom' : 'falta'}">${cumprida(n) ? '✔ ' : ''}${metas[n]}</b></div>${pede(n) > metas[n] ? `<small>na build é ${pede(n)}; hoje dá para chegar a ${metas[n]}</small>` : ''}</div>
-      <span>${bt('subir', n, '↑', 'mini fraco', i ? 'title="Mais prioridade"' : 'disabled')}${bt('menos', n, '−', 'mini fraco', 'aria-label="Diminuir"')}${bt('mais', n, '+', 'mini fraco', (metas[n] >= max ? 'disabled ' : '') + 'aria-label="Aumentar"')}${bt('tirar', n, '×', 'mini fraco', 'title="Tirar meta"')}</span></div>` }).join('')}</div><p><small>A ordem é a prioridade: a primeira recebe pontos e cartas antes.</small></p>` : '<p>Nenhuma meta. Clique numa skill abaixo para adicionar.</p>'}
+      <span>${bt('subir', n, '↑', 'mini fraco', i ? 'title="Mais prioridade"' : 'disabled')}${bt('menos', n, '−', 'mini fraco', 'aria-label="Diminuir"')}${bt('mais', n, '+', 'mini fraco', (metas[n] >= max ? 'disabled ' : '') + 'aria-label="Aumentar"')}${bt('tirar', n, '×', 'mini fraco', 'title="Tirar meta"')}</span></div>` }).join('')}</div><p><small>A ordem é a prioridade: a primeira recebe pontos e cartas antes.${faixaCp() ? ` Cada nível que vier de carta, peça ou Daevanion soma perto de ${num(arredonda(pesoSkill('')))} de CP; passar pontos de outra skill não muda o CP.` : ''}</small></p>` : '<p>Nenhuma meta. Clique numa skill abaixo para adicionar.</p>'}
     ${aviso ? `<p class="falta">${esc(aviso)}</p>` : ''}<details><summary>Adicionar outra skill</summary><div class="skills">${D.skills.filter(s => s.c != 'Dp' && !metas[s.n]).map(s => `<div class="slot" data-a="mais" data-v="${esc(s.n)}" title="${esc(s.n)}"><img src="${esc(s.i)}" alt="${esc(s.n)}"><i>${s.v}</i></div>`).join('')}</div></details>
     <div class="fila" style="margin-top:12px">${faixaTrocas()}${nomes.length ? bt('guardarBuild', '', 'Guardar como build minha', 'mini fraco') : ''}</div></div>`;
 }

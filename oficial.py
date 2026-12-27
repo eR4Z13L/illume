@@ -164,7 +164,7 @@ def _montar(q, daevanion, nome_de, item_de):
                 "fixa": [nome_de("atributos", s) for s in d.get("subStats") or [] if s.get("added")],  # veio da pedra filosofal: o sorteio nao mexe
                 "mg": [[n, valor_pedra(n, s.get("value", "")), s.get("icon", ""), s.get("grade", "")] for s in d.get("magicStoneStat") or [] for n in [nome_de("atributos", s)]],
                 "god": [s.get("name", "") for s in god], "godInfo": [[s.get("icon", ""), s.get("desc", "")] for s in god],
-                "conj": conj and {"nome": conj["name"], "bonus": [[b["degree"], ", ".join(b["descriptions"])] for b in conj.get("bonuses") or []]},
+                "conj": conj and conj.get("name") and {"nome": conj["name"], "bonus": [[b["degree"], ", ".join(b["descriptions"])] for b in conj.get("bonuses") or []]},
                 "skills": [{"n": nome_de("skills", s), "v": s.get("level", 0), "i": s.get("icon")} for s in d.get("subSkills") or []]}
 
     def tabuleiro(b):

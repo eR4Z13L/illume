@@ -3,7 +3,7 @@ import importlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, thre
 
 REPO = "eR4Z13L/illume"
 AQUI = pathlib.Path(__file__).resolve().parent
-ESPERA = 30 * 60  # o GitHub aceita 60 perguntas por hora de cada internet, e cada consulta usa duas
+ESPERA, LOGO = 30 * 60, 3 * 60  # o GitHub aceita 60 perguntas por hora de cada internet, e cada consulta usa duas; LOGO: a versao saiu e ainda esta nos testes
 _consulta, _troca = threading.Lock(), threading.Lock()
 _vista = (0.0, None)  # quando perguntou e o que achou
 
@@ -52,18 +52,20 @@ def nova():
     with _consulta:
         if time.time() - _vista[0] < ESPERA:
             return _vista[1]
-        achada = None
+        achada, espera = None, ESPERA
         try:
             atual = instalada()
             d = _github(f"compare/{atual}...main") if atual else {}
             if d.get("status") == "ahead":
                 testes = _github("commits/main/check-runs")["check_runs"]
-                if testes and all(t["conclusion"] == "success" for t in testes):
+                if not testes or any(t["status"] != "completed" for t in testes):
+                    espera = LOGO
+                elif all(t["conclusion"] == "success" for t in testes):
                     titulos = [c["commit"]["message"].split("\n")[0] for c in reversed(d["commits"]) if len(c["parents"]) < 2]
                     achada = {"versao": testes[0]["head_sha"], "mudancas": titulos}
         except (OSError, ValueError, KeyError):
             pass
-        _vista = (time.time(), achada)
+        _vista = (time.time() - ESPERA + espera, achada)
         return achada
 
 

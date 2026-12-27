@@ -102,12 +102,33 @@ function telaMacro() {
       <p class="nota">Os números são a ordem em que a macro tenta as skills: em cada tecla sai a primeira que estiver pronta. Para trocar a ordem dentro de uma tecla, arraste na barra.</p>` : '<p class="nota">Nenhuma tecla na macro.</p>'}
     ${outras.length ? `<h4>Pôr na macro</h4><div class="fila">${outras.map(c => bt('macroPoe', c, nomeTecla(c) + ' ' + icSkill(pilhaDe(c)[0]), 'mini fraco poe', `title="${esc(pilhaDe(c).join(', '))}"`)).join('')}</div>` : ''}
     ${segura.length ? `<h4>Você segura</h4><div class="fila">${segura.map(c => `<span class="at">${kbd(c)} ${icSkill(pilhaDe(c)[0])}${esc(pilhaDe(c)[0])}</span>`).join('')}</div>` : ''}
+    ${telaOrdem()}
     <small>${temDps() ? 'Mudar aqui refaz o DPS estimado. ' : ''}Nada é alterado no jogo: copie a ordem na janela de macro de lá.${j && j.fila ? ' A fila de skills está ligada no jogo.' : ''}</small></div>`;
+}
+/* a melhor ordem das skills dentro de cada tecla da macro, pela calculadora: testa todas, aos poucos para não travar a página. Menos de EMPATE é ruído da conta */
+const EMPATE = 5;
+let ordemMacro = {k: ''};
+const chaveOrdem = () => JSON.stringify([teclasDe(), montagem(), especs()]);
+const ordensDe = l => l.length < 2 ? [l] : l.flatMap((x, i) => ordensDe([...l.slice(0, i), ...l.slice(i + 1)]).map(r => [x, ...r]));
+function testarOrdem() {
+  const eu = ordemMacro = {k: chaveOrdem(), feitas: 0, r: null}, m = montagem(), teclas = teclasDe(), espec = especs(), conta = t => contar1(m, t, 'chefe', espec).dps, hoje = conta(teclas);
+  const fila = teclas.filter(t => t.modo == 'macro' && t.pilha.length > 1 && t.pilha.length < 6).flatMap(t => ordensDe(t.pilha).map(p => ({c: t.c, p}))); eu.total = fila.length; let melhor = {g: 0};
+  const passo = () => {
+    if (ordemMacro != eu) return; const t0 = performance.now();
+    while (fila.length && performance.now() - t0 < 60) { const x = fila.shift(), g = 100 * (conta(teclas.map(t => t.c == x.c ? {...t, pilha: x.p} : t)) / hoje - 1); eu.feitas++; if (g > melhor.g + .01) melhor = {...x, g} }
+    if (fila.length) return setTimeout(passo, 15); eu.r = melhor; if (aba == 'Skills') desenhar();
+  }; setTimeout(passo, 30);
+}
+function telaOrdem() {
+  if (!temDps() || !teclasDe().some(t => t.modo == 'macro' && t.pilha.length > 1)) return '';
+  const o = ordemMacro.k == chaveOrdem() ? ordemMacro : null, r = o && o.r; if (!o) return `<h4>Melhor ordem para o dano</h4>${bt('ordemTestar', '', 'Testar outras ordens', 'mini')}`;
+  return `<h4>Melhor ordem para o dano</h4>${!r ? '<p class="nota" role="status">Testando as ordens na calculadora…</p>' : r.g < EMPATE ? `<p class="nota"><b class="bom">✔ A sua já está entre as melhores.</b> Testei ${o.total} ordens e ${r.g < .1 ? 'nenhuma rende mais' : `a melhor daria só ${pct(r.g)} de dano`}. Menos de ${EMPATE}% é empate nesta conta.</p>` : `<p class="nota">${kbd(r.c)} <span class="pilha">${r.p.map(icSkill).join('')}</span> <b class="bom">≈ ${pct(r.g)} de dano</b>, da primeira para a última. ${bt('ordemUsar', '', 'Usar nesta barra', 'mini')}</p>`}`;
 }
 const moverMacro = (c, d) => { const l = macroDe(), i = l.findIndex(x => x.c == c), j = i + d; if (!l[j]) return; [l[i], l[j]] = [l[j], l[i]]; mudarModos({}, l) };
 const ACOES_BARRA = {
   modo: c => { const l = Object.keys(MODOS), novo = l[(l.indexOf(modoDe(c)) + 1) % 3]; mudarModos({[c]: novo}, novo == 'macro' ? [...macroDe(), {c: +c}] : macroDe()) },
   macroSobe: c => moverMacro(c, -1), macroDesce: c => moverMacro(c, 1), macroTira: c => mudarModos({[c]: c == COLUNA_ESQ ? 'segurar' : 'mao'}), macroPoe: c => mudarModos({[c]: 'macro'}, [...macroDe(), {c: +c}]),
   tirarBarra: k => { const b = {...barra}; delete b[k]; guardarBarra(b) }, barraComum: () => { guardarBarra(Object.fromEntries(Object.entries(BARRA_COMUM).filter(([, n]) => sk(n)))); ['modos', 'macro'].forEach(apagar) },
+  ordemTestar: testarOrdem, ordemUsar: () => { const {c, p} = ordemMacro.r, b = {...barraUsada()}; [0, 1, 2, 3].forEach(r => delete b[r + '-' + c]); p.forEach((n, r) => b[r + '-' + c] = n); guardarBarra(b) },
   barraJogo: () => { if (Object.keys(barra).length && !confirm('Trocar a barra e a macro daqui pelas que estão no jogo?')) return false; usarBarraDoJogo() },
 };

@@ -27,22 +27,24 @@ function montagem({dae = false, arc = false, mais = {}} = {}) {
   for (const n in nivel) nivel[n] = Math.max(0, Math.min(MAX_NIVEL, nivel[n]));
   return {f: DPS.ficha(D, {nos, conjunto}), nivel};
 }
+/* no cenário de chefe, o tempo parado e os golpes pelas costas são os das lutas da pessoa, quando o medidor tem */
+const jeitoDe = alvo => { const l = alvo == 'chefe' && medidor.r && medidor.r.lutas; return l && l.n >= 5 ? {parado: Math.min(.6, l.parado), costas: l.costas || undefined} : {} };
 function contar1(m, teclas, alvo, espec) {
-  const k = JSON.stringify([alvo, m.f, m.nivel, teclas, espec]); if (contas[k]) return contas[k];
+  const jeito = jeitoDe(alvo), k = JSON.stringify([alvo, m.f, m.nivel, teclas, espec, jeito]); if (contas[k]) return contas[k];
   if (Object.keys(contas).length > 400) contas = {};
-  return contas[k] = DPS.simular(m.f, m.nivel, teclas, {alvo, espec});
+  return contas[k] = DPS.simular(m.f, m.nivel, teclas, {alvo, espec, ...jeito});
 }
 const especs = () => Object.fromEntries(D.skills.filter(s => s.c == 'Active').map(s => [s.n, especDe(s.n).slice(0, vagas(s.n))]));
-/* o que muda a chance de crítico ou a velocidade muda também o sorteio da luta, e em 24 lutas isso ainda balança: essas mudanças são medidas em 5 vezes mais */
-const BALANCA = ['crit', 'critP', 'vel', 'Exploit Weakness'], LOTE = 24;
+/* o que muda a chance de crítico, a velocidade ou a duração de um bônus muda também o sorteio da luta, e em 24 lutas isso ainda balança: essas mudanças são medidas em 5 vezes mais */
+const BALANCA = ['crit', 'critP', 'vel', 'Exploit Weakness', 'Illusive Clone', 'Swift Contract'], LOTE = 24;
 /* devolve uma função que quebra a medida de uma mudança em contas curtas, para fazer aos poucos. x: {f: {campo: valor}} ou {nivel: {skill: nível}} */
 function porLotes(m, teclas, alvo, espec) {
-  const base = [], dps = (x, b) => { const f = {...m.f, ...x.f}, nivel = {...m.nivel, ...x.nivel}; return b ? DPS.simular(f, nivel, teclas, {alvo, espec, desde: b * LOTE}).dps : contar1({f, nivel}, teclas, alvo, espec).dps };
+  const base = [], dps = (x, b) => { const f = {...m.f, ...x.f}, nivel = {...m.nivel, ...x.nivel}; return b ? DPS.simular(f, nivel, teclas, {alvo, espec, ...jeitoDe(alvo), desde: b * LOTE}).dps : contar1({f, nivel}, teclas, alvo, espec).dps };
   return (x, grava) => { let com = 0, sem = 0; const lotes = Object.keys(x.f || x.nivel).some(k => BALANCA.includes(k)) ? 5 : 1; return Array.from({length: lotes}, (_, b) => () => { base[b] ??= dps({}, b); sem += base[b]; com += dps(x, b); if (b == lotes - 1) grava(100 * (com / sem - 1)) }) };
 }
 /* quanto rende um nível a mais em cada skill; feito aos poucos para não travar a página */
 function pedirRende(m, teclas, alvo, espec, nomes) {
-  const chave = JSON.stringify([alvo, m, teclas, espec]); if (rende.chave == chave) return; rende = {chave, l: {}};
+  const chave = JSON.stringify([alvo, m, teclas, espec, jeitoDe(alvo)]); if (rende.chave == chave) return; rende = {chave, l: {}};
   const medir = porLotes(m, teclas, alvo, espec), fila = nomes.filter(n => m.nivel[n] > 0 && m.nivel[n] < MAX_NIVEL).flatMap(n => medir({nivel: {[n]: m.nivel[n] + 1}}, v => { rende.l[n] = v })), passo = () => {
     if (rende.chave != chave) return; const t0 = performance.now();
     while (fila.length && performance.now() - t0 < 60) fila.shift()();
@@ -73,7 +75,7 @@ function telaDps() {
     ${hgMao ? '<p class="nota">Com o Heart Gore fora da macro, o número é só um palpite: a conta supõe 1,3 s entre um aperto e outro.</p>' : ''}
     <table class="dps-tab"><tr><th>Skill</th><th>Nível no teste</th><th class="some">Por minuto</th><th>Parte do dano</th><th title="Quanto o DPS sobe com um nível a mais">+1 nível</th></tr>${linhas.map(x => { const s = sk(x.n), g = rende.l[x.n]; return `<tr><td>${s ? `<img src="${esc(s.i)}" alt="">` : ''}<span>${esc(x.n)}</span></td><td>${s ? `<span class="passos-n">${bt('dpsNivel', x.n + '|-1', '−', 'mini fraco', `aria-label="Diminuir ${esc(x.n)}" ${m.nivel[x.n] > 1 ? '' : 'disabled'}`)}<b class="${m.nivel[x.n] > s.v ? 'bom' : m.nivel[x.n] < s.v ? 'falta' : ''}">${m.nivel[x.n]}</b>${bt('dpsNivel', x.n + '|1', '+', 'mini fraco', `aria-label="Aumentar ${esc(x.n)}" ${m.nivel[x.n] < MAX_NIVEL ? '' : 'disabled'}`)}</span>` : ''}</td><td class="some">${x.porMin >= .5 ? inteiro(x.porMin) : ''}${real(x.n) ? ` <small title="Nas suas últimas lutas de chefe">(você ${inteiro(real(x.n))})</small>` : ''}</td><td>${x.apoio ? '<small>aumenta as outras</small>' : `<div class="barra"><i style="width:${100 * x.parte / maior}%"></i></div>${num(x.parte)}%`}</td><td>${!s ? '' : g == null ? '<small>…</small>' : g >= .05 ? `<b class="bom">${pct(g)}</b>` : '<small>quase nada</small>'}</td></tr>` }).join('')}</table>
     ${fora.length ? `<p class="nota">Fora da conta: ${fora.map(n => `${esc(n)} (${DPS.DEPENDE[n]})`).join(', ')}.</p>` : ''}
-    <details><summary>Como a conta é feita</summary><ul><li>O site simula 3 minutos de luta, aperto por aperto, com a sua barra, a macro, os níveis e os atributos da página oficial.</li><li><b>Macro:</b> aperta a mesma tecla sem parar, e o jogo usa a primeira skill pronta da pilha, de baixo para cima. Por isso o que tem recarga fica embaixo, e o que está sempre pronto, em cima.</li><li><b>Segurar:</b> a tecla segurada alterna com a macro, uma por uma. <b>Mão:</b> a skill sai cerca de 1,3 s depois de ficar pronta.</li><li>A fórmula foi medida em 22 lutas de chefe e testada no boneco: 90 mil na conta e 93 mil no teste.</li><li>Título, asas e coleções não aparecem na página oficial; entram com um valor fixo.</li><li><b>Margem:</b> 5% a 10% no número. Para comparar, menos de 1% é empate em níveis e atributos, e menos de 5% é empate quando você muda a barra.</li></ul></details></div>`;
+    <details><summary>Como a conta é feita</summary><ul><li>O site simula 3 minutos de luta, aperto por aperto, com a sua barra, a macro, os níveis e os atributos da página oficial.</li><li><b>Macro:</b> aperta a mesma tecla sem parar, e o jogo usa a primeira skill pronta da pilha, de baixo para cima. Por isso o que tem recarga fica embaixo, e o que está sempre pronto, em cima.</li><li><b>Segurar:</b> a tecla segurada alterna com a macro, uma por uma. <b>Mão:</b> a skill sai cerca de 1,3 s depois de ficar pronta.</li><li>A fórmula foi conferida golpe por golpe em 92 lutas de chefe e 4 testes no boneco, com a ficha do jogo na hora de cada golpe. No boneco, um teste deu 144 mil e a conta 143 mil; outro deu 118 mil e a conta 133 mil.</li><li><b>Crítico:</b> a chance para em 50%, mais uns 4% pelas costas. Depois disso, mais Critical Hit não aumenta o dano.</li><li><b>Chefe:</b> ${jeitoDe('chefe').parado != null ? 'usa o tempo parado e os golpes pelas costas das suas últimas lutas' : 'supõe 20% do tempo parado e 87% dos golpes pelas costas'}. Cada chefe resiste de um jeito, e isso muda o número em até 20%.</li><li>Título, asas e coleções não aparecem na página oficial; entram com um valor fixo.</li><li><b>Margem:</b> 5% a 10% no número. Para comparar, menos de 1% é empate em níveis e atributos, e menos de 5% é empate quando você muda a barra.</li></ul></details></div>`;
 }
 /* uma skill aberta: as especializações entram na conta */
 function telaEspec(n) {
