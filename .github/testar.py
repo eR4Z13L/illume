@@ -100,6 +100,7 @@ onload = async () => {
     try { j.eval(`irPara(${JSON.stringify(a)}); desenhar()`) } catch (e) { ruins.push(a + ': ' + e.message) }
     await sono(300); const t = j.document.querySelector(a == 'Mapa' ? '#mapaCorpo' : '#tela').innerText;
     if (t.length < 100 || /undefined|NaN/.test(t)) ruins.push(a + ': vazia ou com conta quebrada');
+    for (const i of j.document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth) ruins.push(a + ': falta a imagem ' + i.src);
   }
   document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';
 }</script>"""

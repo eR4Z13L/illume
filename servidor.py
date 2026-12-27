@@ -14,6 +14,7 @@ ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"
             **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec", "cp")},
             **{f"/dados/mapas/{p.name}": (f"dados/mapas/{p.name}", "application/json") for p in (AQUI / "dados/mapas").glob("*.json")},
             **{f"/pantheon/{p.name}": (f"pantheon/{p.name}", "image/webp") for p in (AQUI / "pantheon").glob("*.webp")},
+            **{f"/atributos/{p.name}": (f"atributos/{p.name}", "image/webp") for p in (AQUI / "atributos").glob("*.webp")},
             **{f"/cartas/{p.name}": (f"cartas/{p.name}", "image/webp") for p in (AQUI / "cartas").glob("*.webp")},
             **{f"/mapa/{p.name}": (f"mapa/{p.name}", "image/webp") for p in (AQUI / "mapa").glob("*.webp")}}
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
