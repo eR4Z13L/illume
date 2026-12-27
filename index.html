@@ -26,6 +26,7 @@
 // o programa que está rodando é de antes da última atualização: ele ainda não conhece os arquivos novos
 function velho() { document.documentElement.classList.remove('volta'); document.querySelector('#palco .caixa').innerHTML = '<h1>O Illume foi atualizado</h1><p class="lema">Feche a janela preta e abra o programa de novo.</p>' }
 </script>
+<script>if (/\.github\.io$/.test(location.hostname) || location.search == '?demo') document.write('<script src="demo/demo.js"><\/script>')</script>
 <script src="topo.js" onerror="velho()"></script>
 <script src="builds.js" onerror="velho()"></script>
 <script src="dano.js" onerror="velho()"></script>

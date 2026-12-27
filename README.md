@@ -2,6 +2,10 @@
 
 Site que roda no seu PC e mostra o próximo passo do seu personagem em Aion 2 Global: equipamento, soul bind, Arcanas, skills, Daevanion, Pantheon, ranking, mapa e uma calculadora de DPS (por enquanto, só Assassin).
 
+[![Tela de equipamento do Illume](demo/tela.jpg)](https://er4z13l.github.io/illume/)
+
+**[Ver a demonstração no navegador](https://er4z13l.github.io/illume/)**, sem baixar nada: é o site de verdade com um personagem de exemplo. Para abrir o seu, baixe o programa.
+
 ## Como abrir (Windows)
 
 1. Aqui no GitHub, clique em **Code** e depois em **Download ZIP**.
@@ -24,7 +28,7 @@ O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Fec
 
 ## Para quem for mexer
 
-`coletar.py`, `coreia.py`, `daelideres.py`, `especializacoes.py` e `nomes.py` só refazem os arquivos de `dados/`. Para usar o site, ninguém precisa deles.
+`coletar.py`, `coreia.py`, `daelideres.py`, `especializacoes.py` e `nomes.py` só refazem os arquivos de `dados/`, e `demo/tirar.py` refaz os da demonstração. Para usar o site, ninguém precisa deles.
 
 ## Fontes
 
