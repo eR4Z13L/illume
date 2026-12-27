@@ -29,7 +29,15 @@ cp = json.loads(pedir("/dados/cp.json"))
 assert all(0 < f["de"] < f["ate"] and set(cp["nomes"].values()) <= set(f["atributos"]) for f in cp["classes"].values())
 mapas = [json.loads(pedir(c)) for c in servidor.ARQUIVOS if c.startswith("/dados/mapas/")]
 assert len(mapas) == 6 and all(m["camadas"] and m["partes"] and all(c["pts"] for c in m["camadas"]) for m in mapas)
+for m in mapas:
+    nascem = {n for n, pts, _ in m["monstros"] if pts}
+    assert all(p["m"] and {n for n, _ in p["m"]} <= nascem for p in m["pets"]), m["nome"]
+    assert all(f"/mapa/{c['img'][1:]}.webp" in servidor.ARQUIVOS for c in m["camadas"] if c.get("img", "").startswith("@")), m["nome"]
 print("mapas ok")
+
+pecas = json.loads(pedir("/dados/pantheon.json"))["pecas"]
+assert len(pecas) > 100 and all(f"/pantheon/{x['img']}.webp" in servidor.ARQUIVOS and x["g"] for x in pecas)
+print("pantheon ok")
 
 ler_antes = oficial.get
 oficial.get = lambda url, **q: {"mainStats": [{"id": "WeaponFixingDamage", "value": "126", "extra": "82"}] + [{"id": "AmplifyAllDamage", "value": "0%", "extra": "0.5%"}] * (q["enchantLevel"] - 15)}

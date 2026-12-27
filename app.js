@@ -33,7 +33,7 @@ async function json(url, args = {}) {
 }
 
 /* ---------- dados guardados no navegador ---------- */
-const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','visitas','auto','entrou','mapa','cubos','rotas']; // o resto é por personagem
+const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','visitas','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho']; // o resto é por personagem
 const chave = k => GERAIS.includes(k) ? k : `p:${perfil ? perfil.c : ''}:${k}`;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(chave(k))) ?? padrao } catch { return padrao } };
 const gravar = (k, v) => localStorage.setItem(chave(k), JSON.stringify(v));
@@ -375,7 +375,7 @@ const sorte = x => x.chance ? `<span class="acaso" title="Chance de cada tentati
 /* tipo: grande (a principal), lado (as três seguintes) ou linha (o resto) */
 function missao(g, i, tipo, sobe) {
   const grande = tipo == 'grande', cabem = grande ? 3 : 1, resto = g.passos.length - cabem;
-  return `<div class="missao ${tipo} a-${g.cat}" data-a="ver" data-v="${esc(g.k)}"><div class="figura g-${esc(g.grau || '')}" ${g.slot ? `data-dica="${g.slot}"` : ''}>${g.img ? `<img src="${esc(g.img)}" alt="">` : g.pan ? forma(g.pan) : icone(g.cat)}<em>${i + 1}</em></div>
+  return `<div class="missao ${tipo} a-${g.cat}" data-a="ver" data-v="${esc(g.k)}"><div class="figura g-${esc(g.grau || '')}" ${g.slot ? `data-dica="${g.slot}"` : ''}>${g.img ? `<img src="${esc(g.img)}" alt="">` : icone(g.cat)}<em>${i + 1}</em></div>
     <div class="corpo">${tipo == 'linha' ? '' : `<small class="rotulo">${grande ? 'Missão principal · ' : ''}${g.cat}</small>`}<div class="nome"><button type="button" title="Abrir em ${g.cat}">${esc(g.nome)}</button><small>${esc(g.sub)} ${g.slot ? estrelas(item(g.slot)) : ''}</small></div>
       ${g.nivel ? `<div class="nivel"><b>${g.nivel[0]}</b><div class="barra"><i style="width:${Math.min(100, 100 * g.nivel[0] / g.nivel[1])}%"></i></div><b class="bom">${g.nivel[1]}</b></div>` : ''}
       ${g.passos.slice(0, cabem).map(x => umPasso(x, tipo == 'lado' ? 4 : 6, grande)).join('')}${resto > 0 ? `<small>e mais ${resto} ${resto > 1 ? 'ajustes' : 'ajuste'}</small>` : ''}</div>
@@ -637,8 +637,8 @@ const CAMINHOS = {
   Builds: ['Escolher com quem comparar', 'O padrão da classe, um jogador ou uma build sua.'],
   Skills: ['Montar a barra de skills', 'A barra e a macro como estão no jogo.'],
   Daevanion: ['Mexer no Daevanion', 'Quais nós abrir e quais tirar.'],
-  Pantheon: ['Completar o Pantheon', 'Quais estátuas e obras buscar, e onde.'],
-  Mapa: ['Achar no mapa', 'Cubos, ervas, teleportes, pets e rotas para juntar tudo.'],
+  Pantheon: ['Completar o Pantheon', 'Suas estátuas e quadros, os melhores que você tem e o que buscar.'],
+  Mapa: ['Achar no mapa', 'Cubos, plantas, masmorras, chefes, pets e rotas para juntar tudo.'],
   Ranking: ['Ver os mais fortes', 'Coreia e Global, por classe. Abra o perfil ou compare com o seu.'],
 };
 const ESQUELETO = '<div class="painel esqueleto"></div>'.repeat(2);

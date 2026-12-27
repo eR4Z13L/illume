@@ -1,4 +1,4 @@
-"""Le (so leitura) o que o medidor Aion2Dps ja gravou neste PC: a barra, a macro e as Arcanas do jogo, e as ultimas lutas de chefe.
+"""Le (so leitura) o que o medidor Aion2Dps ja gravou neste PC: a barra, a macro, as Arcanas e o Pantheon do jogo, e as ultimas lutas de chefe.
 Nada e enviado para fora. Sem o medidor instalado, devolve None e o site usa a barra montada a mao."""
 import collections, gzip, json, os, pathlib, sqlite3
 
@@ -55,6 +55,16 @@ def arcanas(nome, servidor, de):
               "skills": [{"n": de[s["id"]], "v": s["level"]} for s in x["skills"] if s["id"] in de]}
              for x in c["arcanas"] if 810100000 <= x["id"] < 810700000]
     return {"lista": lista, "quando": c.get("capturedUtc")} if lista else None
+
+
+def pantheon(nome, servidor):
+    """Os numeros das pecas do Pantheon: as colocadas agora e todas as que a pessoa tem."""
+    c = do_jogo(nome, servidor, "pantheon")
+    if not c:
+        return None
+    p = c["pantheon"]
+    postas = [x["id"] for x in p.get("placed") or [] if x.get("preset", 1) == p.get("preset", 1)]
+    return {"postas": postas, "tem": list(dict.fromkeys(postas + [x["id"] for x in (p.get("owned") or []) + (p.get("bag") or [])])), "quando": c.get("capturedUtc")}
 
 
 def barra(nome, servidor, de):
@@ -117,7 +127,7 @@ def urllib_path(p):
 
 def ler(nome, servidor, classe):
     de, r = nomes(), {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("lutas", lambda: lutas(nome, classe, de))):
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
         except (OSError, ValueError, KeyError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele
