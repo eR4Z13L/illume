@@ -6,7 +6,6 @@ const ORDEM_PECAS = [1,2,10,11,12,13,14,5,6,3,4,7,8,19,15,16,17,22,23,24]; // pr
 const CATEGORIAS = {Skills:['sk'],Arcanas:['us','en','tr','rol','cj'],Equipamento:['tp','ap','am','sb','pc','mg'],Pantheon:['pan'],Daevanion:['dae']}; // tipos na ordem de prioridade
 const MISSOES = 10, PRINCIPAIS = 4;     // missões na tela antes de "mostrar todas"; as primeiras trazem uma de cada área
 const ORDENS = {recomendada:'Recomendada',ganho:'Maior ganho',cp:'Maior CP',facil:'Mais fácil',peca:'Por peça',minha:'Minha ordem'};
-const RUNAS = [[/damage boost/i,'ᛞ'],[/critical/i,'ᛋ'],[/tolerance|defense|resist/i,'ᛉ'],[/accuracy|precision/i,'ᚨ'],[/attack/i,'ᛏ'],[/hp/i,'ᛒ'],[/mp/i,'ᛚ'],[/evasion|block/i,'ᚱ']];
 const PONTOS_CARTA = 9, MAX_CARTA = 4;  // Arcana Unique +5: 4 skills no nível 1 e mais 5 aprimoramentos; cada skill vai até 4
 const MAX_PONTOS = 10;                  // pontos por skill; acima disso só Daevanion e itens
 const META_MINIMA = 16;                 // nível a partir do qual a skill de outro jogador vira meta
@@ -578,14 +577,14 @@ function telaDaevanion() {
   const nos = D.dae[tabu] || [], nomes = D.tabuleiros || {}, comum = tabu <= 4, m = comum ? mudancas(tabu) : null;
   let h = '<p class="fila">' + Object.entries(nomes).map(([b, n]) => bt('tabu', b, esc(n), 'op ' + (b == tabu ? 'sel' : ''))).join('') + '</p>'; if (!nos.length) return h + '<p>Tabuleiro sem dados.</p>';
   const abrir = new Set(m ? m.abre.map(x => x.id) : []), tirar = new Set(m ? m.fecha.map(x => x.id) : []);
-  h += `<div class="painel">${grade(nos, {cl: classe(), aberto: x => x.o, marca: x => abrir.has(x.id) ? 'add' : tirar.has(x.id) ? 'rem' : ''})}`;
+  h += `<div class="dae-corpo"><div class="painel">${grade(nos, {cl: classe(), aberto: x => x.o, marca: x => abrir.has(x.id) ? 'add' : tirar.has(x.id) ? 'rem' : ''})}`;
   const x = nos.find(y => y.id == no);
   h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.o ? 'aberto' : 'fechado'}` : `<small>Azul: aberto · contorno vermelho: não utilizado · contorno dourado: skill${semComparar() ? '' : ' · fundo verde: abrir · fundo vermelho: tirar'}</small>`}</p>`;
   if (comum && B) h += `<p style="text-align:center">${bt('verTabuleiro', base == 'padrao' ? 'padrao' : B.id, `Ver este tabuleiro em ${esc(B.nome)}`, 'mini fraco')}</p>`;
   if (!comum) h += '<small>Este tabuleiro usa cristais próprios e não entra no cálculo.</small>';
   else if (m && m.fecha.length + m.abre.length) h += `<p>${m.fecha.length ? `<span class="falta">Tirar:</span> ${esc(resumoNos(m.fecha))}<br>` : ''}${m.abre.length ? `<span class="bom">Abrir:</span> ${esc(resumoNos(m.abre))}` : ''}</p><small>Os quatro primeiros tabuleiros dividem os mesmos cristais.</small>${trocasDae().rende ? '' : `<p class="nota">Estas trocas ${base == 'padrao' ? 'deixam as metas em dia' : `aproximam os tabuleiros de ${esc(B ? B.nome : '')}`}, mas não aumentam o dano. Por isso ficam fora dos Objetivos.</p>`}`;
   else if (!semComparar()) h += '<p class="bom">Nada para mudar neste tabuleiro.</p>';
-  return h + '</div>';
+  return h + `</div><div class="painel">${filtroNos(nos, x => x.o, classe())}</div></div>`;
 }
 
 /* ---------- Ranking ---------- */
@@ -744,7 +743,7 @@ const ACOES = {
   rkVer: async i => { const c = await rankAchar(i); if (c) { abrir(c, c.c != (ler('principal', null) || {}).c); irPara('Personagem'); desenhar() } },
   rkMeta: async i => { const c = await rankAchar(i); if (c) { if (visita()) abrir(ler('principal', null)); usarAlvo(c) } },
   visitaMeta: () => { const c = perfil; abrir(ler('principal', null)); usarAlvo(c); return false },
-  inicio: () => irPara('Início'), cat: v => { cat = v || null; todas = false }, todas: () => { todas = !todas }, tabu: v => { tabu = v; no = null }, no: v => { no = v }, skill: v => { skill = v; aviso = '' },
+  inicio: () => irPara('Início'), cat: v => { cat = v || null; todas = false }, todas: () => { todas = !todas }, tabu: v => { tabu = v; no = null }, no: v => { no = v }, verNo: v => { verNos.delete(v) || verNos.add(v) }, verNoLimpa: () => { verNos.clear() }, skill: v => { skill = v; aviso = '' },
   peca: v => { v > 40 ? carta = +v : peca = +v }, pecaVer: v => { peca = +v; desenhar(); document.querySelector('.peca-det').scrollIntoView({block: 'center', behavior: 'smooth'}); return false },
   buscarItens: () => { verItens = true; atualizar(true) }, fecharItens: () => { verItens = false }, verCarta: v => { carta = +v; irPara('Arcanas') }, trocas: v => { trocas = +v; gravar('trocas', trocas); acertar() }, mover, verTabuleiro: v => { voltaBuild = aba; vendoBuild = v; parte = 'Daevanion'; tabuBuild = tabu; irPara('Builds') },
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },

@@ -139,7 +139,7 @@ function parteDaevanion(b, edita) {
   return `<p class="fila">${Object.entries(T.nomes).map(([p, n]) => bt('tabuBuild', p, `${esc(n)} <small>${gasto(T.nos[p])}</small>`, 'op ' + (p == tabuBuild ? 'sel' : ''))).join('')}</p>
     <div class="dois larga"><div class="painel">${grade(nos, {cl: b.classe, aberto: y => abertos.has(y.id), acao: edita ? 'noBuild' : 'no', dica: y => `${y.ef.join(', ') || y.nome} · ${y.p}% dos melhores`})}
       <p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.p}% dos melhores abrem` : `<small>${edita ? 'Clique num nó ligado ao caminho para abrir; clique de novo para fechar.' : 'Passe o mouse ou clique num nó para ver o que ele dá.'}</small>`}</p></div>
-    ${painel(`${gasto(todos)} cristais`, `<small>Custo dos nós abertos nos quatro tabuleiros, que dividem os mesmos cristais.</small><h4>Skills que ele sobe</h4>${skills.map(([n, q]) => { const s = skDe(b.classe, n); return linha(n, '+' + q, 'bom', s ? s.i : '') }).join('') || '<small>Nenhuma ainda.</small>'}`)}</div>`
+    <div><div class="painel">${filtroNos(nos, y => abertos.has(y.id), b.classe)}</div>${painel(`${gasto(todos)} cristais`, `<small>Custo dos nós abertos nos quatro tabuleiros, que dividem os mesmos cristais.</small><h4>Skills que ele sobe</h4>${skills.map(([n, q]) => { const s = skDe(b.classe, n); return linha(n, '+' + q, 'bom', s ? s.i : '') }).join('') || '<small>Nenhuma ainda.</small>'}`)}</div></div>`
     + (b.id == 'padrao' ? `<p class="nota">É a combinação mais parecida com a dos outros entre ${T.n} dos melhores de ${esc(b.classe)}.</p>` : '');
 }
 function parteAtributos(b) {
@@ -150,11 +150,64 @@ function parteAtributos(b) {
     + painel('Theostone ' + selo('global'), [1, 2].map(s => ((T.slots[s] || {}).god || []).slice(0, 2).map(([n, q]) => linha(`${PECA[s]}: ${n.replace('Theostone: ', '')}`, q + '%')).join('')).join('') || '<small>Sem dados.</small>');
 }
 
+/* ---------- ícones dos atributos do Daevanion ---------- */
+/* a mesma língua em todos: espada é ataque, escudo é defesa, estrela é crítico, seta para cima é aumento em %, coroa é contra chefe. O contorno escuro separa as partes em cima de qualquer cor de fundo */
+const NO_PARTE = {
+  espada: '<path d="M21 3l-.8 5L10.600 17 7 13.400 16 3.800z" fill="#ffb395"/><path d="M4.800 12.200l7 7M8 16l-3.800 3.800" stroke="#ffd9c8" stroke-width="2.200" fill="none"/>',
+  escudo: '<path d="M12 2.300l8.200 2.900v6.300c0 5-3.400 8.400-8.200 10.200-4.800-1.800-8.200-5.200-8.200-10.200V5.200z" fill="#55aee8" stroke="#e3f4ff" stroke-width="1.700"/>',
+  quartos: '<path d="M12 3.200v9H4.600V5.800zM12 12.200h7.400c-.3 4.200-3.300 7-7.400 8.600z" fill="#d6efff"/>',
+  machado: '<path d="M5 21L15.500 6.500" stroke="#ffd9c8" stroke-width="2.200" fill="none"/><path d="M11.500 3c4.700-1.200 8.600 1.400 9.800 7-2.900-.7-4.900.2-6.700 2.700L9.300 7.500c1.400-1.100 2.200-2.600 2.200-4.500z" fill="#ffb395"/>',
+  machadinho: '<path d="M8.300 17L13.300 9.500" stroke="#0a1626" stroke-width="3.600" fill="none"/><path d="M8.300 17L13.300 9.500" stroke="#ffd9c8" stroke-width="1.900" fill="none"/><path class="cor" d="M11.300 6.300c3-.6 5.200 1 6 4.500-1.800-.4-3 .1-4.200 1.700L9.900 9.300c.9-.8 1.400-1.700 1.400-3z" fill="#ffb395"/>',
+  estrelaPonta: '<path class="cor" d="M16.300.8l2 4.700 4.700 2-4.700 2-2 4.700-2-4.700-4.700-2 4.700-2z" fill="#ffe27a" style="stroke-width:3"/>',
+  estrelaMeio: '<path class="cor" d="M12 5l1.900 4.600 4.600 1.900-4.600 1.900L12 18l-1.900-4.600-4.600-1.900 4.600-1.900z" fill="#ffe27a"/>',
+  sobe: '<path class="cor" d="M18.300 12.300l5 5.300h-3v5.600h-4v-5.600h-3z" fill="#fff"/>',
+  atravessa: '<path d="M2.500 21.500L19 5M11 4.500h8.500V13" stroke="#0a1626" stroke-width="5.200" fill="none"/><path d="M2.500 21.500L19 5M11 4.500h8.500V13" stroke="#fff" stroke-width="2.300" fill="none"/>',
+  golpes: '<path d="M1.500 18.500C5 13.500 6.500 8.500 6.300 2c3.300 7 2 13.500-4.800 16.500zM8 20.500c3.700-4.700 5.500-10 5.300-16.500 3.300 7 2 13.500-5.300 16.500zM15 22c3.300-4.300 5-9.500 4.800-15.500 3.200 6.500 1.700 12.700-4.800 15.500z" fill="#ffb395"/>',
+  golpesMeio: '<path class="cor" d="M6.500 15.500c2.500-3 3.600-6 3.700-10 2 4.500 1 8.500-3.700 10zM11.800 18c2.700-3 3.900-6.500 4-10.500 2 4.700 1 9-4 10.500z" fill="#ffb395"/>',
+  raio: '<path d="M14 1.500L4.500 13.500h6L8.500 22.500 19.500 9.500h-6.700z" fill="#ffe27a"/>',
+  relogio: '<circle cx="12" cy="12.500" r="8.300" fill="#3b2f63" stroke="#d9c8ff" stroke-width="2"/><path d="M12 7.500v5l3.500 2.200" stroke="#fff" stroke-width="2" fill="none"/><path d="M9 1.700h6" stroke="#d9c8ff" stroke-width="2.200"/>',
+  coracao: '<path d="M12 21C5 16.200 2.300 12.700 2.300 8.900 2.300 5.900 4.600 3.700 7.400 3.700c1.900 0 3.600 1 4.600 2.800 1-1.800 2.700-2.800 4.600-2.800 2.800 0 5.100 2.200 5.100 5.200C21.700 12.700 19 16.200 12 21z" fill="#ff7e93"/>',
+  gota: '<path d="M12 1.800c3.700 5.200 7 9 7 13a7 7 0 0 1-14 0c0-4 3.300-7.800 7-13z" fill="#6fd3ff"/><path d="M8.300 15a3.800 3.800 0 0 0 3.200 3.700" stroke="#e8f9ff" stroke-width="1.800" fill="none"/>',
+  alvo: '<circle cx="12" cy="12" r="7.600" fill="none" stroke="#a4f0c2" stroke-width="2.200"/><circle cx="12" cy="12" r="2.500" fill="#a4f0c2"/><path d="M12 1.500v5M12 17.500v5M1.500 12h5M17.500 12h5" stroke="#a4f0c2" stroke-width="2.200"/>',
+  vento: '<path d="M2 8.500h11.800a3 3 0 1 0-3-3M2 13h16.800a3 3 0 1 1-3 3M2 17.500h7.800a2.300 2.300 0 1 1-2.300 2.300" fill="none" stroke="#a4f0c2" stroke-width="2.300"/>',
+  espiral: '<path d="M11.500 12.500a1.700 1.700 0 0 1 3.400 0 3.700 3.700 0 0 1-7.400 0 5.700 5.700 0 0 1 11.400 0 7.700 7.700 0 0 1-15.400 0 9.300 9.300 0 0 1 5-8.200" fill="none" stroke="#e3a9ff" stroke-width="2.100"/>',
+  espiralMeio: '<path d="M11.600 11.500a1.300 1.300 0 0 1 2.600 0 2.900 2.900 0 0 1-5.800 0 4.500 4.500 0 0 1 9 0 5.300 5.300 0 0 1-5.300 5.200" fill="none" stroke="#7a2fa8" stroke-width="1.900"/>',
+  muro: '<path d="M2.500 4.500h19v15h-19z" fill="#5a7390" stroke="#cfdeed" stroke-width="1.700"/><path d="M2.500 9.500h19M2.500 14.500h19M9 4.500v5M15.500 4.500v5M6 9.500v5M12.500 9.500v5M18.500 9.500v5M9 14.500v5M15.500 14.500v5" stroke="#cfdeed" stroke-width="1.500" fill="none"/>',
+  cruz: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#6fe0a0"/>',
+  coroa: '<path class="cor" d="M.8 1.200l3.200 2.300L6 .3l2 3.200 3.200-2.300-1 7.300H1.800z" fill="#ffd166"/>',
+  outro: '<path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#bfe6ff"/>'};
+/* nome do atributo no jogo, sem PvE/PvP/Boss: [as partes do desenho, grupo do filtro] */
+const NO_ICONE = {
+  'Attack': ['espada', 0], 'Critical Hit': ['espada estrelaPonta', 0], 'Damage Boost': ['espada sobe', 0], 'Critical Damage Boost': ['espada estrelaPonta sobe', 0], 'Weapon Damage Boost': ['machado sobe', 0], 'Multi-Hit Chance': ['golpes', 0], 'Combat Speed': ['raio', 0], 'Cooldown Reduction': ['relogio', 0],
+  'Accuracy': ['alvo', 0], 'Status Effect Chance': ['espiral', 0], 'Endurance Penetration': ['muro atravessa', 0], 'Restoration Penetration': ['cruz atravessa', 0],
+  'Defense': ['escudo', 1], 'Critical Hit Resist': ['escudo estrelaMeio', 1], 'Damage Tolerance': ['escudo sobe', 1], 'Critical Damage Tolerance': ['escudo estrelaMeio sobe', 1], 'Weapon Damage Tolerance': ['escudo machadinho sobe', 1], 'Multi-Hit Resist': ['escudo golpesMeio', 1],
+  'Block': ['escudo quartos', 1], 'Evasion': ['vento', 1], 'Status Effect Resist': ['escudo espiralMeio', 1], 'Endurance': ['muro', 1], 'Restoration': ['cruz', 1], 'HP': ['coracao', 2], 'HP increase': ['coracao sobe', 2], 'MP': ['gota', 2], 'MP increase': ['gota sobe', 2]};
+const NO_GRUPOS = ['Ataque', 'Defesa', 'Vida e mana', 'Outros'];
+document.body.insertAdjacentHTML('beforeend', `<svg class="nos-desenhos" aria-hidden="true">${Object.entries(NO_PARTE).map(([k, d]) => `<symbol id="no-${k}" viewBox="0 0 24 24">${d}</symbol>`).join('')}</svg>`);
+/* "Boss Attack +3" vira {nome: 'Boss Attack', base: 'Attack', chefe: true, valor: 3, pc: ''} */
+function lerAtributo(t) {
+  const [, nome, valor, pc] = t.match(/^(.+?)(?: ([+-][\d.]+)(%?))?$/), base = nome.replace(/^(PvE|PvP|Boss) /, '').replace(/^(Attack|Defense|Accuracy|Evasion) Bonus$/, '$1');
+  return {nome, base, chefe: /^Boss /.test(nome), valor: +valor || 0, pc: pc || '', ordem: Object.keys(NO_ICONE).indexOf(base)};
+}
+const iconeAtributo = a => `<svg class="at-ico" viewBox="0 0 24 24" aria-hidden="true">${((NO_ICONE[a.base] || ['outro'])[0] + (a.chefe ? ' coroa' : '')).split(' ').map(p => `<use href="#no-${p}"/>`).join('')}</svg>`;
+const atributosNo = x => x.t == 'Start' ? [] : x.t == 'SkillLevel' ? [{nome: 'Skills', base: 'Skills', valor: 1, pc: '', ordem: -1}] : (x.ef.length ? x.ef : [x.nome]).map(lerAtributo);
+
 /* ---------- tabuleiro do Daevanion, o mesmo em toda parte ---------- */
+/* o filtro ao lado do tabuleiro: quem for marcado acende, o resto apaga. Fica guardado o nome, e o que não existe no tabuleiro aberto não conta */
+let verNos = new Set();
+function filtroNos(nos, aberto, cl) {
+  const l = new Map(); for (const x of nos) for (const a of atributosNo(x)) { const y = l.get(a.nome) || l.set(a.nome, {...a, tem: 0, de: 0, soma: 0}).get(a.nome); y.de++; if (aberto(x)) { y.tem++; y.soma += a.valor } }
+  const grupo = a => a.nome == 'Skills' ? -1 : (NO_ICONE[a.base] || [0, 3])[1], todos = [...l.values()].sort((a, b) => a.ordem - b.ordem || a.chefe - b.chefe), algum = todos.some(a => verNos.has(a.nome));
+  const sk1 = nos.map(x => x.t == 'SkillLevel' && skDe(cl, (x.ef[0] || '').replace(/ \+1$/, ''))).find(Boolean);
+  const linhaNo = a => bt('verNo', esc(a.nome), `${a.nome != 'Skills' ? iconeAtributo(a) : sk1 ? `<img class="at-ico sk" src="${esc(sk1.i)}" alt="">` : ''}<span>${esc(a.nome)}</span>${a.nome != 'Skills' && a.soma ? `<b>+${num(+a.soma.toFixed(1))}${a.pc}</b>` : ''}<small>${a.tem} de ${a.de}</small>`, verNos.has(a.nome) ? 'sel' : '', `id="ver-${esc(a.nome)}" aria-pressed="${verNos.has(a.nome)}"`);
+  return `<div class="filtro-no"><div class="titulo"><h2>Mostrar no tabuleiro</h2>${algum ? bt('verNoLimpa', '', 'Limpar', 'mini fraco') : ''}</div><p class="nota">Marque para acender no tabuleiro. Em verde, o que os nós abertos já dão.</p>
+    ${[-1, 0, 1, 2, 3].map(g => { const q = todos.filter(a => grupo(a) == g); return q.length ? (g < 0 ? '' : `<h4>${NO_GRUPOS[g]}</h4>`) + `<div>${q.map(linhaNo).join('')}</div>` : '' }).join('')}</div>`;
+}
 function grade(nos, {cl, aberto, marca = () => '', acao = 'no', dica = x => x.ef.join(', ') || x.nome}) {
   const r0 = Math.min(...nos.map(x => x.r)), c0 = Math.min(...nos.map(x => x.c)), W = Math.max(...nos.map(x => x.c)) - c0 + 1;
-  const figura = x => { if (x.t == 'Start') return ''; if (x.t == 'SkillLevel') { const s = skDe(cl, (x.ef[0] || '').replace(/ \+1$/, '')); return s ? `<img src="${esc(s.i)}" alt="">` : '' } const r = RUNAS.find(([re]) => re.test(x.ef.join(' '))); return `<span>${r ? r[1] : 'ᛟ'}</span>` };
-  return `<div class="tabuleiro" style="grid-template-columns:repeat(${W},1fr)">${nos.map(x => `<div class="no ${aberto(x) ? 'on' : ''} ${x.t == 'SkillLevel' ? 'sk' : ''} ${x.t == 'Start' ? 'ini' : ''} ${marca(x)}" style="grid-row:${x.r - r0 + 1};grid-column:${x.c - c0 + 1}" title="${esc(dica(x))}" data-a="${acao}" data-v="${x.id}">${figura(x)}</div>`).join('')}</div>`;
+  const figura = x => { if (x.t == 'Start') return ''; if (x.t == 'SkillLevel') { const s = skDe(cl, (x.ef[0] || '').replace(/ \+1$/, '')); return s ? `<img src="${esc(s.i)}" alt="">` : '' } return atributosNo(x).map(iconeAtributo).join('') };
+  const visto = x => atributosNo(x).some(a => verNos.has(a.nome)), filtrando = nos.some(visto);
+  return `<div class="tabuleiro ${filtrando ? 'filtrando' : ''}" style="grid-template-columns:repeat(${W},1fr)">${nos.map(x => `<div class="no ${aberto(x) ? 'on' : ''} ${x.t == 'SkillLevel' ? 'sk' : ''} ${x.t == 'Start' ? 'ini' : ''} ${x.ef.length > 1 ? 'dois-at' : ''} ${filtrando && visto(x) ? 'visto' : ''} ${marca(x)}" style="grid-row:${x.r - r0 + 1};grid-column:${x.c - c0 + 1}" title="${esc(dica(x))}" data-a="${acao}" data-v="${x.id}">${figura(x)}</div>`).join('')}</div>`;
 }
 /* abre ou fecha um nó; o que ficar sem caminho até o começo fecha junto */
 function mexerNo(b, id) {
