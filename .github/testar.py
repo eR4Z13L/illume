@@ -130,6 +130,21 @@ if shutil.which("node"):
     assert 15e3 < c["chefe"] < 60e3 and c["boneco"] > 2 * c["chefe"], c
     assert abs(c["critico"] - 1) < 1e-9 and c["pouco"] < .97 and 1.08 < c["dano"] < 1.2 and 1.04 < c["arma"] < 1.12, c
     print("conta de dano ok")
+    # as outras oito classes: a conta volta ao ponto de partida, nada sai negativo, cada nivel rende um pouco, e o critico para no teto
+    conta = '''const D = require(process.argv[1]), d = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8")); D.carregar(d); const r = {};
+      for (const [c, G] of Object.entries(d.geral)) {
+        const f = {...G.ref, pedras: []}, dps = (x = {}, n = {}) => D.estimar(c, {...f, ...x}, {...G.nivel, ...n}).dps, b = dps(), mais = (k, v) => 100 * (dps({[k]: f[k] + v}) / b - 1);
+        r[c] = {volta: b / G.dps, soma: G.coberto, campos: Object.fromEntries(Object.keys(G.ref).map(k => [k, mais(k, 1)])), niveis: Object.keys(G.nivel).map(n => 100 * (dps({}, {[n]: G.nivel[n] + 1}) / b - 1)), teto: dps({crit: 4000}) / dps({crit: 3000}), vazio: dps({}, Object.fromEntries(Object.keys(G.nivel).map(n => [n, 0]))), skills: Object.keys(G.skills)};
+      }
+      console.log(JSON.stringify(r))'''
+    g = json.loads(subprocess.run(["node", "-e", conta, str(RAIZ / "dano.js"), str(RAIZ / "dados/dano.json")], capture_output=True, text=True, check=True).stdout)
+    conhecidas = json.loads((RAIZ / "dados/sorteio.json").read_text(encoding="utf-8"))["skills"]
+    assert set(g) == set(conhecidas) - {"Assassin"}, list(g)
+    for c, x in g.items():
+        assert .9 < x["volta"] < 1.1 and 90 <= x["soma"] <= 110 and x["vazio"] == 0 and abs(x["teto"] - 1) < 1e-9, (c, x)
+        assert all(v > -1e-9 for v in x["campos"].values()) and .7 < x["campos"]["db"] < 1.4 and .5 < x["campos"]["atk"] < .8 and .8 < x["campos"]["dobro"] < 1, (c, x["campos"])
+        assert all(-1e-9 < v < 2 for v in x["niveis"]) and max(x["niveis"]) > .3, (c, x["niveis"])
+    print("estimativa das outras classes ok")
 
 try:
     a = json.loads(pedir("/api/buscar", n="Kellin"))[0]

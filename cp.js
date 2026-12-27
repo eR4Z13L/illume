@@ -119,7 +119,7 @@ function daeCp() {
   const tabs = ['1', '2', '3', '4'].map(b => D.dae[b] || []), k = JSON.stringify([classe(), faixaCp().geral ? SORTEIO.cp_ponto : faixaCp(), tabs.map(l => l.filter(x => x.o).map(x => x.id))]); if (contaDae.k == k) return contaDae.r || null;
   const g = ler('daeCp', null); if (g && g.k == k) { contaDae = g; return g.r }
   const eu = contaDae = {k}, vale = x => { const c = cpDosNos([x]); return x.o ? Math.max(c.v, c.fora.length ? SEM_VALOR * (CUSTO_NO[x.g] || 0) : 0) : PRUDENCIA * c.v }, busca = buscarNos(tabs, vale);
-  const passo = () => { if (contaDae != eu) return; const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 30); if (!r.done) return setTimeout(passo, 20); eu.r = r.value; gravar('daeCp', eu); desenhar() };
+  const passo = () => { if (contaDae != eu) return; if (!faixaCp()) { contaDae = {k: ''}; return } const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 30); if (!r.done) return setTimeout(passo, 20); eu.r = r.value; gravar('daeCp', eu); desenhar() };
   setTimeout(passo, 60); return null;
 }
 

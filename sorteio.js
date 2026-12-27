@@ -11,6 +11,9 @@ let todasTrocas = false;
 const LINHA_DANO = {Attack: ['flat', 1], 'Attack increase': ['atk', 1], 'Critical Hit': ['crit', 1], 'Critical Damage Boost': ['cdb', 1], 'Damage Boost': ['db', 1], 'Weapon Damage Boost': ['arma', 1], 'Combat Speed': ['vel', 1], 'Multi-Hit Chance': ['multi', 1],
   'Double Chance': ['dobro', 1], 'Perfect Chance': ['perf', 1], 'Back Attack': ['costasAtk', 1], 'Critical Attack': ['costasAtk', .55], Might: ['atk', .1], Precision: ['critP', .1]}; // Critical Attack só soma nos golpes críticos, pouco mais da metade deles
 const PASSO_PESO = {flat: 90, atk: 6, crit: 150, critP: 9, cdb: 24, db: 12, arma: 18, vel: 18, multi: 18, dobro: 9, perf: 12, costasAtk: 180}; // o tamanho do teste, perto de três linhas: um passo pequeno some no arredondamento
+/* as outras classes também batem de frente, e nelas o Critical Attack é medido pelo PvE Attack, que vale em todos os golpes: ele só soma na metade que é crítica */
+const LINHA_GERAL = {...LINHA_DANO, 'Front Attack': ['frenteAtk', 1], 'Critical Attack': ['pveAtk', .5]}, linhaDano = n => (temDps() ? LINHA_DANO : LINHA_GERAL)[n];
+const INCERTAS = ['Combat Speed', 'Illusion [Kaisinel]']; // velocidade e recarga são o que a estimativa geral mede pior: se os melhores usam, ela não manda tirar
 const DEGRAUS = [8, 12, 16, 20]; // o nível em que a skill ganha uma vaga ou uma opção: a linha que segura esse nível não sai
 const numero = v => parseFloat(String(v).replace(/[^\d.]/g, '')) || 0;
 const doDeus = n => (/^(\w+) \[/.exec(n) || [])[1];
@@ -37,9 +40,9 @@ const cpSkillLinha = (n = '') => pesoSkill(n) || 0;
 
 /* quanto a linha soma ao dano, em %, com os pesos já medidos */
 function danoLinha(n, v, W) {
-  const d = LINHA_DANO[n], g = doDeus(n); return d ? W.campo[d[0]] * d[1] * v : g ? (PESO_DEUS[g] || 0) * v : 0;
+  const d = linhaDano(n), g = doDeus(n); return d ? W.campo[d[0]] * d[1] * v : g ? (pesoDeus()[g] || 0) * v : 0;
 }
-const pesosProntos = () => { const P = temDps() && !semComparar() ? pedirPesosSoul() : null; return P && P.pronto ? P : null };
+const pesosProntos = () => { const P = semComparar() ? null : temDps() ? pedirPesosSoul() : danoGeral(); return P && P.pronto ? P : null };
 
 /* todas as trocas de uma peça, da que mais rende por tentativa para a que menos rende */
 function trocasDaPeca(c, foco, W) {
@@ -49,8 +52,9 @@ function trocasDaPeca(c, foco, W) {
   const deLinha = (n, v) => ({n, v, dano: W ? danoLinha(n, v, W) : usam(n), cp: cpLinha(n, v), usam: usam(n)});
   const podem = [...Object.keys(t).filter(n => !tem.includes(n)).map(n => ({...deLinha(n, tetoLinha(c, n)), p: 100 * t[n] / livre})), ...(porSkill ? lista.filter(n => !minhasSk.includes(n)).map(n => ({n, skill: true, dano: W ? W.mais[n] || 0 : 0, cp: cpSkillLinha(n), p: 100 * porSkill / livre})) : [])];
   const minhas = [...c.sub.filter(x => !ehFixa(c, x[0]) && t[x[0]]).map(([n, v]) => ({...deLinha(n, Math.max(numero(v), tetoLinha(c, n))), hoje: v})),
-    ...(W || foco == 'cp' ? c.skills.filter(s => (!W || W.menos[s.n] != null) && !DEGRAUS.includes((sk(s.n) || {}).v) && !DPS.DEPENDE[s.n]).map(s => ({n: s.n, skill: true, dano: W ? -W.menos[s.n] : 0, cp: cpSkillLinha(s.n) * s.v, hoje: '+' + s.v})) : [])]
-    .filter(x => foco == 'cp' || x.skill || !W || LINHA_DANO[x.n] || doDeus(x.n) || x.usam < USO_BOM); // o que a calculadora não conhece e os melhores usam, fica
+    ...(W || foco == 'cp' ? c.skills.filter(s => (!W || W.menos[s.n] != null || W.sabe && !W.sabe.has(s.n) && mediana(s.n) < META_MINIMA) && !DEGRAUS.includes((sk(s.n) || {}).v) && !DPS.DEPENDE[s.n]).map(s => ({n: s.n, skill: true, dano: W ? -(W.menos[s.n] || 0) : 0, cp: cpSkillLinha(s.n) * s.v, hoje: '+' + s.v})) : [])]
+    .filter(x => foco == 'cp' || x.skill || !W || !(geralDe() && INCERTAS.includes(x.n) && x.usam >= USO_BOM))
+    .filter(x => foco == 'cp' || x.skill || !W || linhaDano(x.n) || doDeus(x.n) || x.usam < USO_BOM); // o que a calculadora não conhece e os melhores usam, fica
   return minhas.map(x => {
     const l = podem.map(y => ({...y, dDano: y.dano - x.dano, dCp: y.cp - x.cp})).map(y => ({...y, g: foco == 'cp' ? y.dCp : y.dDano})).filter(y => foco != 'danocp' || y.dCp >= 0);
     const topo = Math.max(0, ...l.map(y => y.g)), minimo = foco == 'cp' ? 50 : W ? .1 : USO_RUIM, aceita = l.filter(y => y.g >= Math.max(topo / 2, minimo) && (W || foco == 'cp' || y.usam >= USO_BOM)).sort((a, b) => b.g - a.g), p = soma(aceita.map(y => y.p));
@@ -72,10 +76,10 @@ function linhaTroca(r, i, foco, W) {
 }
 function telaTrocas() {
   if (semComparar() || !SORTEIO.soul_max) return '';
-  const foco = focoSoul(), sim = temDps(), W = pesosProntos(), lutas = (medidor.r || {}).lutas || {};
+  const foco = focoSoul(), sim = temDano(), G = geralDe(), W = pesosProntos(), lutas = (medidor.r || {}).lutas || {};
   const l = sim && !W && foco != 'cp' ? null : D.itens.map(c => trocasDaPeca(c, foco, W)[0]).filter(Boolean).sort((a, b) => b.rende - a.rende), mostra = l && (todasTrocas ? l : l.slice(0, 6));
   return `<div class="painel" id="trocas"><div class="titulo"><div><h2>Por qual linha começar</h2><small>${sim || foco == 'cp' ? FOCOS[foco][1] : `as linhas que os melhores usam${foco == 'danocp' ? ', sem as trocas que baixam o Combat Power' : ', pela chance de cada uma sair'}`}</small></div><small>Foco: <b>${FOCOS[foco][0]}</b>, escolhido no alto da página</small></div>
     ${!l ? '<p class="nota">Fazendo a conta com o seu personagem… leva alguns segundos.</p>' : l.length ? mostra.map((r, i) => linhaTroca(r, i, foco, W)).join('') + (l.length > 6 ? `<p>${bt('trocasTodas', '', todasTrocas ? 'Mostrar só as 6 primeiras' : `Mostrar as ${l.length} peças`, 'mini fraco')}</p>` : '') : '<p class="bom">Nenhuma troca melhora o seu personagem neste foco.</p>'}
-    <details><summary>Como a conta é feita</summary><ul><li>Uma linha por peça: a que mais vale a pena tirar dela. Os números são a média das linhas que valem parar, as que dão pelo menos metade do melhor ganho.</li><li><b>Por peça:</b> cada tentativa gasta uma peça amarela. A linha antiga some na primeira, então continue até sair uma das listadas.</li><li>Todas as linhas contam no valor máximo do nível da peça, a sua e a nova. A linha que veio da pedra filosofal não entra no sorteio e fica.</li><li>${sim ? `<b>Dano:</b> pela calculadora da página Skills, no chefe, com a sua barra. Back Attack conta só nos golpes pelas costas, ${lutas.costas ? `que nas suas últimas lutas foram ${Math.round(100 * lutas.costas)}%` : 'perto de 87% deles'}. Accuracy fica fora da conta.` : '<b>Dano:</b> a calculadora ainda não conhece esta classe. A ordem é pelas linhas que os melhores usam.'}</li><li><b>CP:</b> ${esc(SORTEIO.fonte_cp || '')}</li></ul></details></div>`;
+    <details><summary>Como a conta é feita</summary><ul><li>Uma linha por peça: a que mais vale a pena tirar dela. Os números são a média das linhas que valem parar, as que dão pelo menos metade do melhor ganho.</li><li><b>Por peça:</b> cada tentativa gasta uma peça amarela. A linha antiga some na primeira, então continue até sair uma das listadas.</li><li>Todas as linhas contam no valor máximo do nível da peça, a sua e a nova. A linha que veio da pedra filosofal não entra no sorteio e fica.</li><li>${sim ? `<b>Dano:</b> ${G ? 'pela estimativa da página Skills, feita com as lutas gravadas da classe' : 'pela calculadora da página Skills, no chefe, com a sua barra'}. Back Attack conta só nos golpes pelas costas, ${lutas.costas ? `que nas suas últimas lutas foram ${Math.round(100 * lutas.costas)}%` : `perto de ${G ? Math.round(100 * G.costas) : 87}% deles`}. Accuracy, HP e defesa ficam fora da conta.${G && G.pessoas < POUCA_GENTE ? ` <b>Estimativa fraca:</b> há poucas lutas gravadas de ${esc(classe())}.` : ''}` : '<b>Dano:</b> a calculadora ainda não conhece esta classe. A ordem é pelas linhas que os melhores usam.'}</li><li><b>CP:</b> ${esc(SORTEIO.fonte_cp || '')}</li></ul></details></div>`;
 }
 const ACOES_SOUL = {focoSoul: v => gravar('focoSoul', v), trocasTodas: () => { todasTrocas = !todasTrocas }, verTrocas: () => { document.getElementById('trocas').scrollIntoView({behavior: 'smooth'}); return false }};

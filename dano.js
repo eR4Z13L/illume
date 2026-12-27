@@ -26,15 +26,15 @@ const DPS = (() => {
   const SO_DEFESA = ['Evasion Stance', 'Defiance', 'Shadow Walk', 'Evasion Contract'];
   const DEPENDE = {'Storm Rampage': 'só sai com o chefe atordoado', 'Whirlwind Slice': 'depende de esquivar', 'Infiltrate': 'só sai depois de esquivar', 'Shadow Fall': 'só sai com o alvo atordoado'};
   const PADRAO = {'Quick Slice': [3, 4], 'Savage Roar': [2, 4], 'Shadowstrike': [2, 3], 'Ambush': [1, 5], 'Heart Gore': [2, 5], 'Insignia Explosion': [3, 5], 'Flash Slice': [2, 4]};
-  let T = null, BASE = {};
-  const carregar = d => { T = d.Assassin; BASE = d.base };
+  let T = null, BASE = {}, GERAL = {};
+  const carregar = d => { T = d.Assassin; BASE = d.base; GERAL = d.geral || {} };
 
   /* ---- ficha: soma o que a página oficial mostra ---- */
   const CAMPO = {'Attack': 'flat', 'Attack Bonus': 'flat', 'Attack increase%': 'atk', 'Critical Hit': 'crit', 'Critical Hit increase%': 'critP', 'Critical Damage Boost%': 'cdb', 'Damage Boost%': 'db', 'PvE Damage Boost%': 'pve', 'Boss Damage Boost%': 'boss',
-    'Weapon Damage Boost%': 'arma', 'Combat Speed%': 'vel', 'Multi-Hit Chance%': 'multi', 'Double Chance%': 'dobro', 'Perfect Chance%': 'perf', 'PvE Attack': 'pveAtk', 'Boss Attack': 'bossAtk', 'Back Attack': 'costasAtk', 'Back Attack Damage Boost%': 'costas', 'Penetration': 'pen',
+    'Weapon Damage Boost%': 'arma', 'Combat Speed%': 'vel', 'Multi-Hit Chance%': 'multi', 'Double Chance%': 'dobro', 'Perfect Chance%': 'perf', 'PvE Attack': 'pveAtk', 'Boss Attack': 'bossAtk', 'Back Attack': 'costasAtk', 'Back Attack Damage Boost%': 'costas', 'Front Attack': 'frenteAtk', 'Front Attack Damage Boost%': 'frente', 'Penetration': 'pen',
     'Cooldown Reduction%': 'recarga', 'Cooldown%': 'recarga'};
   function ficha(D, {nos, conjunto = [], extra = {}} = {}) {
-    const f = {flat: 0, atk: 0, crit: 0, critP: 0, cdb: 0, db: 0, pve: 0, boss: 0, arma: 0, vel: 0, multi: 0, dobro: 0, perf: 0, pveAtk: 0, bossAtk: 0, costasAtk: 0, costas: 0, pen: 0, recarga: 0, pedras: []};
+    const f = {flat: 0, atk: 0, crit: 0, critP: 0, cdb: 0, db: 0, pve: 0, boss: 0, arma: 0, vel: 0, multi: 0, dobro: 0, perf: 0, pveAtk: 0, bossAtk: 0, costasAtk: 0, costas: 0, frenteAtk: 0, frente: 0, pen: 0, recarga: 0, pedras: []};
     const soma = (n, v) => { const m = /^([+-]?[\d.,]+)(%?)$/.exec(String(v).trim()); if (!m) return; const c = CAMPO[n + m[2]]; if (c) f[c] += Math.abs(parseFloat(m[1].replace(/,/g, ''))) };
     const texto = t => { for (const m of t.matchAll(/([A-Z][A-Za-z -]*?) ([+-][\d.,]+%?)/g)) soma(m[1].trim(), m[2]) };
     for (const i of D.itens) {
@@ -183,6 +183,40 @@ const DPS = (() => {
     const total = Object.values(dano).reduce((a, b) => a + b, 0);
     return {dps: total / tt, vazio: nada / tt, skills: Object.entries(dano).map(([n, v]) => ({n, parte: 100 * v / total, dps: v / tt, porMin: 60 * (usos[n] || 0) / tt})).sort((a, b) => b.dps - a.dps)};
   }
-  return {carregar, ficha, simular, DEPENDE, SO_DEFESA, PADRAO, tem: c => c == 'Assassin', nomes: () => Object.keys(T || {}), opcoes: n => ((T || {})[n] || {}).o || []};
+
+  /* ---- as outras classes: estimativa geral ----
+     Aqui não se repete a luta aperto por aperto. Cada skill entra com a parte do dano que ela tem nas lutas gravadas da classe, e a conta vê quanto essa parte muda com os atributos e os níveis.
+     A fórmula do golpe é a mesma do Assassino, conferida nas 9 classes; os números de cada uma estão em dados/dano.json ("geral"):
+     f e c: parte fixa e % do ataque por nível; m: quanto as opções e os combos multiplicam; p: % do dano da classe; d: % do tempo que ela toma; dot: parte que é dano contínuo; cr: sempre crítica; crx: crítico a mais que as outras; mu: chance de Multi-hit;
+     k: [tipo, quanto] quando outra skill adianta a recarga dela;
+     t: o que manda no número de usos: "l" sai sempre que dá, "r" depende da recarga, "j" sai em sequência depois de uma de recarga, "a" bate sozinha enquanto está ligada, "p" é passiva */
+  const CURVA = {teto: .54, ponto: .000618, base: 585, folga: 150}; // crítico: abaixo de 585 quase não sai, e perto de 1.450 chega no teto; a folga cobre a diferença entre os grupos
+  const noNivel = (v, n) => { if (!Array.isArray(v)) return v; const x = Math.max(1, Math.min(v.length, n)), a = Math.floor(x), b = Math.min(v.length, a + 1); return v[a - 1] + (v[b - 1] - v[a - 1]) * (x - a) };
+  const entre = (v, a, b) => Math.max(a, Math.min(b, v));
+  function comBonus(G, f0, nivel) {
+    const f = {...f0}, rec = 1 - Math.min(50, f0.recarga) / 100;
+    for (const [n, campo, v, liga, minimo] of G.bonus) { const l = nivel[n] || 0; if (l && l >= (minimo || 0)) f[campo] += noNivel(v, l) * (Array.isArray(liga) ? Math.min(1, noNivel(liga[0], l) / (liga[1] * rec)) : liga) }
+    return f;
+  }
+  function golpes(G, f0, nivel, costas) {
+    const f = comBonus(G, f0, nivel), A = ALVOS.chefe, pc = costas ?? G.costas, pf = Math.min(G.frente, 1 - pc), soma = f.flat * (1 + f.arma / 100) * (1 + f.atk / 100) + f.pveAtk + f.bossAtk, corte = Math.max(0, A.def - f.pen / 10);
+    const amp = Math.max(.05, 1 + (f.db + f.pve + GRUPO.pve + f.boss) / 100 - A.t), rating = f.crit * (1 + f.critP / 100), cd = .5 + f.cdb / 100;
+    const p = [-1, -.5, 0, .5, 1].reduce((s, k) => s + entre(CURVA.ponto * (rating + k * CURVA.folga - CURVA.base), 0, CURVA.teto), 0) / 5 + CRITICO.costas * pc, dob = 1 + entre((f.dobro - A.dobro) / 100, 0, 1), per = 1 + entre((f.perf + GRUPO.perf) / 100, 0, 1) * .094;
+    const l = {}; for (const [n, q] of Object.entries(G.skills)) {
+      const lv = nivel[n] || 0; if (!lv) continue; const fx = noNivel(q.f, lv), c = noNivel(q.c, lv) / 100;
+      const vale = x => Math.max(q.m * (fx + c * (soma + x)) - corte, q.m * (fx + c * f.flat) * PISO), v = pc * vale(f.costasAtk) * (COSTAS + f.costas / 100) + pf * vale(f.frenteAtk) * (1 + f.frente / 100) + (1 - pc - pf) * vale(0);
+      const mu = q.mu ? entre(q.mu + (f.multi - G.ref.multi) / 100, 0, 1) : 0; l[n] = [v * amp, (1 + (q.cr ? 1 : entre(p + (q.crx || 0), 0, 1)) * cd) * dob * (1 + mu * MULTI.vale) * per];
+    }
+    return {f, l, pedra: amp * (1 + p * cd) * dob * per};
+  }
+  function estimar(classe, f0, nivel, {costas} = {}) {
+    const G = GERAL[classe]; G.r ||= golpes(G, G.ref, G.nivel); const g = golpes(G, f0, nivel, costas), S = Object.entries(G.skills), tempo = (t, tem) => S.filter(([n, q]) => q.t == t && (!tem || nivel[n])).reduce((s, [, q]) => s + q.d, 0);
+    const h = (1 + g.f.vel / 100) / (1 + G.r.f.vel / 100), rec = (1 - Math.min(50, G.r.f.recarga) / 100) / (1 - Math.min(50, g.f.recarga) / 100), todo = tempo('l') + tempo('r') + tempo('j');
+    const livre = Math.max(.2, (todo - tempo('r', 1) * rec / h - tempo('j', 1) * rec) / tempo('l')) * h, usos = {l: livre, r: rec, j: rec * h, a: rec, p: 1}, vezes = q => q.k ? rec * (1 + q.k[1] * usos[q.k[0]]) / (1 + q.k[1]) : usos[q.t], partes = [];
+    for (const [n, q] of S) if (g.l[n]) { const [v, x] = g.l[n], [v0, x0] = G.r.l[n], dot = q.dot || 0; partes.push([n, q.p / 100 * G.dps * vezes(q) * v / v0 * ((1 - dot) * x / x0 + dot)]) }
+    for (const [q, v] of f0.pedras) partes.push(['Theostone', v * .84 * g.pedra / (1 + 1 / (q * G.gs))]);
+    const dps = partes.reduce((s, x) => s + x[1], 0); return {dps, skills: partes.map(([n, v]) => ({n, dps: v, parte: 100 * v / dps})).sort((a, b) => b.dps - a.dps)};
+  }
+  return {carregar, ficha, simular, estimar, geral: c => GERAL[c] || null, golpe: (c, f, nivel, n) => (golpes(GERAL[c], f, nivel).l[n] || [0])[0], DEPENDE, SO_DEFESA, PADRAO, tem: c => c == 'Assassin', nomes: () => Object.keys(T || {}), opcoes: n => ((T || {})[n] || {}).o || []};
 })();
 if (typeof module != 'undefined') module.exports = DPS;

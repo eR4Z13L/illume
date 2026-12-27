@@ -27,13 +27,14 @@ function cartaNo(c, ate) {
   return {conj: c.conj, v, deus: Object.fromEntries(d.map(g => [g, c.deus[g] + porMais * sobe]))};
 }
 /* quanto vale cada bônus de conjunto, na mesma régua das missões */
-const pctBonus = texto => { const n = re => +((texto.match(re) || [])[1] || '0').replace(',', ''); return PCT_ATAQUE * n(/\+([\d,]+) PvE Attack/) + PCT_CHEFE * n(/\+([\d.]+)% Boss Damage/) };
+const pctBonus = texto => { const n = re => +((texto.match(re) || [])[1] || '0').replace(',', ''); const W = danoGeral(), [ataque, chefe] = W ? [W.campo.pveAtk, W.campo.boss] : [PCT_ATAQUE, PCT_CHEFE]; return ataque * n(/\+([\d,]+) PvE Attack/) + chefe * n(/\+([\d.]+)% Boss Damage/) };
 const valorBonus = texto => PESO_PCT * pctBonus(texto) || (/PvP/.test(texto) ? 2 : OUTRO_BONUS);
 const bonusLigados = l => contar(l.map(c => c.conj).filter(Boolean)).flatMap(([n, q]) => (JOGO.conjuntos[n] || []).filter(b => q >= b[0]).map(b => ({n, q: b[0], t: b[1]})));
 /* % de dano de cada nível de skill, para quem tem simulador. Ele olha 2 níveis para cada lado, porque uma conta sozinha oscila com o ritmo da luta.
    São uns 2 segundos de conta: vai aos poucos, sem travar a página, e fica guardada até os níveis mudarem */
 let pctSk = {de: '', pct: null, fazendo: ''};
 function pctNivel() {
+  const W = danoGeral(); if (W) return W.nivel;
   const o = usaDps(), de = JSON.stringify([classe(), D.skills.map(s => s.v), o.alvo, Object.keys(barra).length > 0]); if (pctSk.de == de || pctSk.fazendo == de) return pctSk.pct;
   const g = ler('pctSk', null); if (g && g.de == de) { pctSk = {...g, fazendo: ''}; return g.pct }
   pctSk.fazendo = de; const m = montagem(), teclas = teclasDe(), espec = especs(), dps = nivel => contar1({f: m.f, nivel}, teclas, o.alvo, espec).dps, pct = {}, fila = (SORTEIO.skills[classe()] || []).filter(n => n in m.nivel); let zero = 0;
@@ -47,6 +48,7 @@ function pctNivel() {
 /* quanto vale um nível de cada skill: [enquanto a meta pede, depois dela]. Com simulador, manda o dano medido, e a meta desempata */
 function pesoNivel(n, pct) {
   const falta = PESO_SKILL, alem = metas[n] ? PASSOU_META : mediana(n) >= META_MINIMA ? PESO_FORA : FORA_FRACO, d = pct && PESO_PCT * (pct[n] || 0);
+  if (pct && !(n in pct)) return [falta / 2, alem / 2]; // cura e defesa: a estimativa geral não mede, e a meta diz que servem
   return pct ? [(falta + 3 * d) / 4, (alem + 3 * d) / 4] : [falta, alem];
 }
 /* o conjunto da build que ainda não fechou: cada carta dele já conta uma parte, para não gastar numa troca que afasta do bônus */
@@ -68,7 +70,7 @@ let contaArc = {de: ''};
 /* o melhor jogo com as cartas que a pessoa tem, a ordem de investir e o que fazer com as outras; null sem a leitura do medidor */
 function minhasArcanas() {
   const lido = medidor.r && medidor.r.arcanas; if (!lido || !D || visita() || semComparar()) return null;
-  const F = focoCp(), cp = F == 'cp', margem = cp ? MARGEM_CP : MARGEM, pct = temDps() ? pctNivel() : null; if (temDps() && !pct && !cp) return null; // a conta ainda está sendo feita
+  const F = focoCp(), cp = F == 'cp', margem = cp ? MARGEM_CP : MARGEM, pct = temDano() ? pctNivel() : null; if (temDano() && !pct && !cp) return null; // a conta ainda está sendo feita
   const de = JSON.stringify([lido, metas, base, quando, pct, F]); if (contaArc.de == de) return contaArc.r;
   const daPeca = n => soma(D.itens.filter(x => x.slot < 40).map(x => doItem(x, n))), quer = Object.fromEntries(Object.keys(metas).filter(sk).map(n => [n, Math.max(0, precisa(n) - daPeca(n))]));
   const peso = Object.fromEntries((SORTEIO.skills[classe()] || []).map(n => [n, pesoNivel(n, pct)])), valor = cp ? l => soma(l.map(cpCartaPronta)) / 10 : l => valorCartas(l, quer, peso);
@@ -129,7 +131,7 @@ function telaInvestir() {
   return `<div class="painel investir"><div class="titulo"><h2>Em qual vale investir</h2><small>${M.todas.length} Arcanas lidas do jogo${M.quando ? ` em ${hora(M.quando)}` : ''}</small></div>
     <p class="resumo"><b>${resumo}</b> ${material ? `Das ${guardadas} guardadas, ${material} ${material > 1 ? 'podem' : 'pode'} virar material.` : ''}</p>
     ${l.map((x, i) => linhaInvestir(x, i, M, seta)).join('')}${ver}
-    <details><summary>Como a conta é feita</summary><ul>${focoCp() == 'cp' ? '<li>Com foco em Combat Power, cada carta é comparada pelo CP que dá <b>no máximo</b>: os níveis de skill, em que uma passiva vale mais do que uma ativa, e os pontos de deus. O bônus de conjunto não entra, porque o CP dele não foi medido.</li>' : '<li>Cada carta é comparada pelo que rende <b>no máximo</b>: os níveis que as suas metas pedem, o atributo do deus e o bônus de conjunto.</li>'}<li>Cada + sobe uma skill da carta por sorteio, então a conta usa a média.${temDps() ? ' O quanto cada nível rende vem do simulador de dano.' : ''}</li><li>Uma guardada só entra se render bem mais do que a sua, perto de ${focoCp() == 'cp' ? `${10 * MARGEM_CP} de CP` : '0,75% de dano'}. Por menos, não compensa a EXP.</li><li>Usada de material, uma carta passa a EXP que tem para a outra, e cada Superior Training Arcana dá ${num(EXP_SUPERIOR)}. Estes números e a EXP de cada + são do guia MetaBot: confira no jogo antes de gastar.</li></ul></details></div>`;
+    <details><summary>Como a conta é feita</summary><ul>${focoCp() == 'cp' ? '<li>Com foco em Combat Power, cada carta é comparada pelo CP que dá <b>no máximo</b>: os níveis de skill, em que uma passiva vale mais do que uma ativa, e os pontos de deus. O bônus de conjunto não entra, porque o CP dele não foi medido.</li>' : '<li>Cada carta é comparada pelo que rende <b>no máximo</b>: os níveis que as suas metas pedem, o atributo do deus e o bônus de conjunto.</li>'}<li>Cada + sobe uma skill da carta por sorteio, então a conta usa a média.${temDano() ? ` O quanto cada nível rende vem ${temDps() ? 'do simulador de dano' : 'da estimativa de dano da página Skills'}.` : ''}</li><li>Uma guardada só entra se render bem mais do que a sua, perto de ${focoCp() == 'cp' ? `${10 * MARGEM_CP} de CP` : '0,75% de dano'}. Por menos, não compensa a EXP.</li><li>Usada de material, uma carta passa a EXP que tem para a outra, e cada Superior Training Arcana dá ${num(EXP_SUPERIOR)}. Estes números e a EXP de cada + são do guia MetaBot: confira no jogo antes de gastar.</li></ul></details></div>`;
 }
 /* como a guardada pode ficar, com os + caindo nas skills das metas; é o que a página mostra em "Como deve ficar" */
 function guardadaCheia(c, quer) {
