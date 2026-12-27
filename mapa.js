@@ -358,8 +358,8 @@ function montar() {
   const c = $('mapaCanvas'); if (!c) return;
   if (c != cv) { cv = c; g = c.getContext('2d'); W = H = 0; ['mapaQual', 'mapaAbre', 'mapaMapas', 'mapaAchou', 'mapaPartes', 'mapaCorpo', 'mapaLista', 'mapaSel', 'mapaFicha', 'mapaAviso'].forEach(k => delete pintado[k]); ligarGestos(c) }
   if (!id) { const de = D ? faccao() : ''; abrirMapa(guardado().id || (/asmo/i.test(de) ? 'altgard' : 'verteron')); return }
-  const [faccao, , nome] = MAPAS.flatMap(([f, l]) => l.map(x => [f, ...x])).find(x => x[1] == id), aberto = painelAberto(), at = c.closest('.atlas'), qual = $('mapaQual'), abre = $('mapaAbre');
-  pintar('mapaQual', `<small>${faccao}</small><b>${nome}</b><span>Trocar ${desenhoBt('M6 9l6 6 6-6')}</span>`); qual.style.setProperty('--capa', `url(${SITE}maps/${id}-thumb.jpg)`); qual.setAttribute('aria-expanded', escolhendo);
+  const [lado, , nome] = MAPAS.flatMap(([f, l]) => l.map(x => [f, ...x])).find(x => x[1] == id), aberto = painelAberto(), at = c.closest('.atlas'), qual = $('mapaQual'), abre = $('mapaAbre');
+  pintar('mapaQual', `<small>${lado}</small><b>${nome}</b><span>Trocar ${desenhoBt('M6 9l6 6 6-6')}</span>`); qual.style.setProperty('--capa', `url(${SITE}maps/${id}-thumb.jpg)`); qual.setAttribute('aria-expanded', escolhendo);
   pintar('mapaAbre', desenhoBt(aberto ? 'M15 6l-6 6 6 6' : 'M4 6h16M4 12h16M4 18h16') + (aberto ? 'Recolher' : 'Abrir painel')); abre.setAttribute('aria-expanded', aberto);
   $('mapaMapas').hidden = !escolhendo; if (escolhendo) repintar('mapaMapas', telaMapas());
   $('mapaPainel').hidden = !aberto; at.classList.toggle('aberto', aberto); medir();
