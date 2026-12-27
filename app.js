@@ -236,8 +236,10 @@ function chanceSoul(c, quer, skills = 0) {
 }
 const chancePedra = quer => soma(quer.map(n => SORTEIO.pedra[n] || 0));
 const umEm = p => p ? `1 em ${num(Math.max(1, Math.round(100 / p)))}` : '';
+/* a linha que veio da pedra filosofal: sintonizar nunca troca ela */
+const ehFixa = (c, n) => (c.fixa || []).includes(n);
 /* linhas da peça que os melhores quase não usam */
-const linhasRuins = c => { const R = referencia(c.slot); return R && R.sub.length ? c.sub.map(x => x[0]).filter(n => uso(R.sub, n) < USO_RUIM).sort((a, b) => uso(R.sub, a) - uso(R.sub, b)) : [] };
+const linhasRuins = c => { const R = referencia(c.slot); return R && R.sub.length ? c.sub.map(x => x[0]).filter(n => uso(R.sub, n) < USO_RUIM && !ehFixa(c, n)).sort((a, b) => uso(R.sub, a) - uso(R.sub, b)) : [] };
 /* algumas peças têm linhas fixas (braceletes Ascension, Liberator, Pilgrim): nada do que elas têm está no sorteio. Sintonizar não adianta, tem que trocar a peça */
 const trocarPeca = c => { const t = SORTEIO.soul_chance[c.slot] || {}; return c.sub.length > 0 && !c.sub.some(x => t[x[0]]) && bons(c.slot).some(n => t[n]) };
 /* pedras que os melhores caçam: [texto, atributos]; os tipos de Damage Boost viram uma linha só */
@@ -516,20 +518,16 @@ const notaLinha = q => q >= USO_BOM ? 'bom' : q < USO_RUIM ? 'ruim' : 'meio';
 function cartaoPeca(c) {
   const R = referencia(c.slot), troca = trocarPeca(c), n = linhasRuins(c).length, tem = R && R.sub.length && c.sub.length;
   const tag = troca ? ['trocar', 'trocar peça'] : !tem ? null : n ? ['rolar', n + (n > 1 ? ' fracas' : ' fraca')] : ['manter', 'boas'];
-  return `<button type="button" class="carta g-${esc(c.grau || '')} ${c.slot == peca ? 'sel' : ''}" data-a="peca" data-v="${c.slot}" data-dica="${c.slot}" aria-pressed="${c.slot == peca}"><img src="${esc(c.img)}" alt=""><span>${PECA[c.slot] || 'Peça ' + c.slot} +${c.mais}</span>${estrelas(c)}${tem ? `<span class="pontos">${c.sub.map(x => `<i class="${troca ? 'ruim' : notaLinha(uso(R.sub, x[0]))}"></i>`).join('')}</span>` : ''}${tag ? `<span class="tag ${tag[0]}">${tag[1]}</span>` : ''}</button>`;
+  return `<button type="button" class="carta g-${esc(c.grau || '')} ${c.slot == peca ? 'sel' : ''}" data-a="peca" data-v="${c.slot}" data-dica="${c.slot}" aria-pressed="${c.slot == peca}"><img src="${esc(c.img)}" alt=""><span>${PECA[c.slot] || 'Peça ' + c.slot} +${c.mais}</span>${estrelas(c)}${tem ? `<span class="pontos">${c.sub.map(x => `<i class="${troca ? 'ruim' : ehFixa(c, x[0]) ? 'meio' : notaLinha(uso(R.sub, x[0]))}"></i>`).join('')}</span>` : ''}${tag ? `<span class="tag ${tag[0]}">${tag[1]}</span>` : ''}</button>`;
 }
-/* quanto cada linha soma ao Combat Power, pela planilha da comunidade: [86 sem aprimorar, 86, 110 e 125 aprimoradas]. Abaixo do nível 86 ela não tem números.
-   A planilha não diz em que + a peça conta como aprimorada: aqui é do +10 em diante. CP não é dano, então não entra na ordem dos objetivos */
-const APRIMORADA = 10, FAIXAS_CP = ['86 sem aprimorar', '86 aprimorada', '110 aprimorada', '125 aprimorada'];
-const PLANILHA_CP = 'https://docs.google.com/spreadsheets/d/1IdRSs9i2LlLL1GkeZQOOIoxdfokJmIVItAwrCbUZ5ec/htmlview';
-const faixaCP = c => c.nivel >= 125 ? 3 : c.nivel >= 110 ? 2 : c.nivel >= 86 ? c.mais >= APRIMORADA ? 1 : 0 : -1;
-function cpSoul(c) { const t = (SORTEIO.soul_cp || {})[c.slot], f = faixaCP(c); return t && f >= 0 ? Object.fromEntries(Object.entries(t).map(([n, v]) => [n, v[f]])) : null }
+/* quanto cada linha soma ao Combat Power no valor máximo dela nesta peça. CP não é dano, então não entra na ordem dos objetivos */
+function cpSoul(c) { const l = Object.keys(SORTEIO.soul_chance[c.slot] || {}).map(n => [n, arredonda(cpLinha(n, tetoLinha(c, n)))]).filter(x => x[1]); return l.length ? Object.fromEntries(l) : null }
 /* a tabela da peça: o que os melhores usam, o CP, o que a pessoa já tem e o quanto cada linha cai ali */
 function quadroSoul(c, R) {
-  const t = SORTEIO.soul_chance[c.slot] || {}, minhas = Object.fromEntries(c.sub), topo = Math.max(...Object.values(t)), quer = bons(c.slot).filter(n => !(n in minhas)), p = chanceSoul(c, quer), cp = cpSoul(c);
+  const t = SORTEIO.soul_chance[c.slot] || {}, minhas = Object.fromEntries(c.sub), topo = Math.max(...Object.values(t)), quer = bons(c.slot).filter(n => !(n in minhas)), p = chanceSoul(c, quer), cp = cpSoul(c), W = pesosProntos();
   const l = [...R.sub.filter(([n, q]) => q >= USO_RUIM || n in minhas), ...c.sub.filter(x => !R.sub.some(y => y[0] == x[0])).map(x => [x[0], 0])];
-  return `<table class="soul"><tr><th>Atributo</th><th>Melhores usam</th>${cp ? '<th title="Quanto a linha soma ao Combat Power">CP</th>' : ''}<th>Cai aqui</th><th>${visita() ? 'Nesta peça' : 'Você'}</th></tr>${l.map(([n, q]) => { const meu = n in minhas, cl = meu ? notaLinha(q) : q >= USO_BOM ? 'quero' : ''; return `<tr class="${cl}"><td>${esc(n)}</td><td><div class="barra"><i style="width:${q}%"></i></div>${num(q)}%</td>${cp ? `<td>${cp[n] ? '+' + num(cp[n]) : '<small>—</small>'}</td>` : ''}<td>${!t[n] ? '<small>não sai</small>' : `${num(t[n])}%${t[n] >= topo * .75 ? ' <small class="bom">fácil</small>' : t[n] <= topo * .45 ? ' <small class="falta">raro</small>' : ''}`}</td><td>${meu ? `<b>${esc(minhas[n])}</b>${cl == 'ruim' ? ' <small class="falta">trocar</small>' : ''}` : q >= USO_BOM ? '<small class="falta">falta</small>' : '<small>—</small>'}</td></tr>` }).join('')}</table>
-    <p>${quer.length ? `Cada tentativa tem <b>${num(p)}%</b> de trazer ${esc(ou(quer))} (${umEm(p)}).` : '<span class="bom">Esta peça já tem todas as linhas que importam.</span>'}</p>${foraDoGlobal(R, c.slot)}${cp ? `<p class="nota"><b>CP</b>: quanto a linha soma ao Combat Power em peça nível ${FAIXAS_CP[faixaCP(c)]}, valor aproximado de uma <a href="${PLANILHA_CP}" target="_blank" rel="noopener">planilha da comunidade</a>. CP não é dano: uma skill +1 soma só ${num(cp.Skill)}, mas aumenta o seu dano.</p>` : ''}
+  return `<table class="soul"><tr><th>Atributo</th><th>Melhores usam</th>${W ? '<th title="Quanto a linha soma ao seu dano, pela calculadora">Dano</th>' : ''}${cp ? '<th title="Quanto a linha soma ao Combat Power">CP</th>' : ''}<th>Cai aqui</th><th>${visita() ? 'Nesta peça' : 'Você'}</th></tr>${l.map(([n, q]) => { const meu = n in minhas, cl = meu ? notaLinha(q) : q >= USO_BOM ? 'quero' : ''; return `<tr class="${cl}"><td>${esc(n)}</td><td><div class="barra"><i style="width:${q}%"></i></div>${num(q)}%</td>${W ? `<td>${danoLinha(n, tetoLinha(c, n), W) >= .05 ? '+' + num(danoLinha(n, tetoLinha(c, n), W)) + '%' : '<small>—</small>'}</td>` : ''}${cp ? `<td>${cp[n] ? '+' + num(cp[n]) : '<small>—</small>'}</td>` : ''}<td>${!t[n] ? '<small>não sai</small>' : `${num(t[n])}%${t[n] >= topo * .75 ? ' <small class="bom">fácil</small>' : t[n] <= topo * .45 ? ' <small class="falta">raro</small>' : ''}`}</td><td>${meu ? `<b>${esc(minhas[n])}</b>${ehFixa(c, n) ? ' <small title="Veio da pedra filosofal: sintonizar não troca">fixa</small>' : cl == 'ruim' ? ' <small class="falta">trocar</small>' : ''}` : q >= USO_BOM ? '<small class="falta">falta</small>' : '<small>—</small>'}</td></tr>` }).join('')}</table>
+    <p>${quer.length ? `Cada tentativa tem <b>${num(p)}%</b> de trazer ${esc(ou(quer))} (${umEm(p)}).` : '<span class="bom">Esta peça já tem todas as linhas que importam.</span>'}</p>${foraDoGlobal(R, c.slot)}${cp ? `<p class="nota">${W ? '<b>Dano</b> e <b>CP</b>: quanto a linha soma' : '<b>CP</b>: quanto a linha soma ao Combat Power'}, aproximado, no valor máximo dela nesta peça. CP não é dano: uma skill +1 soma só ${num(arredonda(cpSkillLinha()))}, mas aumenta o seu dano.</p>` : ''}
     <details><summary>Tudo o que pode vir</summary><p class="chips">${Object.entries(t).sort((x, y) => y[1] - x[1]).map(([n, v]) => `<span class="at">${esc(n)} <b>${num(v)}%</b>${cp && cp[n] ? ` · +${num(cp[n])} CP` : ''}</span>`).join('')}</p></details>`;
 }
 /* os atributos que a classe procura, quantos a pessoa tem e em que peças cada um cai mais */
@@ -554,7 +552,7 @@ function telaItens() {
 }
 function telaEquipamento() {
   const c = item(peca), sem = semComparar(), P = sem ? [] : procura(), R = c && referencia(c.slot) || {sub: [], god: [], pecas: []};
-  const h = telaItens() + `<div class="cartas pecas-eq">${porSlot(x => x.slot < 40).map(cartaoPeca).join('')}</div>${sem ? '' : '<p class="nota legenda-pontos"><i class="bom"></i> linha boa <i class="meio"></i> serve <i class="ruim"></i> fraca, vale sintonizar</p>'}`; if (!c) return h;
+  const h = telaItens() + `<div class="cartas pecas-eq">${porSlot(x => x.slot < 40).map(cartaoPeca).join('')}</div>${sem ? '' : '<p class="nota legenda-pontos"><i class="bom"></i> linha boa <i class="meio"></i> serve <i class="ruim"></i> fraca, vale sintonizar ' + bt('verTrocas', '', 'Por qual linha começar', 'mini fraco') + '</p>'}`; if (!c) return h;
   const bloco = (t, x) => x ? `<h4>${t}</h4>${x}` : '', pedra = c.slot <= 8 || c.slot == 19 ? 'Manastone' : 'Soulstone', chancePedras = chancePedra(P.filter(x => x[1] >= PEDRA_BOA).map(x => x[0]));
   const soul = !c.sub.length ? '<small>Esta peça não tem soul bind.</small>' : trocarPeca(c) ? c.sub.map(([n, v]) => linha(n, v)).join('') + `<p>As linhas do ${esc(c.nome)} são fixas. Procure uma peça que dê ${esc(bons(c.slot).slice(0, 3).join(', '))}, como ${esc((R.pecas[0] || ['outra do mesmo tipo'])[0])}.</p>`
     : R.sub.length ? quadroSoul(c, R) : c.sub.map(([n, v]) => linha(n, v)).join('');
@@ -564,7 +562,7 @@ function telaEquipamento() {
     + bloco(alvo ? `Peça de ${esc(alvo.nome)}` : 'Peças mais usadas', R.pecas.slice(0, 3).map(([n, q]) => linha(n, alvo ? '' : q + '%', n == c.nome ? 'bom' : '')).join(''))
     + (sem ? bloco('Atributos', (c.base || []).slice(0, 6).map(([n, v, x]) => linha(n, v + (parseFloat(x) ? ` (+${x})` : ''))).join('')) : '');
   return h + `<div class="painel peca-det"><div class="titulo"><div class="cab"><img src="${esc(c.img)}" alt=""><div><b class="g-${esc(c.grau || '')}">${esc(c.nome)} +${c.mais}</b>${estrelas(c, true)}<small>${esc([PECA[c.slot], c.nivel && 'nível de item ' + c.nivel, c.ampl && 'ampliado +' + c.ampl].filter(Boolean).join(' · '))}</small></div></div></div>
-    <div class="peca-corpo"><section class="destaque"><h3>Soul bind ${c.sub.length && !sem ? selo(origem(c.slot)) : ''}</h3>${soul}</section><section>${lado || '<small>Nada mais para mudar nesta peça.</small>'}</section></div></div>${sem ? '' : mapaSoul() + `<p class="nota">${fontes()}</p>`}`;
+    <div class="peca-corpo"><section class="destaque"><h3>Soul bind ${c.sub.length && !sem ? selo(origem(c.slot)) : ''}</h3>${soul}</section><section>${lado || '<small>Nada mais para mudar nesta peça.</small>'}</section></div></div>${sem ? '' : telaTrocas() + mapaSoul() + `<p class="nota">${fontes()}</p>`}`;
 }
 const dia = d => (d || '').split('-').reverse().slice(0, 2).join('/');
 function fontes() {
@@ -749,7 +747,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN, ...MAPA.ACOES,
+  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_SOUL, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !el.disabled && ACOES[el.dataset.a](el.dataset.v, el) !== false) desenhar() });
 /* passar o mouse mostra o balão; clicar fixa; clicar fora ou Esc fecha */

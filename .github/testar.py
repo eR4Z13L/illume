@@ -46,7 +46,14 @@ usa = lambda l: [x for x in pecas if any(i % 1000000 in l for i in x.get("ids") 
 pontos = {d: sum(x["v"] for x in usa(p["postas"]) if d in x["d"]) for x in usa(p["postas"]) for d in x["d"]}
 assert len(usa(p["postas"])) == 16 and len(usa(p["tem"])) == 20
 assert pontos == {"Justice": 35, "Freedom": 18, "Illusion": 22, "Life": 25, "Time": 35, "Death": 36, "Wisdom": 32, "Destiny": 23, "Space": 18}, pontos
+assert all(0 < x.get("p", 25) <= 25 for x in pecas)
 print("pantheon ok")
+
+s = json.loads(pedir("/dados/sorteio.json"))
+assert s["fonte_cp"] and all(g["p"] >= 0 for g in s["cp_ponto"].values()) and s["soul_niveis"] == sorted(s["soul_niveis"])
+for peca, linhas in s["soul_max"].items():
+    assert set(linhas) <= set(s["soul_chance"][peca]) and all(len(v) == len(s["soul_niveis"]) and min(v) > 0 for v in linhas.values()), peca
+print("linhas de soul bind ok")
 
 ler_antes = oficial.get
 oficial.get = lambda url, **q: {"mainStats": [{"id": "WeaponFixingDamage", "value": "126", "extra": "82"}] + [{"id": "AmplifyAllDamage", "value": "0%", "extra": "0.5%"}] * (q["enchantLevel"] - 15)}

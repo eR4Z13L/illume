@@ -161,6 +161,7 @@ def _montar(q, daevanion, nome_de, item_de):
                 "grau": d.get("grade"), "nivel": d.get("level"), "max": d.get("maxEnchantLevel"), "ampl": it.get("exceedLevel") or 0,
                 "base": [[nome_de("atributos", s), s.get("value", ""), s.get("extra") or "0"] for s in d.get("mainStats") or []],
                 "sub": [[nome_de("atributos", s), s.get("value", "")] for s in d.get("subStats") or []],
+                "fixa": [nome_de("atributos", s) for s in d.get("subStats") or [] if s.get("added")],  # veio da pedra filosofal: o sorteio nao mexe
                 "mg": [[n, valor_pedra(n, s.get("value", "")), s.get("icon", ""), s.get("grade", "")] for s in d.get("magicStoneStat") or [] for n in [nome_de("atributos", s)]],
                 "god": [s.get("name", "") for s in god], "godInfo": [[s.get("icon", ""), s.get("desc", "")] for s in god],
                 "conj": conj and {"nome": conj["name"], "bonus": [[b["degree"], ", ".join(b["descriptions"])] for b in conj.get("bonuses") or []]},

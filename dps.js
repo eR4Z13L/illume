@@ -33,12 +33,19 @@ function contar1(m, teclas, alvo, espec) {
   return contas[k] = DPS.simular(m.f, m.nivel, teclas, {alvo, espec});
 }
 const especs = () => Object.fromEntries(D.skills.filter(s => s.c == 'Active').map(s => [s.n, especDe(s.n).slice(0, vagas(s.n))]));
+/* o que muda a chance de crítico ou a velocidade muda também o sorteio da luta, e em 24 lutas isso ainda balança: essas mudanças são medidas em 5 vezes mais */
+const BALANCA = ['crit', 'critP', 'vel', 'Exploit Weakness'], LOTE = 24;
+/* devolve uma função que quebra a medida de uma mudança em contas curtas, para fazer aos poucos. x: {f: {campo: valor}} ou {nivel: {skill: nível}} */
+function porLotes(m, teclas, alvo, espec) {
+  const base = [], dps = (x, b) => { const f = {...m.f, ...x.f}, nivel = {...m.nivel, ...x.nivel}; return b ? DPS.simular(f, nivel, teclas, {alvo, espec, desde: b * LOTE}).dps : contar1({f, nivel}, teclas, alvo, espec).dps };
+  return (x, grava) => { let com = 0, sem = 0; const lotes = Object.keys(x.f || x.nivel).some(k => BALANCA.includes(k)) ? 5 : 1; return Array.from({length: lotes}, (_, b) => () => { base[b] ??= dps({}, b); sem += base[b]; com += dps(x, b); if (b == lotes - 1) grava(100 * (com / sem - 1)) }) };
+}
 /* quanto rende um nível a mais em cada skill; feito aos poucos para não travar a página */
-function pedirRende(m, teclas, alvo, espec, nomes, base) {
+function pedirRende(m, teclas, alvo, espec, nomes) {
   const chave = JSON.stringify([alvo, m, teclas, espec]); if (rende.chave == chave) return; rende = {chave, l: {}};
-  const fila = nomes.filter(n => m.nivel[n] > 0 && m.nivel[n] < MAX_NIVEL), passo = () => {
+  const medir = porLotes(m, teclas, alvo, espec), fila = nomes.filter(n => m.nivel[n] > 0 && m.nivel[n] < MAX_NIVEL).flatMap(n => medir({nivel: {[n]: m.nivel[n] + 1}}, v => { rende.l[n] = v })), passo = () => {
     if (rende.chave != chave) return; const t0 = performance.now();
-    while (fila.length && performance.now() - t0 < 60) { const n = fila.shift(); rende.l[n] = 100 * (contar1({f: m.f, nivel: {...m.nivel, [n]: m.nivel[n] + 1}}, teclas, alvo, espec).dps / base - 1) }
+    while (fila.length && performance.now() - t0 < 60) fila.shift()();
     if (fila.length) setTimeout(passo, 0); else if (aba == 'Skills') desenhar();
   }; setTimeout(passo, 30);
 }
@@ -53,7 +60,7 @@ function telaDps() {
   const soma1 = {}; for (const s of r.skills) { const n = MOSTRA_NOME[s.n] || s.n, x = soma1[n] ||= {n, dps: 0, parte: 0, porMin: 0}; x.dps += s.dps; x.parte += s.parte; x.porMin += s.porMin }
   for (const n of ['Rear Smite', 'Assault Stance', 'Impact Hit', 'Swift Contract', 'Exploit Weakness']) if (m.nivel[n]) soma1[n] ||= {n, dps: 0, parte: 0, porMin: 0, apoio: true};
   const linhas = Object.values(soma1).filter(x => sk(x.n) || x.n == 'Theostone').sort((a, b) => b.dps - a.dps), maior = Math.max(1, ...linhas.map(x => x.parte));
-  pedirRende(m, teclas, o.alvo, espec, linhas.filter(x => sk(x.n)).map(x => x.n), r.dps);
+  pedirRende(m, teclas, o.alvo, espec, linhas.filter(x => sk(x.n)).map(x => x.n));
   const naBarra = teclas.flatMap(k => k.pilha), fora = naBarra.filter(n => DPS.DEPENDE[n] && sk(n)), fixo = ler('dpsFixo', null), rf = fixo && contar1(montagem(fixo.o), fixo.teclas, o.alvo, fixo.espec), perto = rf && JSON.stringify(fixo.teclas) != JSON.stringify(teclas) && Math.abs(r.dps / rf.dps - 1) < .05, hgMao = teclas.some(k => k.modo != 'macro' && k.pilha.includes('Heart Gore'));
   const inteiro = x => num(Math.round(x)), deQuem = !B ? 'da build' : base == 'padrao' ? 'do padrão' : 'de ' + esc(B.nome), liga = (k, t, ok) => `<label class="liga ${ok ? '' : 'nao'}" ${ok ? '' : 'title="Escolha com quem comparar no topo"'}><input type="checkbox" data-dps="${k}" ${o[k] && ok ? 'checked' : ''} ${ok ? '' : 'disabled'}><i></i>${t}</label>`;
   const real = n => luta && o.alvo == 'chefe' && n != 'Illusive Clone' && linhas.find(x => x.n == n).porMin >= .5 && luta.usos[n] ? luta.usos[n] : 0;

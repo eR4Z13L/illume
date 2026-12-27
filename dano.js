@@ -168,9 +168,9 @@ const DPS = (() => {
   }
 
   /* ---- média de várias lutas; a mesma semente deixa comparar duas montagens ---- */
-  function simular(f, nivel, teclas, {alvo = 'chefe', parado, espec = {}, vezes = 24} = {}) {
+  function simular(f, nivel, teclas, {alvo = 'chefe', parado, espec = {}, vezes = 24, desde = 0} = {}) {
     let tt = 0, nada = 0; const dano = {}, usos = {};
-    for (let i = 0; i < vezes; i++) { const r = luta(f, nivel, teclas, {alvo, parado, espec}, 1000 + i * 7919); tt += r.t; nada += r.nada; for (const k in r.dano) dano[k] = (dano[k] || 0) + r.dano[k]; for (const k in r.usos) usos[k] = (usos[k] || 0) + r.usos[k] }
+    for (let i = 0; i < vezes; i++) { const r = luta(f, nivel, teclas, {alvo, parado, espec}, 1000 + (desde + i) * 7919); tt += r.t; nada += r.nada; for (const k in r.dano) dano[k] = (dano[k] || 0) + r.dano[k]; for (const k in r.usos) usos[k] = (usos[k] || 0) + r.usos[k] }
     const total = Object.values(dano).reduce((a, b) => a + b, 0);
     return {dps: total / tt, vazio: nada / tt, skills: Object.entries(dano).map(([n, v]) => ({n, parte: 100 * v / total, dps: v / tt, porMin: 60 * (usos[n] || 0) / tt})).sort((a, b) => b.dps - a.dps)};
   }

@@ -104,13 +104,14 @@ def lutas(nome, classe, de):
         return None
     if guardado.get("de") == [nome, linhas[0][0]]:
         return guardado["r"]
-    usos, espec, ativo, parado = collections.Counter(), {}, 0, 0
+    usos, espec, ativo, parado, costas, vistos = collections.Counter(), {}, 0, 0, 0, 0
     for _, dur, _, rec in linhas:
         eu = next((c for c in json.loads(gzip.decompress(rec))["combatants"] if c.get("isLocal")), None)
         if not eu:
             continue
         ativo, parado = ativo + dur, parado + (eu.get("idleSeconds") or 0)
         for s in eu["skills"]:
+            costas, vistos = costas + (s.get("back") or 0), vistos + (s.get("qualityMeasuredHits") or 0)
             mae = s["skillId"] // 10000 * 10000
             n = CORRENTE.get(mae) or de.get(mae)
             if n and s["casts"]:
@@ -119,7 +120,7 @@ def lutas(nome, classe, de):
                 if mae not in CORRENTE:
                     espec.setdefault(n, list(dict.fromkeys(int(x) for x in f"{s.get('sampleSkillId') or 0:08d}"[5:7] if x in "12345")))
     v = [x[2] for x in linhas]
-    r = {"n": len(v), "media": sum(v) / len(v), "min": min(v), "max": max(v), "parado": parado / ativo if ativo else 0, "usos": {n: 60 * q / ativo for n, q in usos.items()}, "espec": espec}
+    r = {"n": len(v), "media": sum(v) / len(v), "min": min(v), "max": max(v), "parado": parado / ativo if ativo else 0, "costas": costas / vistos if vistos else 0, "usos": {n: 60 * q / ativo for n, q in usos.items()}, "espec": espec}
     guardado.update(de=[nome, linhas[0][0]], r=r)
     return r
 
