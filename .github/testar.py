@@ -1,8 +1,8 @@
 """Confere o Illume que ja esta aberto neste PC: cada arquivo do site, o calculo do Daevanion e uma leitura de verdade."""
-import json, pathlib, sys, urllib.error, urllib.parse, urllib.request
+import io, json, pathlib, shutil, sys, tempfile, types, urllib.error, urllib.parse, urllib.request, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-import dae, oficial, servidor
+import atualizar, dae, oficial, servidor
 
 BASE = f"http://127.0.0.1:{servidor.PORTA}"
 
@@ -35,6 +35,37 @@ print("CP por passo ok")
 
 assert json.loads(pedir("/api/medidor", n="Ninguem", s=1, classe="Assassin")) is None
 print("sem o medidor instalado: ok")
+
+r = json.loads(pedir("/api/versao"))
+assert r is None or r["mudancas"], r
+try:
+    urllib.request.urlopen(urllib.request.Request(BASE + "/api/atualizar", method="POST"), timeout=30)
+    raise AssertionError("aceitou atualizar a pedido de outro site")
+except urllib.error.HTTPError as e:
+    assert e.code == 403, e.code
+# uma copia antiga recebe um ZIP com um arquivo mudado e outro novo, sem usar a internet
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    casa, velha, nova, zip_novo = pathlib.Path(t, "casa"), "a" * 40, "b" * 40, io.BytesIO()
+    shutil.copytree(atualizar.AQUI, casa, ignore=shutil.ignore_patterns(".git", ".venv", "demo", "__pycache__", "cache", "versao-anterior"))
+    with zipfile.ZipFile(zip_novo, "w") as z:
+        for p in casa.rglob("*"):
+            if p.is_file() and p.name not in ("versao.txt", "topo.js"):
+                z.write(p, "illume/" + p.relative_to(casa).as_posix())
+        z.writestr("illume/versao.txt", nova)
+        z.writestr("illume/topo.js", "// mudou")
+        z.writestr("illume/dados/novo.json", "{}")
+    (casa / "versao.txt").write_text(velha)
+    respostas = {f"compare/{velha}...main": {"status": "ahead", "commits": [{"commit": {"message": "Mudou\n\ndetalhe"}, "parents": [1]}, {"commit": {"message": "Merge"}, "parents": [1, 2]}]},
+                 "commits/main/check-runs": {"check_runs": [{"conclusion": "success", "head_sha": nova}]}}
+    atualizar.AQUI, atualizar._vista = casa, (0.0, None)
+    atualizar._ler = lambda url: zip_novo.getvalue() if url.endswith(f"/archive/{nova}.zip") else json.dumps(respostas[url.split("/illume/")[1]]).encode()
+    sys.path.insert(0, str(casa))
+    aberto = types.SimpleNamespace()
+    assert atualizar.instalar(aberto) == {"versao": nova, "mudancas": ["Mudou"]}
+    assert aberto.RequestHandlerClass is sys.modules["servidor"].Pedido and pathlib.Path(sys.modules["servidor"].__file__).parent.samefile(casa)
+    assert (casa / "topo.js").read_text() == "// mudou" and (casa / "dados/novo.json").exists() and (casa / "versao.txt").read_text() == nova
+    assert sorted(p.name for p in (casa / "versao-anterior").iterdir()) == ["topo.js", "versao.txt"]
+print("atualizacao pelo proprio Illume ok")
 
 try:
     a = json.loads(pedir("/api/buscar", n="Kellin"))[0]

@@ -2,6 +2,7 @@
 import json, pathlib, sys, webbrowser, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import atualizar
 import dae
 import medidor
 import oficial
@@ -31,7 +32,8 @@ API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda
        "/api/buscar": lambda a: oficial.buscar(a["n"]),
        "/api/ranking": lambda a: ranking.ler(a["de"], a.get("classe"), a.get("r"), a.get("servidor")),
        "/api/medidor": lambda a: medidor.ler(a["n"], a["s"], a["classe"]),
-       "/api/achar": lambda a: oficial.achar(a["n"], a["s"], a["r"])}
+       "/api/achar": lambda a: oficial.achar(a["n"], a["s"], a["r"]),
+       "/api/versao": lambda a: atualizar.nova()}
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -52,6 +54,19 @@ class Pedido(BaseHTTPRequestHandler):
             corpo = (AQUI / nome).read_bytes()
         else:
             status, tipo, corpo = 404, "text/plain", b"nao encontrado"
+        self.responder(status, tipo, corpo)
+
+    def do_POST(self):
+        """Instalar a versao nova. So a pagina do Illume consegue pedir: outro site nao pode mandar este cabecalho, nem chegar aqui por outro nome."""
+        if self.path != "/api/atualizar" or self.headers.get("X-Illume") != "1" or self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+            return self.responder(403, "text/plain", b"nao permitido")
+        try:
+            r = atualizar.instalar(self.server)
+        except Exception as e:
+            r = {"erro": str(e) if isinstance(e, atualizar.NaoDeu) else f"erro no app ({type(e).__name__}: {e})"[:200]}
+        self.responder(200, "application/json", json.dumps(r).encode())
+
+    def responder(self, status, tipo, corpo):
         try:
             self.send_response(status)
             self.send_header("Content-Type", tipo + "; charset=utf-8")

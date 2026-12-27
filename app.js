@@ -790,7 +790,7 @@ async function migrar() {
   if (primeiraVez) pintarPalco('buscar'); // só na primeira vez
   if (perfil) abrir(perfil); else desenhar();
   ({peca = peca, carta = carta, skill = skill, tabu = tabu, cat = cat, todas = todas, vendoBuild = vendoBuild, parte = parte, tabuBuild = tabuBuild} = vista); desenhar(); scrollTo(0, vista.y || 0);
-  setInterval(relogio, 1000);
+  setInterval(relogio, 1000); contarAtualizacao(); pedirVersao(); setInterval(pedirVersao, 36e5);
   if (!primeiraVez) { // a abertura sai assim que houver o que mostrar
     if (abertura) while (performance.now() - chegou < 900 || (perfil && !D && !erro && performance.now() - chegou < 8000)) await new Promise(r => setTimeout(r, 60));
     fecharPalco();

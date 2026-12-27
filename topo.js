@@ -101,6 +101,20 @@ function cartaoComparado() {
   return alguem({cls: 'rival', rotulo: 'Comparado com', img: B.img, emblema: true, nome: B.nome, sub: B.minha ? 'sua build' : `o mais usado por ${CLASSES.classes[B.classe].n} dos melhores`, pe: `<span class="lido">${bt('verBuild', B.id, 'ver a build', 'link')}</span>`, acoes: troca});
 }
 
+/* ---------- versão nova do Illume ---------- */
+/* o aviso fica junto do nome do site: o "Atualizar" do outro lado lê o personagem, e este troca o programa */
+let versaoNova = null, instalando = false, erroNova = '';
+const telaVersao = () => versaoNova ? bt('janela', 'versao', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Versão nova', 'nova', 'title="Saiu uma versão nova do Illume: veja o que mudou e instale"') : '';
+async function pedirVersao() { if (instalando) return; try { versaoNova = await json('api/versao') } catch { return } pintar('nova', telaVersao()) } // sem resposta: fica como estava
+async function instalarNova() {
+  instalando = true; erroNova = ''; pintarJanela();
+  try {
+    const r = await (await fetch('api/atualizar', {method: 'POST', headers: {'X-Illume': '1'}})).json(); if (r.erro) throw new Error(r.erro);
+    sessionStorage.setItem('atualizou', 1); location.reload();
+  } catch (e) { instalando = false; erroNova = e.name == 'TypeError' ? 'O Illume está desligado. Abra o programa de novo.' : e.message; if (janela == 'versao' && $('janela').open) pintarJanela(); else avisar('O Illume não atualizou: ' + erroNova) }
+}
+function contarAtualizacao() { if (sessionStorage.getItem('atualizou')) { sessionStorage.removeItem('atualizou'); avisar('Illume atualizado.') } }
+
 /* ---------- janelas: escolher personagem, jogador ou build, e o histórico ---------- */
 const lugarDe = c => `${c.servidor} (${String(c.r).toUpperCase()})${c.nivel ? ` · nível ${c.nivel}` : ''}`;
 const achado = (acao, v, c, extra = '') => `<span class="achado">${`<button type="button" class="fraco" data-a="${acao}" data-v="${v}"><span class="rosto">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ''}</span><span><b>${esc(c.nome)}</b><small>${esc(lugarDe(c))}</small></span></button>`}${extra}</span>`;
@@ -113,6 +127,9 @@ const JANELAS = {
     return ['Comparar com', `<div class="escolhas">${op('ninguem', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>', 'Ninguém', 'só a visão geral')}${[padrao(classe()), ...minhasBuilds().filter(p => p.classe == classe()).map(daPessoa)].filter(Boolean).map(b => op(b.id, foto(b.img), b.nome, b.tipo.toLowerCase())).join('')}${jogador ? op('jogador', foto(jogador.img), jogador.nome, `jogador${jogador.cp ? ' · CP ' + num(jogador.cp) : ''}`) : ''}</div>
       <h4>${jogador ? 'Outro jogador' : 'Um jogador'} <small>da classe ${esc(classe())}</small></h4>` + formBusca('alvo', 'Nome do jogador') + recentes('recentesAlvo', 'alvo') + `<p class="fila">${bt('janelaRanking', '', 'Escolher no Ranking', 'mini fraco')}${bt('janelaNova', '', 'Criar build do zero', 'mini fraco')}</p>`];
   },
+  versao: () => ['Versão nova do Illume', `<h4>O que mudou</h4><ul class="novidades">${versaoNova.mudancas.slice(0, 8).map(m => `<li>${esc(m)}</li>`).join('')}</ul>${versaoNova.mudancas.length > 8 ? `<p class="nota">e mais ${versaoNova.mudancas.length - 8}</p>` : ''}
+    <p class="nota">Leva alguns segundos e a página recarrega sozinha. Seus personagens, builds e metas continuam como estão.</p>${erroNova ? `<p class="falta" role="alert">${esc(erroNova[0].toUpperCase() + erroNova.slice(1))}</p>` : ''}
+    <p class="fila">${bt('instalarNova', '', instalando ? 'Instalando…' : erroNova ? 'Tentar de novo' : 'Instalar agora', '', instalando ? 'disabled' : '')}${instalando ? '' : bt('fecharJanela', '', 'Depois', 'fraco')}</p>`],
   historico: () => ['O que mudou', ler('historico', []).map(h => `<div class="momento"><h4>${esc(h.nome)} <small>${h.eu ? 'seu personagem' : 'jogador comparado'} · ${hora(h.t)}</small></h4>${h.l.map(umaMudanca).join('')}</div>`).join('') || '<p>Nenhuma mudança registrada ainda. Cada leitura que trouxer algo novo aparece aqui.</p>'],
 };
 let janela = '';
@@ -170,7 +187,7 @@ async function palcoEscolher(c) {
   pintarPalco('pronto');
 }
 const ACOES_TOPO = {
-  atualizar: () => { atualizar(true); return false }, fecharRecado: () => { $('recado').hidden = true; return false }, janela: v => { abrirJanela(v); return false }, fecharJanela: () => { fecharJanela(); return false },
+  atualizar: () => { atualizar(true); return false }, fecharRecado: () => { $('recado').hidden = true; return false }, janela: v => { abrirJanela(v); return false }, fecharJanela: () => { fecharJanela(); return false }, instalarNova: () => { instalarNova(); return false },
   janelaRanking: () => { fecharJanela(); rank.classe = classe(); irPara('Ranking') }, janelaBase: v => { fecharJanela(); usarBase(v); return false }, janelaNova: () => { fecharJanela(); ACOES.novaBuild() },
   abrir: v => { const c = escolhido(v); fecharJanela(); abrir(c); return false }, alvo: v => { usarAlvo(escolhido(v)); return false },
   esquecer: v => { const [k, i] = v.split(':'); gravar(k, ler(k, []).filter((_, j) => j != i)); pintarJanela(); return false },

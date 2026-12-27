@@ -17,9 +17,8 @@ set PY=".venv\Scripts\python.exe"
 %PY% -m pip install --quiet --disable-pip-version-check -r requisitos.txt || goto falhou
 
 :abrir
-%PY% -X utf8 servidor.py %*
-if errorlevel 1 pause
-exit /b
+rem tudo numa linha: a atualizacao pode trocar este arquivo enquanto ele esta aberto
+(%PY% -X utf8 servidor.py %* & (if errorlevel 1 pause) & exit /b)
 
 :procurar
 set PY=

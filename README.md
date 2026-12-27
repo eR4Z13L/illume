@@ -15,11 +15,11 @@ O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Fec
 
 ## Bom saber
 
-- **Seus dados ficam com você.** O programa só lê a página pública do jogo e os rankings. Personagens, builds e metas ficam salvos no seu navegador.
+- **Seus dados ficam com você.** O programa só lê a página pública do jogo, os rankings e o GitHub, para saber se saiu versão nova. Personagens, builds e metas ficam salvos no seu navegador.
 - **Não mexe no jogo.** Ele não lê nem altera nada dentro do Aion 2.
 - **Lutas gravadas (opcional).** Quem usa o medidor Aion2Dps vê a própria barra e a macro na mesma disposição do jogo, e a média real de DPS ao lado da estimativa. Se o medidor também gravar as Arcanas, o Illume compara todas, inclusive as guardadas, e diz em qual vale investir.
 - **Combat Power por passo (só Ranger, de 225 mil a 275 mil de CP).** Cada melhoria mostra quanto deve somar de CP, e dá para ordenar por isso. É estimativa: o jogo não publica a fórmula, e os pesos em `dados/cp.json` foram medidos em um personagem só.
-- **Para atualizar:** baixe o ZIP de novo e abra a versão nova. O que você salvou continua.
+- **Para atualizar:** quando sai uma versão nova, aparece **Versão nova** embaixo do nome Illume. Clique, veja o que mudou e escolha **Instalar agora**. O que você salvou continua, e os arquivos trocados ficam guardados em `versao-anterior`.
 
 ## Para quem for mexer
 
