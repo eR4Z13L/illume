@@ -778,6 +778,7 @@ document.addEventListener('drop', e => {
   guardarBarra(b); desenhar();
 });
 document.addEventListener('visibilitychange', relogio);
+const longe = () => document.body.classList.toggle('longe', !document.hasFocus()); addEventListener('focus', longe); addEventListener('blur', longe); longe(); // com a pessoa no jogo, o fundo para de mexer
 addEventListener('focus', () => { if (D && medidor.leu) { medidor.vez = 0; pedirMedidor() } }); // voltou do jogo: a barra ou as Arcanas podem ter mudado
 
 /* ---------- início ---------- */

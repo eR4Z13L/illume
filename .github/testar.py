@@ -1,5 +1,5 @@
 """Confere o Illume que ja esta aberto neste PC: cada arquivo do site, o calculo do Daevanion e uma leitura de verdade."""
-import io, json, pathlib, shutil, sys, tempfile, types, urllib.error, urllib.parse, urllib.request, zipfile
+import functools, http.server, io, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, types, urllib.error, urllib.parse, urllib.request, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import atualizar, dae, oficial, servidor
@@ -88,3 +88,34 @@ try:
     print("leitura do site oficial ok:", len(plano["abertos"]), "nos no plano")
 except (urllib.error.URLError, IndexError) as e:
     print("::warning::o site oficial nao respondeu para esta maquina:", e, e.read()[:300] if hasattr(e, "read") else "")
+
+# passa por todas as abas num navegador de verdade, com a demonstracao carregada: uma tela que quebra ao abrir so aparece assim
+PROVA = """<!doctype html><meta charset="utf-8"><iframe src="/?demo" width="1366" height="768"></iframe><pre></pre><script>
+const j = frames[0], sono = ms => new Promise(r => setTimeout(r, ms)), ruins = [];
+onload = async () => {
+  for (const q of ['error', 'unhandledrejection']) j.addEventListener(q, e => ruins.push(e.message || String(e.reason)));
+  while (!j.eval('!!D')) await sono(100);
+  const abas = j.eval('Object.keys(TELAS)');
+  for (const a of abas) {
+    try { j.eval(`irPara(${JSON.stringify(a)}); desenhar()`) } catch (e) { ruins.push(a + ': ' + e.message) }
+    await sono(300); const t = j.document.querySelector(a == 'Mapa' ? '#mapaCorpo' : '#tela').innerText;
+    if (t.length < 100 || /undefined|NaN/.test(t)) ruins.push(a + ': vazia ou com conta quebrada');
+  }
+  document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';
+}</script>"""
+edge = next((e for v in ("ProgramFiles(x86)", "ProgramFiles") if (e := pathlib.Path(os.environ.get(v, ""), "Microsoft/Edge/Application/msedge.exe")).is_file()), None)
+if edge:
+    class Site(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            if self.path != "/prova": return super().do_GET()
+            self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(PROVA.encode())
+    raiz = pathlib.Path(__file__).resolve().parent.parent
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Site, directory=str(raiz)))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
+        tela = subprocess.run([str(edge), "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={perfil}", "--virtual-time-budget=20000", "--dump-dom", f"http://127.0.0.1:{s.server_port}/prova"], capture_output=True, timeout=90).stdout.decode("utf-8", "replace")
+    s.shutdown()
+    fim = tela.split("<pre>")[-1].split("</pre>")[0]
+    assert fim.startswith("FIM ") and fim.endswith("[]"), "abas com problema: " + (fim or "a pagina nao terminou")
+    print("todas as abas num navegador de verdade ok:", fim.split()[1])

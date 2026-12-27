@@ -89,7 +89,7 @@ const pedir = () => { if (!quadro) quadro = requestAnimationFrame(() => { quadro
 function foto(url) {
   let i = fotos.get(url);
   if (!i) {
-    i = new Image(); i.decoding = 'async'; const chao = url.includes('/tiles/'); i.onload = () => { i.pronta = true; imgOk += chao; carimbos.clear(); pedir() }; i.onerror = () => { i.falhou = true; if (chao && ++imgErro == 6 && !imgOk) montar() }; i.src = url; fotos.set(url, i);
+    i = new Image(); i.decoding = 'async'; const chao = url.includes('/tiles/'); i.onload = () => { i.pronta = true; imgOk += chao; if (!chao) carimbos.clear(); pedir() }; i.onerror = () => { i.falhou = true; if (chao && ++imgErro == 6 && !imgOk) montar() }; i.src = url; fotos.set(url, i);
     if (fotos.size > 500) for (const [u, x] of fotos) { if (u.includes('/tiles/') && x.pronta) { fotos.delete(u); if (fotos.size <= 400) break } }
   }
   return i;
