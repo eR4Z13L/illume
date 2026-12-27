@@ -33,7 +33,7 @@ async function json(url, args = {}) {
 }
 
 /* ---------- dados guardados no navegador ---------- */
-const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','visitas','auto','entrou']; // o resto é por personagem
+const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','visitas','auto','entrou','mapa','cubos','rotas']; // o resto é por personagem
 const chave = k => GERAIS.includes(k) ? k : `p:${perfil ? perfil.c : ''}:${k}`;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(chave(k))) ?? padrao } catch { return padrao } };
 const gravar = (k, v) => localStorage.setItem(chave(k), JSON.stringify(v));
@@ -376,7 +376,7 @@ const sorte = x => x.chance ? `<span class="acaso" title="Chance de cada tentati
 function missao(g, i, tipo, sobe) {
   const grande = tipo == 'grande', cabem = grande ? 3 : 1, resto = g.passos.length - cabem;
   return `<div class="missao ${tipo} a-${g.cat}" data-a="ver" data-v="${esc(g.k)}"><div class="figura g-${esc(g.grau || '')}" ${g.slot ? `data-dica="${g.slot}"` : ''}>${g.img ? `<img src="${esc(g.img)}" alt="">` : g.pan ? forma(g.pan) : icone(g.cat)}<em>${i + 1}</em></div>
-    <div class="corpo">${tipo == 'linha' ? '' : `<small class="rotulo">${grande ? 'Missão principal · ' : ''}${g.cat}</small>`}<div class="nome"><button type="button" title="Abrir em ${g.cat}">${esc(g.nome)}</button><small>${esc(g.sub)}</small></div>
+    <div class="corpo">${tipo == 'linha' ? '' : `<small class="rotulo">${grande ? 'Missão principal · ' : ''}${g.cat}</small>`}<div class="nome"><button type="button" title="Abrir em ${g.cat}">${esc(g.nome)}</button><small>${esc(g.sub)} ${g.slot ? estrelas(item(g.slot)) : ''}</small></div>
       ${g.nivel ? `<div class="nivel"><b>${g.nivel[0]}</b><div class="barra"><i style="width:${Math.min(100, 100 * g.nivel[0] / g.nivel[1])}%"></i></div><b class="bom">${g.nivel[1]}</b></div>` : ''}
       ${g.passos.slice(0, cabem).map(x => umPasso(x, tipo == 'lado' ? 4 : 6, grande)).join('')}${resto > 0 ? `<small>e mais ${resto} ${resto > 1 ? 'ajustes' : 'ajuste'}</small>` : ''}</div>
     <div class="peso">${barrasGanho(ganhoDe(g))}${sorte(g.passos[0])}${sobe ? bt('mover', g.k, '↑', 'mini fraco', i ? 'title="Subir"' : 'disabled') : ''}</div></div>`;
@@ -406,12 +406,19 @@ function telaObjetivos() {
   return h + `<details class="painel"><summary>Como a ordem é calculada</summary><ul><li><b>Ganho:</b> o quanto os melhores usam o que falta em você, ou quantos níveis das suas metas entram.</li><li><b>Chance:</b> a de cada tentativa dar certo. O que não tem sorteio, como passar pontos, vem antes.</li><li><b>Empate:</b> vem primeiro a peça que mais pesa no dano: arma, secundária, colar, brincos e anéis.</li><li>Na ordem recomendada, as ${PRINCIPAIS} primeiras são a melhor de cada área.</li></ul></details>`;
 }
 
+/* ampliação da peça (depois do máximo): uma estrela por nível, no formato da do Illume. Com vagas, as que ainda cabem ficam apagadas */
+const ESTRELA = '<svg viewBox="0 0 24 24"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg>';
+function estrelas(c, vagas = false) {
+  const n = (c && c.ampl) || 0, max = vagas && c.mais >= (c.max || 99) ? Math.max(n, c.maxAmpl || 0) : n; if (!max) return '';
+  return `<span class="ampl" role="img" aria-label="ampliado +${n}" title="ampliado +${n}${c.maxAmpl ? `, vai até +${c.maxAmpl}` : ''}">${ESTRELA.repeat(n)}${max > n ? `<span class="vaga">${ESTRELA.repeat(max - n)}</span>` : ''}</span>`;
+}
+
 /* ---------- aba Personagem ---------- */
 const LADOS = [[1, 2, 19, 3, 4, 5, 6, 7, 8], [10, 11, 12, 13, 14, 15, 16, 17, 22, 23, 24]], CARTAS = [41, 42, 43, 44, 45, 46], SO_COREIA = [[9, 18, 20, 25, 26], [47, 48, 49, 50]];
 function telaPersonagem() {
   const p = D.perfil, sem = semComparar(), T = sem ? null : daClasse(), {L} = coreano() ? {L: []} : missoes(), cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp;
   const primeiras = ordenar(grupos(L)).filter(g => g.cat == 'Equipamento').map(g => g.slot).slice(0, 5); // peças para mexer antes
-  const quadro = s => { const c = item(s); return c ? `<button type="button" class="peca g-${esc(c.grau || '')}" data-peca="${s}" aria-label="${esc(`${PECA[s]}: ${c.nome} +${c.mais}`)}">${c.img ? `<img src="${esc(c.img)}" alt="">` : esc(PECA[s])}<i>+${c.mais}</i>${primeiras.includes(s) ? `<em>${primeiras.indexOf(s) + 1}</em>` : ''}</button>` : `<div class="peca" title="${PECA[s]} vazio"></div>` };
+  const quadro = s => { const c = item(s); return c ? `<button type="button" class="peca g-${esc(c.grau || '')}" data-peca="${s}" aria-label="${esc(`${PECA[s]}: ${c.nome} +${c.mais}${c.ampl ? `, ampliado +${c.ampl}` : ''}`)}">${c.img ? `<img src="${esc(c.img)}" alt="">` : esc(PECA[s])}<i>+${c.mais}</i>${estrelas(c)}${primeiras.includes(s) ? `<em>${primeiras.indexOf(s) + 1}</em>` : ''}</button>` : `<div class="peca" title="${PECA[s]} vazio"></div>` };
   const extras = (D.extras || []).map(x => `<div class="peca" title="${esc(`${x.tipo}: ${x.nome}`)}"><img src="${esc(x.img)}" alt="${esc(x.nome)}"></div>`).join('');
   const ref = alvo ? alvo.cp : T && T.cp, porta = !coreano() && JOGO.masmorras.find(([cp]) => cp > p.cp);
   const mostra = coreano() ? COREIA.classes[p.classe] : sem ? null : daCoreia(), tabela = (mostra || T || {}).linhas || [];
@@ -437,10 +444,10 @@ function telaAtributos() {
 
 /* balões: o que a peça tem e como ela deveria ser */
 const blocos = l => l.filter(x => x[1]).map(([t, c]) => (t ? `<h4>${t}</h4>` : '') + c).join('');
-const cabeca = (img, nome, sub, grau) => `<div class="cab"><img src="${esc(img)}" alt=""><div><b class="g-${esc(grau || '')}">${esc(nome)}</b><small>${esc(sub)}</small></div></div>`;
+const cabeca = (img, nome, sub, grau, est = '') => `<div class="cab"><img src="${esc(img)}" alt=""><div><b class="g-${esc(grau || '')}">${esc(nome)}</b>${est}<small>${esc(sub)}</small></div></div>`;
 function ficha(c, itens, R) {
   const cor = n => !R || !R.sub.length ? '' : uso(R.sub, n) >= USO_BOM ? 'bom' : uso(R.sub, n) < USO_RUIM ? 'falta' : '', P = procura(), n = c.slot > 40 && uso(conjuntosDe(itens), familia(c.nome));
-  return cabeca(c.img, `${c.nome} +${c.mais}`, [c.nivel && 'nível de item ' + c.nivel, c.ampl && 'ampliado +' + c.ampl].filter(Boolean).join(' · '), c.grau) + blocos([
+  return cabeca(c.img, `${c.nome} +${c.mais}`, [c.nivel && 'nível de item ' + c.nivel, c.ampl && 'ampliado +' + c.ampl].filter(Boolean).join(' · '), c.grau, estrelas(c, true)) + blocos([
     ['', (c.base || []).slice(0, 4).map(([n, v, x]) => linha(n, v + (parseFloat(x) ? ` (+${x})` : ''))).join('')],
     ['Soul bind', c.sub.map(([n, v]) => linha(n, v, cor(n))).join('')],
     ['Skills', c.skills.map(s => linha(s.n, '+' + s.v, metas[s.n] ? 'bom' : '', s.i)).join('')],
@@ -510,7 +517,7 @@ const notaLinha = q => q >= USO_BOM ? 'bom' : q < USO_RUIM ? 'ruim' : 'meio';
 function cartaoPeca(c) {
   const R = referencia(c.slot), troca = trocarPeca(c), n = linhasRuins(c).length, tem = R && R.sub.length && c.sub.length;
   const tag = troca ? ['trocar', 'trocar peça'] : !tem ? null : n ? ['rolar', n + (n > 1 ? ' fracas' : ' fraca')] : ['manter', 'boas'];
-  return `<button type="button" class="carta g-${esc(c.grau || '')} ${c.slot == peca ? 'sel' : ''}" data-a="peca" data-v="${c.slot}" data-dica="${c.slot}" aria-pressed="${c.slot == peca}"><img src="${esc(c.img)}" alt=""><span>${PECA[c.slot] || 'Peça ' + c.slot} +${c.mais}</span>${tem ? `<span class="pontos">${c.sub.map(x => `<i class="${troca ? 'ruim' : notaLinha(uso(R.sub, x[0]))}"></i>`).join('')}</span>` : ''}${tag ? `<span class="tag ${tag[0]}">${tag[1]}</span>` : ''}</button>`;
+  return `<button type="button" class="carta g-${esc(c.grau || '')} ${c.slot == peca ? 'sel' : ''}" data-a="peca" data-v="${c.slot}" data-dica="${c.slot}" aria-pressed="${c.slot == peca}"><img src="${esc(c.img)}" alt=""><span>${PECA[c.slot] || 'Peça ' + c.slot} +${c.mais}</span>${estrelas(c)}${tem ? `<span class="pontos">${c.sub.map(x => `<i class="${troca ? 'ruim' : notaLinha(uso(R.sub, x[0]))}"></i>`).join('')}</span>` : ''}${tag ? `<span class="tag ${tag[0]}">${tag[1]}</span>` : ''}</button>`;
 }
 /* a tabela da peça: o que os melhores usam, o que a pessoa já tem e o quanto cada linha cai ali */
 function quadroSoul(c, R) {
@@ -536,7 +543,7 @@ function telaItens() {
   const sem = semComparar(), G = Object.fromEntries((sem ? [] : ordenar(grupos(missoes().L))).filter(g => g.slot).map((g, i) => [g.slot, {...g, i}])), ordemDe = c => G[c.slot] ? G[c.slot].i : 1000 + c.slot;
   const l = [...D.itens].sort((a, b) => ordemDe(a) - ordemDe(b)), quantas = Object.keys(G).length, extras = (D.extras || []).map(x => `${x.tipo}: ${x.nome}`).join(' · ');
   const uma = c => { const g = G[c.slot]; return `<div class="missao linha a-${c.slot > 40 ? 'Arcanas' : 'Equipamento'}" data-a="${c.slot > 40 ? 'verCarta' : 'pecaVer'}" data-v="${c.slot}"><div class="figura g-${esc(c.grau || '')}" data-dica="${c.slot}"><img src="${esc(c.img)}" alt="">${g ? `<em>${g.i + 1}</em>` : ''}</div>
-    <div class="corpo"><div class="nome"><button type="button">${esc(PECA[c.slot] || 'Peça ' + c.slot)}</button><small>${esc(c.nome)} +${c.mais}</small></div><div>${g ? g.passos.map(x => umPasso(x, 6, true)).join('') : sem ? '' : '<span class="bom">✔ Nada para melhorar</span>'}</div></div><div class="peso">${g ? barrasGanho(ganhoDe(g)) : ''}</div></div>` };
+    <div class="corpo"><div class="nome"><button type="button">${esc(PECA[c.slot] || 'Peça ' + c.slot)}</button><small>${esc(c.nome)} +${c.mais} ${estrelas(c)}</small></div><div>${g ? g.passos.map(x => umPasso(x, 6, true)).join('') : sem ? '' : '<span class="bom">✔ Nada para melhorar</span>'}</div></div><div class="peso">${g ? barrasGanho(ganhoDe(g)) : ''}</div></div>` };
   return `<div class="painel itens"><div class="titulo"><h2>Itens equipados e melhorias</h2><div class="fila">${botao}${bt('fecharItens', '', 'Fechar', 'mini fraco')}</div></div>${L.eu.erro ? `<p class="falta">${esc(L.eu.erro)} A lista é da leitura anterior.</p>` : ''}
     <p class="nota">${l.length} peças${sem ? '' : ` · ${quantas} com melhoria`} · lido em ${new Date(quando).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}${extras ? ' · ' + esc(extras) : ''}</p>${sem ? convite('Para ver as melhorias, escolha com quem comparar.') : ''}<div class="fileira">${l.map(uma).join('')}</div></div>`;
 }
@@ -551,7 +558,7 @@ function telaEquipamento() {
     + bloco('Theostone', [...new Set([...c.god, ...R.god.map(x => x[0])])].map(n => linha((c.god.includes(n) && R.god.length ? '✔ ' : '') + n.replace('Theostone: ', ''), R.god.length && !alvo ? uso(R.god, n) + '%' : '', c.god.includes(n) ? 'bom' : '')).join(''))
     + bloco(alvo ? `Peça de ${esc(alvo.nome)}` : 'Peças mais usadas', R.pecas.slice(0, 3).map(([n, q]) => linha(n, alvo ? '' : q + '%', n == c.nome ? 'bom' : '')).join(''))
     + (sem ? bloco('Atributos', (c.base || []).slice(0, 6).map(([n, v, x]) => linha(n, v + (parseFloat(x) ? ` (+${x})` : ''))).join('')) : '');
-  return h + `<div class="painel peca-det"><div class="titulo"><div class="cab"><img src="${esc(c.img)}" alt=""><div><b class="g-${esc(c.grau || '')}">${esc(c.nome)} +${c.mais}</b><small>${esc([PECA[c.slot], c.nivel && 'nível de item ' + c.nivel, c.ampl && 'ampliado +' + c.ampl].filter(Boolean).join(' · '))}</small></div></div></div>
+  return h + `<div class="painel peca-det"><div class="titulo"><div class="cab"><img src="${esc(c.img)}" alt=""><div><b class="g-${esc(c.grau || '')}">${esc(c.nome)} +${c.mais}</b>${estrelas(c, true)}<small>${esc([PECA[c.slot], c.nivel && 'nível de item ' + c.nivel, c.ampl && 'ampliado +' + c.ampl].filter(Boolean).join(' · '))}</small></div></div></div>
     <div class="peca-corpo"><section class="destaque"><h3>Soul bind ${c.sub.length && !sem ? selo(origem(c.slot)) : ''}</h3>${soul}</section><section>${lado || '<small>Nada mais para mudar nesta peça.</small>'}</section></div></div>${sem ? '' : mapaSoul() + `<p class="nota">${fontes()}</p>`}`;
 }
 const dia = d => (d || '').split('-').reverse().slice(0, 2).join('/');
@@ -625,6 +632,7 @@ const CAMINHOS = {
   Skills: ['Montar a barra de skills', 'A barra e a macro como estão no jogo.'],
   Daevanion: ['Mexer no Daevanion', 'Quais nós abrir e quais tirar.'],
   Pantheon: ['Completar o Pantheon', 'Quais estátuas e obras buscar, e onde.'],
+  Mapa: ['Achar no mapa', 'Cubos, ervas, teleportes, pets e rotas para juntar tudo.'],
   Ranking: ['Ver os mais fortes', 'Coreia e Global, por classe. Abra o perfil ou compare com o seu.'],
 };
 const ESQUELETO = '<div class="painel esqueleto"></div>'.repeat(2);
@@ -633,7 +641,7 @@ function telaInicio() {
   if (!D) return erro ? `<div class="painel falta">${esc(erro)} ${bt('atualizar', '', 'Tentar de novo', 'mini')}</div>` : ESQUELETO;
   const p = D.perfil, sem = semComparar(), {L} = missoes(), T = sem ? null : daClasse(), ref = alvo ? alvo.cp : T && T.cp, nomes = Object.keys(metas).filter(sk), prontas = nomes.filter(cumprida).length;
   const todosG = ordenar(grupos(L)), q = c => todosG.filter(g => g.cat == c).length, conta = n => sem ? '' : n ? `${n} para fazer` : 'tudo em dia', livres = soma(['Active', 'Passive'].map(c => pontos(c).livres));
-  const estado = {Personagem: `CP ${num(p.cp || 0)}`, Objetivos: sem ? 'sem comparação' : conta(todosG.length), Equipamento: conta(q('Equipamento')), Arcanas: conta(q('Arcanas')), Builds: sem ? 'sem comparação' : nomes.length ? `${prontas} de ${nomes.length} metas prontas` : 'nenhuma meta ainda', Skills: livres ? `${livres} pontos livres` : 'pontos todos usados', Daevanion: conta(q('Daevanion')), Pantheon: sem ? 'suas peças' : conta(q('Pantheon')), Ranking: 'Coreia e Global'};
+  const estado = {Personagem: `CP ${num(p.cp || 0)}`, Objetivos: sem ? 'sem comparação' : conta(todosG.length), Equipamento: conta(q('Equipamento')), Arcanas: conta(q('Arcanas')), Builds: sem ? 'sem comparação' : nomes.length ? `${prontas} de ${nomes.length} metas prontas` : 'nenhuma meta ainda', Skills: livres ? `${livres} pontos livres` : 'pontos todos usados', Daevanion: conta(q('Daevanion')), Pantheon: sem ? 'suas peças' : conta(q('Pantheon')), Mapa: '6 mapas de Atreia', Ranking: 'Coreia e Global'};
   const passos = variar(todosG).slice(0, 3);
   const cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp, novas = ler('historico', []).flatMap(x => x.l.map(m => ({...m, nome: x.nome, t: x.t}))).slice(0, 3);
   return `<section class="capa"><div class="eu"><small>Combat Power</small><b class="cp">${p.cp ? num(p.cp) : '—'}</b>${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}${ref && p.cp ? `<div class="barra"><i style="width:${Math.min(100, 100 * p.cp / ref)}%"></i></div><small>${num(100 * p.cp / ref)}% de ${esc(alvo ? alvo.nome : 'quem lidera a classe no Global')} (${num(ref)})</small>` : ''}
@@ -642,17 +650,18 @@ function telaInicio() {
     <h2 class="pergunta">Para onde você quer ir?</h2><div class="caminhos">${Object.entries(CAMINHOS).map(([k, [titulo, texto]]) => `<button type="button" class="caminho a-${k}" data-a="aba" data-v="${k}">${icone(k)}<b>${titulo}</b><span>${texto}</span><small>${esc(estado[k])}</small></button>`).join('')}</div>`;
 }
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Ranking: telaRanking};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Mapa: () => MAPA.tela(), Ranking: telaRanking};
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
   Objetivos: 'M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17', Builds: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 12h.01',
   Skills: 'M13 2L4 14h7l-1 8 9-12h-7z', Arcanas: 'M5 6h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12',
   Equipamento: 'M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z', Daevanion: 'M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4z',
+  Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
   Pantheon: 'M3 9l9-6 9 6zM5.5 9v9M10 9v9M14 9v9M18.5 9v9M3.5 18h17M2.5 21h19', Ranking: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3',
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
-/* sem personagem só dá para ver o ranking; num perfil da Coreia, só as peças */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Ranking'] : coreano() ? ['Início', 'Personagem', 'Ranking'] : Object.keys(TELAS);
+/* sem personagem dá para montar build e ver mapa e ranking; num perfil da Coreia, as peças no lugar das builds */
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Mapa', 'Ranking'] : coreano() ? ['Início', 'Personagem', 'Mapa', 'Ranking'] : Object.keys(TELAS);
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
   if (v != 'Builds') voltaBuild = '';
@@ -667,14 +676,15 @@ let abaPintada = '';
 function desenhar() {
   if (!abasVisiveis().includes(aba)) aba = abasVisiveis()[0];
   const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla)')].map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada;
-  abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou);
+  abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
   pintar('faixa', telaFaixa());
   pintar('abas', telaAbas()); pintar('acoes', telaAcoes());
-  pintar('tela', ['Início', 'Ranking', 'Builds'].includes(aba) || D ? TELAS[aba]() : erro ? telaInicio() : ESQUELETO);
+  pintar('tela', ['Início', 'Ranking', 'Builds', 'Mapa'].includes(aba) || D ? TELAS[aba]() : erro ? telaInicio() : ESQUELETO);
   textos.forEach(([id, v]) => { if ($(id)) $(id).value = v });
   if (!mudou) document.querySelectorAll('details').forEach(d => d.open = abertos.has(titulo(d)));
   else { const n = $('abas'), el = n.querySelector('.sel'); if (el) n.scrollLeft = el.offsetLeft - (n.offsetWidth - el.offsetWidth) / 2 }
   if (foco && $(foco) && document.activeElement != $(foco)) $(foco).focus({preventScroll: true});
+  if (aba == 'Mapa') MAPA.montar();
   if (balao.slot) abrirBalao(balao.slot); // fecha sozinho se a peça não está mais na tela
   if (D) pedirMedidor();
   relogio();
@@ -734,7 +744,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN,
+  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !el.disabled && ACOES[el.dataset.a](el.dataset.v, el) !== false) desenhar() });
 /* passar o mouse mostra o balão; clicar fixa; clicar fora ou Esc fecha */

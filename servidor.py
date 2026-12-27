@@ -10,8 +10,9 @@ import ranking
 
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
-ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "cp", "app")},
+ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "cp", "mapa", "app")},
             **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec", "cp")},
+            **{f"/dados/mapas/{p.name}": (f"dados/mapas/{p.name}", "application/json") for p in (AQUI / "dados/mapas").glob("*.json")},
             **{f"/cartas/{p.name}": (f"cartas/{p.name}", "image/webp") for p in (AQUI / "cartas").glob("*.webp")}}
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
 
@@ -83,6 +84,7 @@ class Pedido(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     endereco = f"http://127.0.0.1:{PORTA}/"
+    ThreadingHTTPServer.request_queue_size = 128  # o padrão é 5: a página pede mais arquivos que isso de uma vez e alguns eram recusados
     ThreadingHTTPServer.allow_reuse_address = False  # no Windows, True deixaria abrir duas vezes na mesma porta
     try:
         servidor = ThreadingHTTPServer(("127.0.0.1", PORTA), Pedido)

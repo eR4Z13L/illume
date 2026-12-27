@@ -27,6 +27,10 @@ print("especializacoes ok")
 
 cp = json.loads(pedir("/dados/cp.json"))
 assert all(0 < f["de"] < f["ate"] and set(cp["nomes"].values()) <= set(f["atributos"]) for f in cp["classes"].values())
+mapas = [json.loads(pedir(c)) for c in servidor.ARQUIVOS if c.startswith("/dados/mapas/")]
+assert len(mapas) == 6 and all(m["camadas"] and m["partes"] and all(c["pts"] for c in m["camadas"]) for m in mapas)
+print("mapas ok")
+
 ler_antes = oficial.get
 oficial.get = lambda url, **q: {"mainStats": [{"id": "WeaponFixingDamage", "value": "126", "extra": "82"}] + [{"id": "AmplifyAllDamage", "value": "0%", "extra": "0.5%"}] * (q["enchantLevel"] - 15)}
 assert oficial.niveis("x", 1, "la", [[12, 5, 15, 16]]) == {"12:5:15:16": {"amplifyalldamage": 50}}
