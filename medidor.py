@@ -57,14 +57,17 @@ def arcanas(nome, servidor, de):
     return {"lista": lista, "quando": c.get("capturedUtc")} if lista else None
 
 
+# no pacote, o jogo conta cada tipo de peca a parte: quadro a partir de 1, estatua de 1000 e colosso de 5000
+def numero(n):
+    """Os 6 ultimos digitos do item, iguais na peca negociavel (514...) e na presa ao personagem (534...)."""
+    return n + (325001 if n >= 5000 else 319001 if n >= 1000 else 310000)
+
+
 def pantheon(nome, servidor):
-    """Os numeros das pecas do Pantheon: as colocadas agora e todas as que a pessoa tem."""
-    c = do_jogo(nome, servidor, "pantheon")
-    if not c:
-        return None
-    p = c["pantheon"]
-    postas = [x["id"] for x in p.get("placed") or [] if x.get("preset", 1) == p.get("preset", 1)]
-    return {"postas": postas, "tem": list(dict.fromkeys(postas + [x["id"] for x in (p.get("owned") or []) + (p.get("bag") or [])])), "quando": c.get("capturedUtc")}
+    """As pecas do Pantheon que a pessoa tem e as que estao colocadas (slot 1 a 12 quadro, 13 a 16 estatua, 17 colosso, 0 guardada)."""
+    p = (do_jogo(nome, servidor, "pantheon") or {}).get("pantheon") or {}
+    lista = [(numero(x["id"]), x["slot"]) for x in p.get("pieces") or []]
+    return {"postas": [n for n, vaga in lista if vaga], "tem": [n for n, _ in lista], "quando": p.get("capturedUtc")} if lista else None
 
 
 def barra(nome, servidor, de):

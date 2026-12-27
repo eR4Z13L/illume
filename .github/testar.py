@@ -2,7 +2,7 @@
 import functools, http.server, io, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, types, urllib.error, urllib.parse, urllib.request, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-import atualizar, dae, oficial, servidor
+import atualizar, dae, medidor, oficial, servidor
 
 BASE = f"http://127.0.0.1:{servidor.PORTA}"
 
@@ -37,6 +37,15 @@ print("mapas ok")
 
 pecas = json.loads(pedir("/dados/pantheon.json"))["pecas"]
 assert len(pecas) > 100 and all(f"/pantheon/{x['img']}.webp" in servidor.ARQUIVOS and x["g"] for x in pecas)
+# uma leitura de verdade do medidor: 20 pecas, 16 colocadas. Os pontos sao os que o site oficial mostrava para esse personagem
+lido = {"pieces": [{"id": n, "slot": v} for n, v in zip([10, 63, 52, 35, 120, 119, 118, 82, 84, 122, 54, 1008, 1032, 1021, 1023, 5014, 1005, 1007, 1013, 1022], [*range(1, 12), *range(13, 18), 0, 0, 0, 0])]}
+do_jogo, medidor.do_jogo = medidor.do_jogo, lambda *a: {"pantheon": lido}
+p = medidor.pantheon("x", 1)
+medidor.do_jogo = do_jogo
+usa = lambda l: [x for x in pecas if any(i % 1000000 in l for i in x.get("ids") or [])]
+pontos = {d: sum(x["v"] for x in usa(p["postas"]) if d in x["d"]) for x in usa(p["postas"]) for d in x["d"]}
+assert len(usa(p["postas"])) == 16 and len(usa(p["tem"])) == 20
+assert pontos == {"Justice": 35, "Freedom": 18, "Illusion": 22, "Life": 25, "Time": 35, "Death": 36, "Wisdom": 32, "Destiny": 23, "Space": 18}, pontos
 print("pantheon ok")
 
 ler_antes = oficial.get

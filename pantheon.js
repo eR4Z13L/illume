@@ -1,9 +1,9 @@
 'use strict';
 /* ---------- Pantheon: o que está colocado, o que buscar e onde ---------- */
-/* O site oficial só mostra o total de cada deus. Tirando o que vem das peças e das Arcanas, e os 6 pontos que todo personagem tem, sobra o Pantheon.
-   Conferido em 24/12/2026 com 15 personagens das duas facções: os três deuses do Colossus deram exatamente 45 ou 55, e as somas das estátuas bateram com 4 estátuas que existem */
+/* O site oficial só mostra o total de cada deus. Tirando o que vem das peças e das Arcanas, e os pontos que todo personagem tem do Monolith (6 de cada deus, 5 de Wisdom e Illusion), sobra o Pantheon.
+   Conferido em 24/12/2026 com 15 personagens das duas facções: os três deuses do Colossus deram exatamente 45 ou 55, e as somas das estátuas bateram com 4 estátuas que existem. Wisdom e Illusion conferidos em 27/12/2026 com um personagem de quem se sabia cada quadro */
 let PANTHEON = {pecas: [], deuses: {}, links: []}, panTipo = 'colosso', panVer = 'agora', panPeca = '';
-const BASE_DEUS = 6, TIPOS_PAN = {colosso: ['Colossus', 1, 'a peça grande do centro', 'Colossus'], estatua: ['Estátuas', 4, 'Statues, no jogo', 'Estátua'], obra: ['Quadros', 12, 'Artworks, no jogo', 'Quadro']};
+const BASE_DEUS = g => g == 'Wisdom' || g == 'Illusion' ? 5 : 6, TIPOS_PAN = {colosso: ['Colossus', 1, 'a peça grande do centro', 'Colossus'], estatua: ['Estátuas', 4, 'Statues, no jogo', 'Estátua'], obra: ['Quadros', 12, 'Artworks, no jogo', 'Quadro']};
 /* quanto rende cada ponto, em % de dano: medido no simulador com dois Assassins. Para o Templar, defesa e HP vêm antes */
 const PESO_DEUS = {Wisdom: .083, Illusion: .075, Destruction: .07, Time: .045, Death: .02, Justice: .009, Space: .004, Freedom: .003, Life: .002, Destiny: .001};
 const PESO_TANQUE = {Justice: .08, Life: .07, Destruction: .05, Time: .045, Wisdom: .05, Illusion: .05, Death: .015, Space: .01, Freedom: .01, Destiny: .005};
@@ -24,7 +24,7 @@ function lerPantheon(quem, f) {
   for (const [nome, v] of quem.atributos) if (deus(nome) in p) p[deus(nome)] += v;
   if (!Object.values(p).some(Boolean)) return null;
   for (const i of quem.itens) { for (const [nome, a, b] of i.base || []) if (deus(nome) in p) p[deus(nome)] -= n(a) + n(b); for (const [nome, v] of [...(i.sub || []), ...(i.mg || [])]) if (deus(nome) in p) p[deus(nome)] -= n(v) }
-  for (const g in p) p[g] = Math.max(0, Math.round(p[g] - BASE_DEUS));
+  for (const g in p) p[g] = Math.max(0, Math.round(p[g] - BASE_DEUS(g)));
   const vale = (x, g) => x.d.includes(g) ? x.v : 0, colosso = pecasPan('colosso', f).find(x => ['Destruction', 'Justice', 'Time'].every(g => vale(x, g) == p[g])) || null;
   const pega = l => Object.fromEntries(l.map(g => [g, p[g]])), por = {colosso: pega(['Destruction', 'Time', 'Justice']), estatua: pega(['Death', 'Space', 'Freedom']), obra: pega(['Wisdom', 'Illusion', 'Destiny', 'Life'])};
   if (colosso && colosso.d.includes('Wisdom')) { por.colosso.Wisdom = colosso.v; por.obra.Wisdom = Math.max(0, p.Wisdom - colosso.v) }
@@ -46,9 +46,11 @@ function acharEstatuas(alvoP, f) {
 /* ---------- o que buscar ---------- */
 const marcadas = () => ler('pantheon', []);
 /* tem: a pessoa marcou, ou a leitura prova que está colocada */
-function temPeca(x, P) { const J = panDoJogo(); if (J) return (x.ids || []).some(i => J.tem.includes(i)); return marcadas().includes(idPeca(x)) || !!P && (x.t == 'colosso' ? !!P.colosso && P.colosso.n == x.n : x.t == 'estatua' && !!P.estatuas && P.estatuas.some(l => l.includes(x) && l.length == P.estatuas.filter(y => y == l).length)) }
-/* quanto vale a pior peça colocada: é o lugar dela que uma nova ocupa. Nas obras não dá para saber qual é cada uma, então vale a média */
+function temPeca(x, P) { const J = panDoJogo(); if (J) return (x.ids || []).some(i => J.tem.includes(i % 1e6)); return marcadas().includes(idPeca(x)) || !!P && (x.t == 'colosso' ? !!P.colosso && P.colosso.n == x.n : x.t == 'estatua' && !!P.estatuas && P.estatuas.some(l => l.includes(x) && l.length == P.estatuas.filter(y => y == l).length)) }
+/* quanto vale a pior peça colocada: é o lugar dela que uma nova ocupa. Nas obras, sem a leitura do jogo, não dá para saber qual é cada uma, então vale a média */
 function piso(tipo, P) {
+  const J = panDoJogo(), l = J ? porNumero(J.postas).filter(x => x.t == tipo) : [];
+  if (l.length) return l.length + semNome(J.postas, tipo) < TIPOS_PAN[tipo][1] ? 0 : Math.min(...l.map(valorPeca));
   if (!P) return 0; if (tipo == 'colosso') return P.colosso ? valorPeca(P.colosso) : 0;
   return tipo == 'estatua' && P.estatuas ? P.estatuas.length < 4 ? 0 : Math.min(...P.estatuas.map(l => valorPeca(l[0]))) : valorPan(P.por[tipo]) / TIPOS_PAN[tipo][1];
 }
@@ -79,9 +81,11 @@ const figPan = x => `<span class="fig-pan g-${x.g} ${x.t}"><img src="${imgPan(x)
 const pontosPan = x => `+${x.v} ${x.d.join(', ')}`;
 const botaoTenho = (x, P) => { const tem = temPeca(x, P); if (visita() || panDoJogo()) return tem ? `<span class="tag manter">${visita() ? 'colocada' : 'você tem'}</span>` : '<span></span>'; const marca = marcadas().includes(idPeca(x)); return !marca && tem ? '<span class="tag manter">colocada</span>' : bt('panTenho', idPeca(x), marca ? '✔ tenho' : 'já tenho', 'mini ' + (marca ? 'sel-ok' : 'fraco'), `aria-pressed="${marca}"`) };
 const ganhoPan = v => temDps() ? `<b class="bom" title="Estimativa do simulador do Assassin, no lugar da sua pior peça">${v < .05 ? 'menos de 0,1' : '≈ +' + num(v)}% de dano</b>` : barrasGanho(v * PESO_SKILL * 3);
-/* o que o medidor leu do jogo: os números das peças que a pessoa tem e das que estão colocadas */
+/* o que o medidor leu do jogo: as peças que a pessoa tem e as que estão colocadas, pelos 6 últimos dígitos do item, que a negociável e a presa ao personagem dividem */
 const panDoJogo = () => !visita() && medidor.r && medidor.r.pantheon || null;
-const porNumero = l => l.map(i => PANTHEON.pecas.find(x => (x.ids || []).includes(i))).filter(Boolean);
+const porNumero = l => l.map(i => PANTHEON.pecas.find(x => (x.ids || []).some(j => j % 1e6 == i))).filter(Boolean);
+/* quantas dessas o Illume não tem na lista: aí só se sabe o tipo, pelo começo do número */
+const semNome = (l, tipo) => l.filter(i => ({31: 'obra', 32: 'estatua', 33: 'colosso'})[Math.floor(i / 1e4)] == tipo && !porNumero([i]).length).length;
 /* que quadros, entre os marcados como "tenho", dão exatamente a soma do personagem. Devolve uma combinação e se ela é a única; null se nenhuma fecha. Com quadros demais, para de abrir caminhos novos: aí a combinação é uma entre muitas */
 let obrasVistas = {k: '', r: null};
 function acharObras(P) {
@@ -104,16 +108,16 @@ function estadoPan(P) {
     for (const l of P.estatuas || []) { const livres = l.filter(x => !postas.estatua.includes(x)), x = livres.find(x => marca.includes(idPeca(x))) || livres[0]; if (!x) continue; postas.estatua.push(x); if (livres.length > 1 && !marca.includes(idPeca(x))) duvida.set(x, livres.filter(y => y != x)) }
     postas.obra = quadros ? quadros.pecas : [];
   }
-  const ordem = l => l.sort((a, b) => valorPeca(b) - valorPeca(a)), tem = pecasPan().filter(x => postas[x.t].includes(x) || temPeca(x, P)), melhor = {}, trocas = [];
+  const ordem = l => l.sort((a, b) => valorPeca(b) - valorPeca(a)), tem = pecasPan().filter(x => postas[x.t].includes(x) || temPeca(x, P)), melhor = {}, trocas = [], semLista = Object.fromEntries(Object.keys(postas).map(t => [t, J ? semNome(J.postas, t) : 0])); // colocadas que não estão na lista: ficam onde estão
   for (const t in postas) {
-    ordem(postas[t]); const vale = postas[t].length ? soma(postas[t].map(valorPeca)) : valorPan(P.por[t]);
-    const v = x => valorPeca(x) + (postas[t].includes(x) ? .012 : 0), l = tem.filter(x => x.t == t).sort((a, b) => v(b) - v(a)).slice(0, TIPOS_PAN[t][1]), sobe = soma(l.map(valorPeca)) > vale + .01;
+    ordem(postas[t]); const vale = J || postas[t].length ? soma(postas[t].map(valorPeca)) : valorPan(P.por[t]);
+    const v = x => valorPeca(x) + (postas[t].includes(x) ? .012 : 0), l = tem.filter(x => x.t == t).sort((a, b) => v(b) - v(a)).slice(0, TIPOS_PAN[t][1] - semLista[t]), sobe = soma(l.map(valorPeca)) > vale + .01;
     melhor[t] = sobe ? l : postas[t]; if (!sobe) continue;
     const entra = l.filter(x => !postas[t].includes(x)), sai = postas[t].filter(x => !l.includes(x)).reverse();
     if (!vale || postas[t].length && !(t == 'obra' && quadros && !quadros.unica)) entra.forEach((x, i) => trocas.push({x, sai: sai[i] || null, ganho: valorPeca(x) - (sai[i] ? valorPeca(sai[i]) : 0)})); else trocas.push({todas: l, ganho: soma(l.map(valorPeca)) - vale});
   }
   const abertos = !J && !(quadros && quadros.pecas.length) && soma(Object.values(P.por.obra)) > 0; // há quadros colocados, mas não se sabe quais: um marcado pode ser um deles
-  return {postas, melhor, trocas, duvida, tem, quadros, abertos, guardadas: ordem(tem.filter(x => !postas[x.t].includes(x) && !(abertos && x.t == 'obra'))), sabe: !!J || marca.length > 0, J};
+  return {postas, melhor, trocas, duvida, tem, quadros, abertos, guardadas: ordem(tem.filter(x => !postas[x.t].includes(x) && !(abertos && x.t == 'obra'))), sabe: !!J || marca.length > 0, J, semLista};
 }
 
 /* a disposição do menu Pantheon: Colossus no centro, 4 estátuas em volta e 12 quadros no círculo de fora, 6 de cada lado. Em pixels a partir do centro */
@@ -123,16 +127,16 @@ function palcoPan(E, P) {
   const mostra = panVer == 'melhor' ? E.melhor : E.postas, h = [MOLDURA_PAN];
   for (const t in VAGAS_PAN) VAGAS_PAN[t].forEach(([x, y], i) => {
     const p = mostra[t][i], lado = t == 'obra' ? x > 0 ? 'dir' : 'esq' : y < 0 ? 'cima' : 'baixo', onde = `style="--x:${Math.round(x)};--y:${Math.round(y)}"`, nova = p && panVer == 'melhor' && !E.postas[t].includes(p) && E.trocas.length;
-    const semSaber = !p && soma(Object.values(P.por[t])) > 0 && !E.postas[t].length;
+    const semLista = !p && i < mostra[t].length + E.semLista[t], semSaber = semLista || !p && !E.J && soma(Object.values(P.por[t])) > 0 && !E.postas[t].length;
     h.push(p ? bt('panPeca', idPeca(p), `${figPan(p)}<span class="rot"><b>${esc(p.n.replace(' (quadro)', ''))}</b><small>${nova ? '<em>nova</em> ' : ''}${esc(t == 'obra' ? pontosPan(p) : `+${p.v}`)}${E.duvida.has(p) && !nova ? ' <i title="Outra estátua dá os mesmos pontos">ou igual</i>' : ''}</small></span>`, `pan-vaga ${t} ${lado} ${nova ? 'vaga-nova' : ''} ${panPeca == idPeca(p) ? 'sel' : ''}`, `${onde} aria-pressed="${panPeca == idPeca(p)}"`)
-      : `<span class="pan-vaga ${t} ${lado} vazia" ${onde}><span class="fig-pan ${t}"><i>${semSaber ? '?' : '+'}</i></span></span>`);
+      : `<span class="pan-vaga ${t} ${lado} vazia" ${onde}><span class="fig-pan ${t}"><i>${semSaber ? '?' : '+'}</i></span>${semLista ? '<span class="rot"><b>Ocupada</b><small>peça fora da lista</small></span>' : ''}</span>`);
   });
   return `<div class="palco-pan">${h.join('')}</div>`;
 }
 /* os pontos de cada deus, como no lado direito do menu do jogo */
 function totaisPan(E, P, dele) {
   const junta = q => Object.values(q.por).reduce((t, p) => { for (const g in p) t[g] = (t[g] || 0) + p[g]; return t }, {}), agora = junta(P), d = dele && junta(dele), novo = {...agora};
-  if (panVer == 'melhor') for (const t in E.melhor) if (E.melhor[t] != E.postas[t]) { for (const g in P.por[t]) novo[g] -= P.por[t][g]; for (const [g, v] of Object.entries(somaPecas(E.melhor[t]))) novo[g] = (novo[g] || 0) + v }
+  if (panVer == 'melhor') for (const t in E.melhor) if (E.melhor[t] != E.postas[t]) { for (const [g, v] of Object.entries(E.J ? somaPecas(E.postas[t]) : P.por[t])) novo[g] -= v; for (const [g, v] of Object.entries(somaPecas(E.melhor[t]))) novo[g] = (novo[g] || 0) + v }
   return `<div class="deuses">${Object.keys(PANTHEON.deuses).sort((a, b) => pesoDeus()[b] - pesoDeus()[a]).map(g => { const v = novo[g] || 0, dif = v - (agora[g] || 0); return `<div style="--c:${COR_DEUS[g]}"><b>${g}</b><span class="n">${dif ? `<em class="${dif > 0 ? 'bom' : 'falta'}">${dif > 0 ? '+' : ''}${dif}</em> ` : ''}<b>${v}</b></span><small>${PANTHEON.deuses[g][0]} · ${PANTHEON.deuses[g][1]} +${num(v / 10)}%</small>${d ? `<small class="n">${esc(alvo.nome)} ${d[g] || 0}</small>` : ''}</div>` }).join('')}</div>`;
 }
 function fichaPan(E, P) {
@@ -148,6 +152,13 @@ function trocasPan(E) {
   if (!E.trocas.length) return E.sabe && !visita() ? `<p class="dica-pan bom">✔ Das peças que você ${E.J ? 'tem' : 'marcou'}, as melhores já estão colocadas.</p>` : '';
   return `<div class="trocas-pan"><h3>Você já tem melhor</h3>${E.trocas.slice(0, 6).map(({x, sai, todas, ganho}) => todas ? `<div><span>Coloque os ${todas.length} quadros da montagem sugerida</span>${ganhoPan(ganho)}</div>` : `<div>${sai ? `<span class="par">${figPan(sai)}<span><small>tire${E.duvida.has(sai) ? ' (ou a igual que você usa)' : ''}</small><b>${esc(sai.n)}</b></span></span>${SETA}` : '<span class="par"><small>vaga livre</small></span>'}<span class="par">${figPan(x)}<span><small>coloque</small><b>${esc(x.n)}</b></span></span>${ganhoPan(ganho)}</div>`).join('')}<p class="nota">No jogo: Menu principal → Pantheon.</p></div>`;
 }
+/* as colocadas que não estão na lista: quantas são e o que dão juntas, que é o que falta para o total do site oficial */
+function avisoSemLista(E, P) {
+  const n = soma(Object.values(E.semLista)); if (!n) return '';
+  const falta = {}; for (const t in E.semLista) if (E.semLista[t]) { const s = somaPecas(E.postas[t]); for (const g in P.por[t]) falta[g] = P.por[t][g] - (s[g] || 0) }
+  const l = Object.entries(falta).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+  return `<p class="nota pan-aviso">${n > 1 ? `${n} peças colocadas ainda não estão` : 'Uma peça colocada ainda não está'} na lista do Illume.${l.length && l.every(([, v]) => v > 0) ? ` ${n > 1 ? 'Juntas, elas dão' : 'Ela dá'} ${l.map(([g, v]) => `${g} +${v}`).join(', ')}.` : ''} As sugestões não mexem ${n > 1 ? 'nelas' : 'nela'}.</p>`;
+}
 function telaPantheon() {
   const f = faccao(), P = lerPantheon(D, f), dele = alvo && alvo.r != 'kr' ? lerPantheon(alvo, String(alvo.s)[0] == '1' ? 'Elyos' : 'Asmodians') : null;
   if (!P) return painel('Pantheon', `<p>Esta leitura ainda não tem os atributos do personagem. ${bt('atualizar', '', 'Ler agora', 'mini')}</p>`);
@@ -155,7 +166,7 @@ function telaPantheon() {
   const todas = Object.keys(TIPOS_PAN).flatMap(t => buscarPan(P, t).slice(0, t == 'colosso' ? 1 : t == 'estatua' ? 2 : 5)).sort((a, b) => b.ganho * b.facil - a.ganho * a.facil), lista = pecasPan(panTipo).sort((a, b) => valorPeca(b) - valorPeca(a) || facilPan(b) - facilPan(a));
   const marcados = marcadas().filter(k => k[0] == 'o').length, pontos = soma(Object.values(P.por.obra)), kais = P.colosso && P.colosso.n == "Zikel's Apparition" && classe() == 'Assassin', sugere = new Map(E.trocas.filter(t => t.x).map(t => [t.x, t]));
   return `<section class="painel pan-menu"><div class="titulo"><div><h2>${meu ? 'Seu Pantheon' : 'Pantheon de ' + esc(D.perfil.nome)}</h2><small>Cada ponto dá 0,1% em dois atributos. Só conta o que está colocado.</small></div>${E.trocas.length ? `<div class="troca" role="group" aria-label="Montagem">${[['agora', 'Como está'], ['melhor', 'Melhor com o que tem']].map(([k, n]) => bt('panVer', k, n, panVer == k ? 'sel' : '', `aria-pressed="${panVer == k}"`)).join('')}</div>` : ''}</div>
-    <div class="pan-corpo"><div>${palcoPan(E, P)}${E.abertos ? `<p class="nota pan-aviso">${!meu ? 'O site oficial não diz quais quadros estão colocados.' : `${marcados ? E.quadros ? 'Há combinações demais entre os seus quadros para saber quais estão colocados.' : `Com ${marcados > 1 ? `os ${marcados} quadros marcados` : 'o quadro marcado'} ainda não dá para fechar os ${pontos} pontos dos colocados: falta marcar algum.` : `Os quadros somam ${pontos} pontos, mas o site oficial não diz quais são.`} ${E.quadros ? '' : bt('panMarcar', 'obra', marcados ? 'Marcar mais quadros' : 'Marcar os quadros que eu tenho', 'mini')}`}</p>` : meu && E.quadros && E.quadros.pecas.length && !E.quadros.unica && panVer == 'agora' ? '<p class="nota pan-aviso">Mais de uma combinação dos seus quadros dá esses mesmos pontos. O desenho mostra uma delas.</p>' : ''}</div><aside>${totaisPan(E, P, dele)}${fichaPan(E, P)}</aside></div>${trocasPan(E)}</section>
+    <div class="pan-corpo"><div>${palcoPan(E, P)}${avisoSemLista(E, P)}${E.abertos ? `<p class="nota pan-aviso">${!meu ? 'O site oficial não diz quais quadros estão colocados.' : `${marcados ? E.quadros ? 'Há combinações demais entre os seus quadros para saber quais estão colocados.' : `Com ${marcados > 1 ? `os ${marcados} quadros marcados` : 'o quadro marcado'} ainda não dá para fechar os ${pontos} pontos dos colocados: falta marcar algum.` : `Os quadros somam ${pontos} pontos, mas o site oficial não diz quais são.`} ${E.quadros ? '' : bt('panMarcar', 'obra', marcados ? 'Marcar mais quadros' : 'Marcar os quadros que eu tenho', 'mini')}`}</p>` : meu && E.quadros && E.quadros.pecas.length && !E.quadros.unica && panVer == 'agora' ? '<p class="nota pan-aviso">Mais de uma combinação dos seus quadros dá esses mesmos pontos. O desenho mostra uma delas.</p>' : ''}</div><aside>${totaisPan(E, P, dele)}${fichaPan(E, P)}</aside></div>${trocasPan(E)}</section>
     ${meu ? `<div class="painel"><div class="titulo"><h2>Guardadas</h2><small>${E.guardadas.length ? `${E.guardadas.length} fora do Pantheon, da melhor para a pior` : 'as que você tem e não estão colocadas'}</small></div>${E.guardadas.length ? `<div class="cartas-pan">${E.guardadas.map(x => { const t = sugere.get(x); const entra = t || E.trocas.length && E.melhor[x.t].includes(x); return cartaPan(x, P, t ? `<b class="bom">Coloque${t.sai ? ` no lugar de ${esc(t.sai.n)}` : ' na vaga livre'}</b>` : entra ? '<b class="bom">Entra na melhor montagem</b>' : '', entra ? 'vale' : '') }).join('')}</div>` : `<p class="nota">${E.J ? 'Nenhuma: tudo o que você tem está colocado.' : `Ainda não sei o que você tem guardado. ${bt('panMarcar', 'estatua', 'Marcar as que eu tenho', 'mini')}`}</p>`}</div>` : ''}
     <div class="painel"><div class="titulo"><h2>O que buscar agora</h2><small>a primeira é a que mais rende pelo esforço</small></div>
       ${todas.map(({x, ganho}, i) => linhaPan(x, P, `<em class="ordem-n">${i + 1}</em>${ganhoPan(ganho)}`)).join('') || '<p class="bom">Nada que dê para alcançar melhora o seu Pantheon hoje.</p>'}
