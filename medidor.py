@@ -1,6 +1,6 @@
 """Le (so leitura) o que o medidor Aion2Dps ja gravou neste PC: a barra, a macro, as Arcanas e o Pantheon do jogo, e as ultimas lutas de chefe.
 Nada e enviado para fora. Sem o medidor instalado, devolve None e o site usa a barra montada a mao."""
-import collections, gzip, json, os, pathlib, sqlite3
+import collections, gzip, json, os, pathlib, sqlite3, threading, time
 
 AQUI = pathlib.Path(__file__).parent
 PASTA = pathlib.Path(os.environ.get("APPDATA", "")) / "Aion2Dps"
@@ -123,6 +123,64 @@ def lutas(nome, classe, de):
     r = {"n": len(v), "media": sum(v) / len(v), "min": min(v), "max": max(v), "parado": parado / ativo if ativo else 0, "costas": costas / vistos if vistos else 0, "usos": {n: 60 * q / ativo for n, q in usos.items()}, "espec": espec}
     guardado.update(de=[nome, linhas[0][0]], r=r)
     return r
+
+
+# ---------- pagina Lutas: um resumo de cada luta de chefe. Abrir uma luta gravada demora, entao o resumo fica guardado e cada uma so e aberta uma vez
+RESUMOS, FORMA, MAIS_LUTAS = AQUI / "dados/cache/lutas.json", 1, 400  # FORMA: muda quando o resumo passa a ter outros campos
+trava = threading.Lock()
+
+
+def resumir(rec, dur):
+    """Os numeros da pessoa e a media de quem lutou junto. Nome de outro jogador nao sai daqui. None: luta que o medidor so viu em parte, como chefe de campo."""
+    r = json.loads(gzip.decompress(rec))
+    gente = [c for c in r["combatants"] if c.get("kind") == "Player"]
+    eu = next((c for c in gente if c.get("isLocal")), None)
+    if not eu or r.get("partialView"):
+        return None
+    outros, q, parte = [c for c in gente if c is not eu], eu.get("quality") or {}, lambda c: None if c.get("idleSeconds") is None else round(min(1, c["idleSeconds"] / dur), 4)
+    media = lambda l: round(sum(l) / len(l), 4) if l else None
+    return {"costas": round(q.get("back", 0) / q["qualityMeasuredHits"], 4) if q.get("qualityMeasuredHits") else None, "parado": parte(eu), "mortes": eu.get("deaths") or 0,
+            "gParado": media([parte(c) for c in outros if parte(c) is not None and c["damage"] > .3 * eu["damage"]]),  # so quem bate de verdade: curandeiro parado nao e comparacao
+            "gMortes": media([c.get("deaths") or 0 for c in outros]), "posto": 1 + sum(c["damage"] > eu["damage"] for c in outros), "de": len(gente)}
+
+
+def todas_as_lutas(nome, classe, folga=1.5):
+    """As lutas de chefe da pessoa, da mais nova para a mais velha. Le as novas por no maximo `folga` segundos e diz quantas faltam: a pagina pede de novo."""
+    arq = PASTA / "history.db"
+    if not arq.exists():
+        return None
+    with trava:
+        try:
+            g = json.loads(RESUMOS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            g = {}
+        prontas, novas, ate = g.get("lutas", {}) if g.get("forma") == FORMA else {}, False, time.monotonic() + folga
+        con = sqlite3.connect("file:" + urllib_path(arq) + "?mode=ro", uri=True, timeout=3)
+        try:
+            linhas = con.execute("select id, start_utc, duration, outcome, map_id, boss_npc_code, local_dps from fights where kind='Boss' and local_name=? and local_class=? and duration>=? and local_dps>0 and boss_npc_code is not null order by start_utc desc limit ?",
+                                 (nome, classe, MINIMO, MAIS_LUTAS)).fetchall()
+            falta = [x for x in linhas if x[0] not in prontas]
+            while falta and time.monotonic() < ate:
+                id_, _, dur, *_ = falta.pop(0)
+                try:
+                    prontas[id_] = resumir(con.execute("select record from fights where id=?", (id_,)).fetchone()[0], dur)
+                except (OSError, ValueError, KeyError, TypeError):  # gravacao estragada ou de outra versao do medidor
+                    prontas[id_] = None
+                novas = True
+        finally:
+            con.close()
+        if novas:
+            RESUMOS.parent.mkdir(parents=True, exist_ok=True)
+            novo = RESUMOS.with_suffix(".novo")
+            novo.write_text(json.dumps({"forma": FORMA, "lutas": prontas}, separators=(",", ":")), encoding="utf-8")
+            novo.replace(RESUMOS)
+    c = json.loads((AQUI / "dados/chefes.json").read_text(encoding="utf-8"))
+    lista = []
+    for id_, t, dur, fim, mapa, npc, dps in linhas:
+        if prontas.get(id_):
+            n, lugar, *nivel = c["chefes"].get(str(npc)) or [f"Chefe {npc}", 0]
+            lista.append({"t": (t - 621355968000000000) // 10000, "dur": round(dur), "fim": fim, "mapa": mapa, "nome": n, "lugar": c["lugares"][lugar], "nivel": "".join(nivel), "dps": round(dps), **prontas[id_]})
+    return {"lutas": lista, "falta": len(falta)}
 
 
 def urllib_path(p):

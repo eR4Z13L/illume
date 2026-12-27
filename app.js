@@ -635,6 +635,7 @@ const CAMINHOS = {
   Skills: ['Montar a barra de skills', 'A barra e a macro como estão no jogo.'],
   Daevanion: ['Mexer no Daevanion', 'Quais nós abrir e quais tirar.'],
   Pantheon: ['Completar o Pantheon', 'Suas estátuas e quadros, os melhores que você tem e o que buscar.'],
+  Lutas: ['Ver como foram as lutas', 'DPS, tempo parado, golpes pelas costas e mortes, chefe por chefe.'],
   Mapa: ['Achar no mapa', 'Cubos, plantas, masmorras, chefes, pets e rotas para juntar tudo.'],
   Ranking: ['Ver os mais fortes', 'Coreia e Global, por classe. Abra o perfil ou compare com o seu.'],
 };
@@ -644,27 +645,28 @@ function telaInicio() {
   if (!D) return erro ? `<div class="painel falta">${esc(erro)} ${bt('atualizar', '', 'Tentar de novo', 'mini')}</div>` : ESQUELETO;
   const p = D.perfil, sem = semComparar(), {L} = missoes(), T = sem ? null : daClasse(), ref = alvo ? alvo.cp : T && T.cp, nomes = Object.keys(metas).filter(sk), prontas = nomes.filter(cumprida).length;
   const todosG = ordenar(grupos(L)), q = c => todosG.filter(g => g.cat == c).length, conta = n => sem ? '' : n ? `${n} para fazer` : 'tudo em dia', livres = soma(['Active', 'Passive'].map(c => pontos(c).livres));
-  const estado = {Personagem: `CP ${num(p.cp || 0)}`, Objetivos: sem ? 'sem comparação' : conta(todosG.length), Equipamento: conta(q('Equipamento')), Arcanas: conta(q('Arcanas')), Builds: sem ? 'sem comparação' : nomes.length ? `${prontas} de ${nomes.length} metas prontas` : 'nenhuma meta ainda', Skills: livres ? `${livres} pontos livres` : 'pontos todos usados', Daevanion: conta(q('Daevanion')), Pantheon: sem ? 'suas peças' : conta(q('Pantheon')), Mapa: '6 mapas de Atreia', Ranking: 'Coreia e Global'};
+  const estado = {Lutas: 'pelo medidor', Personagem: `CP ${num(p.cp || 0)}`, Objetivos: sem ? 'sem comparação' : conta(todosG.length), Equipamento: conta(q('Equipamento')), Arcanas: conta(q('Arcanas')), Builds: sem ? 'sem comparação' : nomes.length ? `${prontas} de ${nomes.length} metas prontas` : 'nenhuma meta ainda', Skills: livres ? `${livres} pontos livres` : 'pontos todos usados', Daevanion: conta(q('Daevanion')), Pantheon: sem ? 'suas peças' : conta(q('Pantheon')), Mapa: '6 mapas de Atreia', Ranking: 'Coreia e Global'};
   const passos = variar(todosG).slice(0, 3);
   const cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp, novas = ler('historico', []).flatMap(x => x.l.map(m => ({...m, nome: x.nome, t: x.t}))).slice(0, 3);
   return `<section class="capa"><div class="eu"><small>Combat Power</small><b class="cp">${p.cp ? num(p.cp) : '—'}</b>${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}${ref && p.cp ? `<div class="barra"><i style="width:${Math.min(100, 100 * p.cp / ref)}%"></i></div><small>${num(100 * p.cp / ref)}% de ${esc(alvo ? alvo.nome : 'quem lidera a classe no Global')} (${num(ref)})</small>` : ''}
       <h4>O que mudou por último</h4>${novas.map(m => umaMudanca(m, ` <small>${esc(m.nome)} · ${hora(m.t)}</small>`)).join('') || '<small>Cada leitura que trouxer algo novo aparece aqui.</small>'}${novas.length ? `<p>${bt('janela', 'historico', 'Ver tudo', 'link')}</p>` : ''}</div>
     ${sem ? `<div class="passos"><h4>Skills mais altas</h4><div class="mini-skills grandes">${D.skills.filter(s => s.c != 'Dp').sort((a, b) => b.v - a.v).slice(0, 10).map(s => slotSkill(s.n, {nivel: s.v})).join('')}</div><h4>Conjuntos de Arcana</h4><p>${esc(nomeConjuntos(conjuntosDe(D.itens).filter(x => x[1] > 1))) || 'nenhum'}</p>${convite('Sem comparação: aqui fica só o resumo do personagem.')}</div></section>` : `<div class="passos"><h4>Comece por aqui</h4>${passos.map((g, i) => missao(g, i, 'linha')).join('') || `<p class="bom">Nada pendente.</p>${nomes.length ? '' : bt('aba', 'Builds', 'Escolher metas de skill', 'mini')}`}</div></section>`}
-    <h2 class="pergunta">Para onde você quer ir?</h2><div class="caminhos">${Object.entries(CAMINHOS).map(([k, [titulo, texto]]) => `<button type="button" class="caminho a-${k}" data-a="aba" data-v="${k}">${icone(k)}<b>${titulo}</b><span>${texto}</span><small>${esc(estado[k])}</small></button>`).join('')}</div>`;
+    <h2 class="pergunta">Para onde você quer ir?</h2><div class="caminhos">${Object.entries(CAMINHOS).filter(([k]) => k != 'Lutas' || temLutas()).map(([k, [titulo, texto]]) => `<button type="button" class="caminho a-${k}" data-a="aba" data-v="${k}">${icone(k)}<b>${titulo}</b><span>${texto}</span><small>${esc(estado[k])}</small></button>`).join('')}</div>`;
 }
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Mapa: () => MAPA.tela(), Ranking: telaRanking};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Ranking: telaRanking};
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
   Objetivos: 'M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17', Builds: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 12h.01',
   Skills: 'M13 2L4 14h7l-1 8 9-12h-7z', Arcanas: 'M5 6h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12',
   Equipamento: 'M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z', Daevanion: 'M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4z',
+  Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4',
   Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
   Pantheon: 'M3 9l9-6 9 6zM5.5 9v9M10 9v9M14 9v9M18.5 9v9M3.5 18h17M2.5 21h19', Ranking: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3',
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
 /* sem personagem dá para montar build e ver mapa e ranking; num perfil da Coreia, as peças no lugar das builds */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Mapa', 'Ranking'] : coreano() ? ['Início', 'Personagem', 'Mapa', 'Ranking'] : Object.keys(TELAS);
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Mapa', 'Ranking'] : coreano() ? ['Início', 'Personagem', 'Mapa', 'Ranking'] : Object.keys(TELAS).filter(t => t != 'Lutas' || temLutas());
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
   if (v != 'Builds') voltaBuild = '';
@@ -747,7 +749,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_SOUL, ...MAPA.ACOES,
+  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_SOUL, ...ACOES_LUTAS, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !el.disabled && ACOES[el.dataset.a](el.dataset.v, el) !== false) desenhar() });
 /* passar o mouse mostra o balão; clicar fixa; clicar fora ou Esc fecha */
@@ -776,7 +778,7 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('visibilitychange', relogio);
 const longe = () => document.body.classList.toggle('longe', !document.hasFocus()); addEventListener('focus', longe); addEventListener('blur', longe); longe(); // com a pessoa no jogo, o fundo para de mexer
-addEventListener('focus', () => { if (D && medidor.leu) { medidor.vez = 0; pedirMedidor() } }); // voltou do jogo: a barra ou as Arcanas podem ter mudado
+addEventListener('focus', () => { if (D && medidor.leu) { medidor.vez = 0; lutas.vez = -1; pedirMedidor() } }); // voltou do jogo: a barra, as Arcanas ou as lutas podem ter mudado
 
 /* ---------- início ---------- */
 /* recarregar a página volta para o mesmo lugar: a aba vem do endereço; o que estava aberto nela, daqui */

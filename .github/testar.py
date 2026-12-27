@@ -1,5 +1,5 @@
 """Confere o Illume que ja esta aberto neste PC: cada arquivo do site, o calculo do Daevanion e uma leitura de verdade."""
-import functools, http.server, io, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, types, urllib.error, urllib.parse, urllib.request, zipfile
+import functools, gzip, http.server, io, json, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile, threading, types, urllib.error, urllib.parse, urllib.request, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import atualizar, dae, medidor, oficial, servidor
@@ -62,7 +62,26 @@ oficial.get = ler_antes
 print("CP por passo ok")
 
 assert json.loads(pedir("/api/medidor", n="Ninguem", s=1, classe="Assassin")) is None
+assert json.loads(pedir("/api/lutas", n="Ninguem", classe="Assassin")) in (None, {"lutas": [], "falta": 0})
 print("sem o medidor instalado: ok")
+
+# lutas inventadas, gravadas como o medidor grava: uma normal, uma que ele so viu em parte e uma estragada
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    alguem = lambda dano, parado, mortes, **k: {"name": "Fulano", "kind": "Player", "damage": dano, "idleSeconds": parado, "deaths": mortes, **k}
+    luta = {"combatants": [alguem(1000, 30, 1, isLocal=True, quality={"back": 80, "qualityMeasuredHits": 100}), alguem(2000, 20, 0), alguem(400, 40, 3), alguem(100, 99, 0), {"kind": "EnemyPlayer", "damage": 9999}]}
+    con = sqlite3.connect(pathlib.Path(t, "history.db"))
+    con.execute("create table fights (id, start_utc, duration, kind, outcome, map_id, boss_npc_code, local_name, local_class, local_dps, record)")
+    for i, (dur, rec) in enumerate([(100, gzip.compress(json.dumps(luta).encode())), (100, gzip.compress(json.dumps({**luta, "partialView": True}).encode())), (100, b"estragada"), (20, b"curta demais")]):
+        con.execute("insert into fights values (?,?,?,'Boss','Kill',600042,2310508,'Eu','Assassin',1234.4,?)", (str(i), 621355968000000000 + 10_000_000 * (9 - i), dur, rec))
+    con.commit(); con.close()
+    antes, medidor.PASTA, medidor.RESUMOS = (medidor.PASTA, medidor.RESUMOS), pathlib.Path(t), pathlib.Path(t, "cache", "lutas.json")
+    for folga in (30, 0):  # a segunda vez so usa o que ficou guardado
+        r = medidor.todas_as_lutas("Eu", "Assassin", folga)
+        assert r == {"falta": 0, "lutas": [{"t": 9000, "dur": 100, "fim": "Kill", "mapa": 600042, "nome": "Broodkeeper Nayatman", "lugar": "Dying Dramata's Nest", "nivel": "Conquest [Normal]", "dps": 1234,
+                                            "costas": .8, "parado": .3, "mortes": 1, "gParado": .3, "gMortes": 1, "posto": 2, "de": 4}]}, r
+    assert "Fulano" not in medidor.RESUMOS.read_text()
+    medidor.PASTA, medidor.RESUMOS = antes
+print("lutas por chefe ok")
 
 r = json.loads(pedir("/api/versao"))
 assert r is None or r["mudancas"], r
@@ -111,9 +130,12 @@ const j = frames[0], sono = ms => new Promise(r => setTimeout(r, ms)), ruins = [
 onload = async () => {
   for (const q of ['error', 'unhandledrejection']) j.addEventListener(q, e => ruins.push(e.message || String(e.reason)));
   while (!j.eval('!!D')) await sono(100);
+  while (!j.eval('medidor.leu')) await sono(100);
+  j.eval(`gravar('temLutas', true); lutas = {de: perfil.c, vez: medidor.vez, falta: 0, l: [.3, .2, .1, null].map((p, i) => ({t: Date.now() - i * 1e6, dur: 90, fim: 'Kill', mapa: 1, nome: i < 3 ? 'Chefe' : 'Sozinho', lugar: 'Lugar', nivel: '', dps: 5e4 + 1e4 * i, costas: i ? .8 : null, parado: p, mortes: i, gParado: i < 3 ? .1 : null, gMortes: i < 3 ? 1 : null, posto: 1, de: i < 3 ? 5 : 1}))}`);
   const abas = j.eval('Object.keys(TELAS)');
   for (const a of abas) {
     try { j.eval(`irPara(${JSON.stringify(a)}); desenhar()`) } catch (e) { ruins.push(a + ': ' + e.message) }
+    if (j.eval('aba') != a) ruins.push(a + ': nao abriu');
     await sono(300); const t = j.document.querySelector(a == 'Mapa' ? '#mapaCorpo' : '#tela').innerText;
     if (t.length < 100 || /undefined|NaN/.test(t)) ruins.push(a + ': vazia ou com conta quebrada');
     for (const i of j.document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth) ruins.push(a + ': falta a imagem ' + i.src);

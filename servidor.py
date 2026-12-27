@@ -10,7 +10,7 @@ import ranking
 
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
-ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "cp", "mapa", "sorteio", "app")},
+ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "cp", "mapa", "sorteio", "lutas", "app")},
             **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec", "cp")},
             **{f"/dados/mapas/{p.name}": (f"dados/mapas/{p.name}", "application/json") for p in (AQUI / "dados/mapas").glob("*.json")},
             **{f"/pantheon/{p.name}": (f"pantheon/{p.name}", "image/webp") for p in (AQUI / "pantheon").glob("*.webp")},
@@ -36,6 +36,7 @@ API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda
        "/api/buscar": lambda a: oficial.buscar(a["n"]),
        "/api/ranking": lambda a: ranking.ler(a["de"], a.get("classe"), a.get("r"), a.get("servidor")),
        "/api/medidor": lambda a: medidor.ler(a["n"], a["s"], a["classe"]),
+       "/api/lutas": lambda a: medidor.todas_as_lutas(a["n"], a["classe"]),
        "/api/achar": lambda a: oficial.achar(a["n"], a["s"], a["r"]),
        "/api/versao": lambda a: atualizar.nova()}
 
