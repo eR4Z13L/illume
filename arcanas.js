@@ -103,24 +103,25 @@ const skillsArc = c => `<span class="sk-arc">${c.skills.map(s => { const i = (sk
 const deusArc = c => Object.entries(c.deus).map(([g, v]) => `${g} +${nivelTxt(v)}`).join(' · ');
 const nomeArc = c => `${PECA[c.slot]} ${c.conj}`, arteArc = c => ARTE_DE[c.conj] ? `<img src="${esc(imgCarta(c.slot, c.conj))}" alt="">` : '<i class="sem-arte"></i>';
 const expTxt = v => v >= 1000 ? num(v / 1000) + ' mil' : num(v);
-function porQue(x, seta) {
+function porQue(x, seta, sai) { // sai: as peças que a build pede com outra carta
   const {c, antes, nova, passa, passaCp} = x, uteis = c.skills.filter(s => metas[s.n]).length, l = [];
   l.push(`${uteis ? `${uteis} de ${c.skills.length} skills são das suas metas` : 'nenhuma skill das suas metas'}`);
   if (nova && antes) l.push(`${passa <= c.mais ? 'já passa' : `no +${passa} já passa`} a sua ${antes.conj} +${antes.mais}${focoCp() == 'cp' ? ' no CP' : passaCp > c.max ? ', mas o CP fica menor' : passaCp > passa ? `, e no CP só no +${passaCp}` : ''}`);
   const b = x.bonus.filter(b => !/PvP/.test(b.t)).pop(); if (b) l.push(`${nova ? 'liga' : 'mantém'} o bônus de ${b.q} ${c.conj}`);
   if (nova && antes && seta[c.slot] == antes.conj) l.push(`guarde a ${antes.conj} que sai, ela é do conjunto da build`);
   else if (seta[c.slot] && seta[c.slot] != c.conj) l.push(`a build pede ${seta[c.slot]} aqui: quando vier uma, use esta de material nela`);
+  else if (sai.includes(c.slot)) l.push('a build pede esta carta com outras skills: quando vier uma, use esta de material nela');
   return l.join(' · ');
 }
-function linhaInvestir(x, i, M, seta) {
+function linhaInvestir(x, i, M, seta, sai) {
   const c = x.c, dano = x.dano > .1 ? `<b class="bom" title="Estimativa do simulador do Assassin, com a carta no máximo">≈ +${num(x.dano)}% de dano</b>` : '', selo1 = faixaCp() ? seloCp({v: x.cp, fora: [], det: `No +${c.max}, ${x.nova ? 'perto da que você usa hoje' : 'perto de como ela está'}`}) : '';
   return `<div class="inv g-${esc(c.grau)} ${i ? '' : 'primeira'}"><div class="figura">${arteArc(c)}<em>${i + 1}</em></div>
     <div class="quem"><b>${esc(nomeArc(c))} <span class="ate-mais">+${c.mais}${c.max > c.mais ? ` → +${c.max}` : ''}</span></b><small><span class="situa ${x.nova ? 'guardada' : ''}">${x.nova ? 'guardada' : 'equipada'}</span> ${nomeCor(c)} · ${esc(deusArc(c))}</small></div>
     ${skillsArc(c)}<div class="peso">${focoCp() == 'cp' ? selo1 + (dano && `<small>${dano}</small>`) : (dano || barrasGanho(x.ganho)) + selo1}<small>${x.exp ? `faltam ${expTxt(x.exp)} de EXP` : 'já está no máximo'}</small></div>
-    <small class="porque">${esc(porQue(x, seta))}.</small></div>`;
+    <small class="porque">${esc(porQue(x, seta, sai))}.</small></div>`;
 }
 const linhaCopia = c => `<div class="copia g-${esc(c.grau)}">${arteArc(c)}<span class="quem">${esc(c.conj || 'Outra')} +${c.mais}<br><small>${c.usa ? '<b>equipada</b>' : nomeCor(c)} · ${esc(deusArc(c))}${c.fim[0] == 'guardar' ? ` · ${esc(c.fim[2])}` : ''}</small></span>${skillsArc(c)}<span class="tag ${c.fim[0]}" ${c.fim[2] ? `title="${esc(c.fim[2])}"` : ''}>${c.fim[1]}</span></div>`;
-function telaInvestir() {
+function telaInvestir(sai) {
   const M = minhasArcanas();
   if (!M && pctSk.fazendo && medidor.r && medidor.r.arcanas) return '<div class="painel"><h2>Em qual vale investir</h2><p class="nota" role="status">Comparando as suas Arcanas…</p></div>';
   if (!M) return medidor.leu && medidor.r && !medidor.r.arcanas && !visita() && !window.PEDIDOS /* demonstração */ ? '<div class="painel"><h2>Em qual vale investir</h2><p class="nota">Aqui o Illume compara todas as suas Arcanas, inclusive as guardadas. O Aion2Dps instalado ainda não leu as suas: com a versão que lê Arcanas aberta, volte à seleção de personagem e entre de novo.</p></div>' : '';
@@ -130,8 +131,8 @@ function telaInvestir() {
     <p class="nota"><b>Material</b>: nem no máximo ela passa a melhor da peça. <b>Guarde</b>: rende quase igual, ou é do conjunto da sua build. O número em cada skill é o nível que a carta dá; em verde, as das suas metas.</p></details>`;
   return `<div class="painel investir"><div class="titulo"><h2>Em qual vale investir</h2><small>${M.todas.length} Arcanas lidas do jogo${M.quando ? ` em ${hora(M.quando)}` : ''}</small></div>
     <p class="resumo"><b>${resumo}</b> ${material ? `Das ${guardadas} guardadas, ${material} ${material > 1 ? 'podem' : 'pode'} virar material.` : ''}</p>
-    ${l.map((x, i) => linhaInvestir(x, i, M, seta)).join('')}${ver}
-    <details><summary>Como a conta é feita</summary><ul>${focoCp() == 'cp' ? '<li>Com foco em Combat Power, cada carta é comparada pelo CP que dá <b>no máximo</b>: os níveis de skill, em que uma passiva vale mais do que uma ativa, e os pontos de deus. O bônus de conjunto não entra, porque o CP dele não foi medido.</li>' : '<li>Cada carta é comparada pelo que rende <b>no máximo</b>: os níveis que as suas metas pedem, o atributo do deus e o bônus de conjunto.</li>'}<li>Cada + sobe uma skill da carta por sorteio, então a conta usa a média.${temDano() ? ` O quanto cada nível rende vem ${temDps() ? 'do simulador de dano' : 'da estimativa de dano da página Skills'}.` : ''}</li><li>Uma guardada só entra se render bem mais do que a sua, perto de ${focoCp() == 'cp' ? `${10 * MARGEM_CP} de CP` : '0,75% de dano'}. Por menos, não compensa a EXP.</li><li>Usada de material, uma carta passa a EXP que tem para a outra, e cada Superior Training Arcana dá ${num(EXP_SUPERIOR)}. Estes números e a EXP de cada + são do guia MetaBot: confira no jogo antes de gastar.</li></ul></details></div>`;
+    ${l.map((x, i) => linhaInvestir(x, i, M, seta, sai)).join('')}${ver}
+    <details><summary>Como a conta é feita</summary><ul>${focoCp() == 'cp' ? '<li>Com a meta em Combat Power, cada carta é comparada pelo CP que dá <b>no máximo</b>: os níveis de skill, em que uma passiva vale mais do que uma ativa, e os pontos de deus. O bônus de conjunto não entra, porque o CP dele não foi medido.</li>' : '<li>Cada carta é comparada pelo que rende <b>no máximo</b>: os níveis que as suas metas pedem, o atributo do deus e o bônus de conjunto.</li>'}<li>Cada + sobe uma skill da carta por sorteio, então a conta usa a média.${temDano() ? ` O quanto cada nível rende vem ${temDps() ? 'do simulador de dano' : 'da estimativa de dano da página Skills'}.` : ''}</li><li>Uma guardada só entra se render bem mais do que a sua, perto de ${focoCp() == 'cp' ? `${10 * MARGEM_CP} de CP` : '0,75% de dano'}. Por menos, não compensa a EXP.</li><li>Usada de material, uma carta passa a EXP que tem para a outra, e cada Superior Training Arcana dá ${num(EXP_SUPERIOR)}. Estes números e a EXP de cada + são do guia MetaBot: confira no jogo antes de gastar.</li></ul></details></div>`;
 }
 /* como a guardada pode ficar, com os + caindo nas skills das metas; é o que a página mostra em "Como deve ficar" */
 function guardadaCheia(c, quer) {

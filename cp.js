@@ -130,28 +130,31 @@ const SOBRA = .1, PESOS_CP = [.0001, .0004, .0012], IGUAIS = .997, FICA = 1.3; /
 const abertosJa = () => COMUNS.flatMap(b => (D.dae || {})[b] || []).filter(x => x.o && x.t != 'Start').map(x => x.id);
 /* a cada leitura: o total de cristais e a última montagem quase cheia */
 function guardarDae() { if (D && D.dae && !coreano()) { const c = cristais(); if (c.usados && c.livres <= SOBRA * c.total) gravar('daeAntes', abertosJa()) } }
-const montaDeNovo = () => { if (!D || !D.dae || base != 'padrao' || !(temDps() || geralDe())) return false; const c = cristais(); return c.livres > SOBRA * c.total };
+const montaDeNovo = () => { if (!D || !D.dae || !doPadrao() || !(temDps() || geralDe())) return false; const c = cristais(); return c.livres > SOBRA * c.total };
 function danoCom(ids) {
   const m = montagem({ids}), jeito = jeitoDe('chefe'); if (!temDps()) return DPS.estimar(classe(), m.f, m.nivel, {costas: jeito.costas}).dps;
   const espec = Object.fromEntries(D.skills.filter(s => s.c == 'Active').map(s => [s.n, especDe(s.n).slice(0, VAGAS_ESPEC.filter(v => m.nivel[s.n] >= v).length)]));
   return soma([0, 1].map(b => DPS.simular(m.f, m.nivel, teclasDe(), {alvo: 'chefe', espec, ...jeito, desde: b * LOTE}).dps)) / 2;
 }
+/* em "Minhas skills", os nós das skills da meta vêm antes de tudo: valem NO_DA_META a mais na busca, e só ficam as montagens que abrem o máximo deles */
+const NO_DA_META = 3000, skillsDaMeta = () => ajustada() ? Object.keys(metas).sort() : [], guardaLivre = () => 'daeLivre:' + (ajustada() ? 'skills:' : '') + focoCp();
 function* montarLivre(total, F) {
+  const quer = new Set(skillsDaMeta()), daMeta = x => x.t == 'SkillLevel' && quer.has((x.ef[0] || '').replace(/ \+1$/, ''));
   const ja = new Set(abertosJa()), nos = COMUNS.flatMap(b => D.dae[b] || []).filter(x => x.t != 'Start'), custo = q => soma(nos.filter(x => q.has(x.id)).map(x => CUSTO_NO[x.g] || 0)), cpDe = l => faixaCp() ? cpDosNos(l).v : 0, tipo = x => x.ef.join() || x.nome;
   const antiga = new Set(ler('daeAntes', [])), tinha = antiga.size > 0 && custo(antiga) <= total, tabs = COMUNS.map(b => (D.dae[b] || []).map(x => ({...x, o: tinha && antiga.has(x.id)})));
   let base1 = [...antiga]; if (!tinha) base1 = yield* buscarNos(tabs, x => faixaCp() ? cpDe([x]) : x.t == 'SkillLevel' ? 200 : 60, total); // sem uma montagem antiga, mede em volta da que mais soma CP
   const rende = {}; for (const t of new Set(nos.map(tipo))) { const dele = nos.filter(x => tipo(x) == t).map(x => x.id), s = new Set(dele), sem = base1.filter(i => !s.has(i)); yield; const a = danoCom(sem); yield; rende[t] = Math.max(0, 100 * (danoCom([...sem, ...dele]) / a - 1) / dele.length) || 0 }
-  const l = tinha ? [base1] : [], vale = (x, p) => 1000 * (rende[tipo(x)] + p * cpDe([x])); for (const p of PESOS_CP) l.push(yield* buscarNos(tabs, x => vale(x, p) * (ja.has(x.id) ? FICA : 1), total));
+  const l = tinha ? [base1] : [], vale = (x, p) => 1000 * (rende[tipo(x)] + p * cpDe([x])) + (daMeta(x) ? NO_DA_META : 0); for (const p of PESOS_CP) l.push(yield* buscarNos(tabs, x => vale(x, p) * (ja.has(x.id) ? FICA : 1), total));
   const manter = ja.size ? l.push(yield* buscarNos(tabs, x => vale(x, PESOS_CP[1]) + (ja.has(x.id) ? 5000 * CUSTO_NO[x.g] : 0), total)) - 1 : -1; // a que não fecha nada do que já está aberto
-  const r = []; for (const ids of l) { yield; const q = new Set(ids); r.push({ids, dano: danoCom(ids), cp: cpDe(nos.filter(x => q.has(x.id)))}) }
-  const podem = F == 'danocp' && tinha ? r.filter(x => x.cp >= r[0].cp) : r, topo = Math.max(...podem.map(x => x.dano)), melhor = podem.filter(x => x.dano >= IGUAIS * topo).sort((a, b) => b.cp - a.cp)[0], fica = podem.find(x => x == r[manter] && x.dano >= IGUAIS * topo && x.cp >= .98 * melhor.cp);
+  const r = []; for (const ids of l) { yield; const q = new Set(ids); r.push({ids, dano: danoCom(ids), cp: cpDe(nos.filter(x => q.has(x.id))), abre: nos.filter(x => q.has(x.id) && daMeta(x)).length}) }
+  const maisAbre = Math.max(...r.map(x => x.abre)), servem = quer.size ? r.filter(x => x.abre == maisAbre) : r, semPerder = F == 'danocp' && tinha ? servem.filter(x => x.cp >= r[0].cp) : servem, podem = semPerder.length ? semPerder : servem, topo = Math.max(...podem.map(x => x.dano)), melhor = podem.filter(x => x.dano >= IGUAIS * topo).sort((a, b) => b.cp - a.cp)[0], fica = podem.find(x => x == r[manter] && x.dano >= IGUAIS * topo && x.cp >= .98 * melhor.cp);
   return {ids: (fica || melhor).ids, tinha, ja: [...ja]};
 }
 let contaLivre = {k: ''};
 /* os nós da montagem recomendada; null enquanto a conta é feita e undefined quando não se aplica. Depois de pronta ela não muda no meio do caminho: só é refeita se a pessoa abrir um nó de fora dela, e então conta com ele */
 function daeLivre() {
-  const F = focoCp(), guarda = 'daeLivre:' + F; if (F == 'cp' || !D || !D.dae || base != 'padrao') return undefined;
-  const c = cristais(), k = JSON.stringify([perfil.c, classe(), F, c.total]), g = ler(guarda, null), monta = montaDeNovo();
+  const F = focoCp(), guarda = guardaLivre(); if (F == 'cp' || !D || !D.dae || !doPadrao()) return undefined;
+  const c = cristais(), k = JSON.stringify([perfil.c, classe(), F, c.total, ...skillsDaMeta()]), g = ler(guarda, null), monta = montaDeNovo();
   if (g && g.k == k) { const q = new Set(g.ids), antes = new Set(g.ja), ja = abertosJa(); if (ja.every(i => q.has(i) || antes.has(i)) && (monta || c.livres > 0 && !g.ids.every(i => ja.includes(i)))) return g.ids }
   if (!monta) return undefined; if (contaLivre.k == k) return null;
   const eu = contaLivre = {k}, busca = montarLivre(c.total, F);
@@ -180,10 +183,8 @@ async function pedirNiveis() {
   pedindoNiveis = false; if (perfil && D) { desenhar(); if (de != perfil.c) pedirNiveis() }
 }
 
-/* ---------- o foco do site: dano, dano sem perder CP ou só CP ---------- */
-const COM_FOCO = ['Início', 'Objetivos', 'Personagem', 'Equipamento', 'Arcanas', 'Skills', 'Daevanion', 'Pantheon'];
+/* ---------- o que pesa em cada conta: dano, dano sem perder CP ou só CP. A escolha é feita na barra da meta (topo.js) ---------- */
 const focoCp = () => faixaCp() && !semComparar() ? focoSoul() : 'dano';
-const seletorFoco = () => !D || semComparar() || !faixaCp() || !COM_FOCO.includes(aba) ? '' : `<div class="foco-site"><b>Foco</b><span class="troca" role="group" aria-label="Foco do site">${Object.entries(FOCOS).map(([k, [n, , d]]) => bt('focoSoul', k, n, k == focoSoul() ? 'sel' : '', `aria-pressed="${k == focoSoul()}" title="${d}"`)).join('')}</span><small>${FOCOS[focoSoul()][2]}</small></div>`;
 /* deixa nas missões só o que serve ao foco. Em CP, o ganho que ordena passa a ser o CP; o que não dá para estimar vai para o fim */
 let foraDoFoco = 0;
 function focar(L) {

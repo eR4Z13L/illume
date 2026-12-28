@@ -1,6 +1,6 @@
 'use strict';
-/* ---------- builds: com o que o personagem é comparado ---------- */
-/* base: 'ninguem' (só a visão geral), 'padrao' (o que os melhores da classe mais usam), 'jogador' (um personagem escolhido) ou o id de uma build da pessoa.
+/* ---------- builds: de onde vêm as metas do personagem ---------- */
+/* base: 'ninguem' (só a visão geral), 'padrao' (o que os melhores da classe mais usam), 'skills' (os níveis que a pessoa escreveu; o resto é do padrão), 'jogador' (um personagem escolhido) ou o id de uma build da pessoa.
    O que é sorteio (soul bind e Manastone) vem sempre dos melhores da classe, em qualquer base: ninguém escolhe o que sai.
    Uma build: {id, tipo, nome, sub, img, classe, metas, niveis, estig: [[nome, %]], conj: {carta: conjunto}, cartas: {carta: {skill: nível}}, nos: [id]} */
 const MAX_METAS = 8, MAX_NIVEL = 40, ESTIGMAS = 5; // os melhores sobem 5 estigmas até o nível 20
@@ -32,6 +32,7 @@ const minhasBuilds = () => ler('presets', []);
 /* "padrao:Cleric" é o padrão de outra classe, só para ver */
 function acharBuild(id) {
   if (id == 'padrao') return padrao(classe());
+  if (id == 'skills') return {...(padrao(classe()) || {classe: classe(), estig: [], conj: {}, cartas: {}, nos: [], metas: {}, niveis: {}}), id: 'skills', tipo: 'Sua meta', nome: 'Minhas skills', sub: 'os níveis que você escreveu', ...(ler('ajustes', {}).skills ? {metas: ler('ajustes', {}).skills} : {})};
   if (id == 'jogador') return jogador && doJogador(jogador);
   if (String(id).startsWith('padrao:')) return padrao(id.slice(7));
   const p = minhasBuilds().find(p => p.id == id); return p ? daPessoa(p) : null;
@@ -44,7 +45,7 @@ function acertar() {
   if (!D || semComparar()) { B = null; alvo = null; metas = {}; cortes = []; return }
   B = acharBuild(base); if (!B || (B.classe && B.classe != classe())) { base = 'padrao'; gravar('base', base); B = padrao(classe()) }
   alvo = base == 'jogador' ? jogador : null; cortes = [];
-  const meu = ler('ajustes', {})[base]; if (!B && !meu) { metas = {}; return }
+  const meu = base == 'skills' && ler('ajustes', {}).skills; if (!B && !meu) { metas = {}; return }
   if (meu) { metas = Object.fromEntries(Object.entries(meu).filter(([n]) => sk(n))); gravar('metas', metas); return }
   const de = JSON.stringify([base, B.metas, trocas, D.skills.map(s => s.v), D.itens.map(x => x.skills.map(s => s.n + s.v)), Object.values(D.dae).flat().filter(x => x.t == 'SkillLevel' && x.o).length]), pronta = ler('metasDe', null);
   if (pronta && pronta.de == de) { metas = pronta.metas; cortes = pronta.cortes; return }
@@ -53,9 +54,15 @@ function acertar() {
   gravar('metas', metas); gravar('metasDe', {de, metas, cortes});
 }
 let cortes = [];
-const ajustada = () => !!ler('ajustes', {})[base];
-function ajustar(m) { const a = ler('ajustes', {}); if (m) a[base] = m; else delete a[base]; gravar('ajustes', a) }
+const ajustada = () => base == 'skills', doPadrao = () => base == 'padrao' || ajustada();
+/* mudar um nível com outra meta em uso faz da lista na tela as metas da própria pessoa; as que ela já tinha ficam para voltar */
+function ajustar(m) {
+  const a = ler('ajustes', {}), virou = !ajustada();
+  if (virou) { gravar('skillsAntes', a.skills || null); base = 'skills'; gravar('base', base); if (focoSoul() == 'cp') gravar('focoSoul', 'danocp') }
+  if (m) a.skills = m; else delete a.skills; gravar('ajustes', a); B = acharBuild(base); alvo = null; if (virou) avisar('A meta agora é "Minhas skills". Para voltar, escolha outra no alto da página.');
+}
 function usarBase(id) {
+  if (!['padrao', 'ninguem'].includes(id) && focoSoul() == 'cp') gravar('focoSoul', 'danocp'); // só o padrão da classe tem a meta de Combat Power
   base = id; gravar('base', base); aviso = ''; plano = null; acertar(); desenhar(); pedirNiveis();
   if (base == 'jogador' && Date.now() - (jogador.quando || 0) > CADA * 1000) atualizar(); else pedirPlano();
 }
@@ -73,29 +80,20 @@ const retratoDe = (b, extra = '') => `<span class="rosto ${b.tipo == 'Jogador' ?
 function cartaoBuild(b, emUso) {
   const id = b.id == 'padrao' && b.classe != classe() ? 'padrao:' + b.classe : b.id, daqui = D && !coreano() && b.classe == classe();
   return `<div class="painel build ${emUso ? 'uso' : ''}"><div class="cab">${retratoDe(b)}<div><small>${b.tipo}</small><b>${esc(b.nome)}</b><small>${esc(b.sub || '')}</small></div>${emUso ? '<span class="tag-uso">em uso</span>' : ''}</div>
-    ${iconesSk(b.classe, Object.entries(b.metas).slice(0, MAX_METAS))}<div class="fila">${daqui && !emUso ? bt('usarBase', b.id, 'Usar esta', 'mini') : ''}${bt('verBuild', id, b.minha ? 'Ver e editar' : 'Ver completa', 'mini fraco')}${b.minha ? bt('copiar', b.id, 'Copiar código', 'mini fraco') + bt('excluir', b.id, 'Excluir', 'mini fraco') : ''}</div></div>`;
+    ${iconesSk(b.classe, Object.entries(b.metas).slice(0, MAX_METAS))}<div class="fila">${daqui ? emUso ? bt('aba', 'Skills', 'Mudar as metas', 'mini') : bt('usarBase', b.id, 'Usar esta', 'mini') : ''}${bt('verBuild', id, b.minha ? 'Ver e editar' : 'Ver completa', 'mini fraco')}${b.minha ? bt('copiar', b.id, 'Copiar código', 'mini fraco') + bt('excluir', b.id, 'Excluir', 'mini fraco') : ''}</div></div>`;
 }
 function telaBuilds() {
   if (vendoBuild == 'nova') return telaNova();
   const aberta = vendoBuild && acharBuild(vendoBuild); if (aberta) return telaBuild(aberta);
   const eu = D && !coreano(), cl = eu ? classe() : '', minhas = minhasBuilds().map(daPessoa), daqui = minhas.filter(p => p.classe == cl), outras = minhas.filter(p => p.classe != cl); let h = '';
-  if (eu && B) h += telaEmUso();
-  h += `<div class="titulo"><h2>${eu ? 'Com quem comparar' : 'Padrão de cada classe'}</h2>${bt('novaBuild', '', '+ Criar build do zero')}</div>`;
+  h += `<div class="titulo"><h2>${eu ? 'Builds da sua classe' : 'Padrão de cada classe'}</h2>${bt('novaBuild', '', '+ Criar build do zero')}</div>`;
   if (eu) {
     const P = padrao(cl);
-    h += `<div class="builds">${P ? cartaoBuild(P, base == 'padrao') : ''}${jogador ? cartaoBuild(doJogador(jogador), base == 'jogador') : `<div class="painel build vazio"><b>Um jogador</b><small>Siga a build de alguém da sua classe. Quando essa pessoa mudar algo, você vê aqui.</small><div class="fila">${bt('janela', 'comparar', 'Escolher jogador', 'mini')}</div></div>`}${daqui.map(p => cartaoBuild(p, base == p.id)).join('')}<div class="painel build vazio ${B ? '' : 'uso'}"><b>Ninguém</b><small>Só a visão geral do personagem, sem metas nem objetivos.</small><div class="fila">${B ? bt('usarBase', 'ninguem', 'Não comparar', 'mini fraco') : '<span class="tag-uso">em uso</span>'}</div></div></div>`;
+    h += `<div class="builds">${ajustada() ? cartaoBuild(acharBuild('skills'), true) : ''}${P ? cartaoBuild(P, base == 'padrao') : ''}${jogador ? cartaoBuild(doJogador(jogador), base == 'jogador') : `<div class="painel build vazio"><b>Um jogador</b><small>Siga a build de alguém da sua classe. Quando essa pessoa mudar algo, você vê aqui.</small><div class="fila">${bt('janela', 'meta', 'Escolher jogador', 'mini')}</div></div>`}${daqui.map(p => cartaoBuild(p, base == p.id)).join('')}<div class="painel build vazio ${B ? '' : 'uso'}"><b>Nenhuma</b><small>Só a visão geral do personagem, sem metas nem objetivos.</small><div class="fila">${B ? bt('usarBase', 'ninguem', 'Ficar sem meta', 'mini fraco') : '<span class="tag-uso">em uso</span>'}</div></div></div>`;
   }
   if (outras.length) h += `<h2 class="depois">${eu ? 'Suas builds de outras classes' : 'Suas builds'}</h2><div class="builds">${outras.map(p => cartaoBuild(p)).join('')}</div>`;
   h += `<div class="painel"><h2>${eu ? 'Ver o padrão de outra classe' : 'Escolha a classe'}</h2><div class="classes">${Object.keys(CLASSES.classes).map(c => `<button type="button" class="fraco" data-a="verBuild" data-v="padrao:${c}"><img src="${iconeClasse(c)}" alt="">${c}</button>`).join('')}</div></div>`;
   return h + painel('Importar build', `<div class="fila"><input id="codigoPreset" placeholder="cole o código que te mandaram" aria-label="Código da build">${bt('importar', '', 'Importar', 'fraco')}</div>${aviso ? `<p class="nota">${esc(aviso)}</p>` : ''}`);
-}
-function telaEmUso() {
-  const nomes = Object.keys(metas).filter(sk), pede = n => (B && B.metas[n]) || 0;
-  return `<div class="painel"><div class="titulo"><h2>Metas de skill · ${esc(B ? B.nome : 'suas')}</h2>${ajustada() ? `<span><small>ajustadas por você</small> ${bt('desajustar', '', 'Voltar aos níveis da build', 'mini fraco')}</span>` : ''}</div>
-    ${nomes.length ? `<div class="metas">${nomes.map((n, i) => { const s = sk(n), max = limite(n); return `<div class="meta-sk"><img src="${esc(s.i)}" alt=""><div><b>${esc(n)}</b><div class="nivel"><b>${s.v}</b><div class="barra"><i style="width:${Math.min(100, 100 * s.v / metas[n])}%"></i></div><b class="${cumprida(n) ? 'bom' : 'falta'}">${cumprida(n) ? '✔ ' : ''}${metas[n]}</b></div>${pede(n) > metas[n] ? `<small>na build é ${pede(n)}; hoje dá para chegar a ${metas[n]}</small>` : ''}</div>
-      <span>${bt('subir', n, '↑', 'mini fraco', i ? 'title="Mais prioridade"' : 'disabled')}${bt('menos', n, '−', 'mini fraco', 'aria-label="Diminuir"')}${bt('mais', n, '+', 'mini fraco', (metas[n] >= max ? 'disabled ' : '') + 'aria-label="Aumentar"')}${bt('tirar', n, '×', 'mini fraco', 'title="Tirar meta"')}</span></div>` }).join('')}</div><p><small>A ordem é a prioridade: a primeira recebe pontos e cartas antes.${faixaCp() ? ` Cada nível que vier de carta, peça ou Daevanion soma perto de ${num(arredonda(pesoSkill('')))} de CP; passar pontos de outra skill não muda o CP.` : ''}</small></p>` : '<p>Nenhuma meta. Clique numa skill abaixo para adicionar.</p>'}
-    ${aviso ? `<p class="falta">${esc(aviso)}</p>` : ''}<details><summary>Adicionar outra skill</summary><div class="skills">${D.skills.filter(s => s.c != 'Dp' && !metas[s.n]).map(s => `<div class="slot" data-a="mais" data-v="${esc(s.n)}" title="${esc(s.n)}"><img src="${esc(s.i)}" alt="${esc(s.n)}"><i>${s.v}</i></div>`).join('')}</div></details>
-    <div class="fila" style="margin-top:12px">${faixaTrocas()}${nomes.length ? bt('guardarBuild', '', 'Guardar como build minha', 'mini fraco') : ''}</div></div>`;
 }
 function telaNova() {
   const cls = Object.keys(CLASSES.classes); novaClasse ||= D ? classe() : cls[0];
@@ -138,7 +136,7 @@ function parteDaevanion(b, edita) {
   const skills = contar(todos.filter(y => y.t == 'SkillLevel' && abertos.has(y.id)).map(y => (y.ef[0] || '').replace(/ \+1$/, '')));
   return `<p class="fila">${Object.entries(T.nomes).map(([p, n]) => bt('tabuBuild', p, `${esc(n)} <small>${gasto(T.nos[p])}</small>`, 'op ' + (p == tabuBuild ? 'sel' : ''))).join('')}</p>
     <div class="dois larga"><div class="painel">${grade(nos, {cl: b.classe, aberto: y => abertos.has(y.id), acao: edita ? 'noBuild' : 'no', dica: y => `${y.ef.join(', ') || y.nome} · ${y.p}% dos melhores`})}
-      <p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.p}% dos melhores abrem` : `<small>${edita ? 'Clique num nó ligado ao caminho para abrir; clique de novo para fechar.' : 'Passe o mouse ou clique num nó para ver o que ele dá.'}</small>`}</p></div>
+      <p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.p}% dos melhores abrem` : `<small>${edita ? 'Clique num nó ligado ao caminho para abrir; clique de novo para fechar.' : 'Em verde, os nós que esta build abre. Clique num nó para ver o que ele dá.'}</small>`}</p></div>
     <div><div class="painel">${filtroNos(nos, y => abertos.has(y.id), b.classe)}</div>${painel(`${gasto(todos)} cristais`, `<small>Custo dos nós abertos nos quatro tabuleiros, que dividem os mesmos cristais.</small><h4>Skills que ele sobe</h4>${skills.map(([n, q]) => { const s = skDe(b.classe, n); return linha(n, '+' + q, 'bom', s ? s.i : '') }).join('') || '<small>Nenhuma ainda.</small>'}`)}</div></div>`
     + (b.id == 'padrao' ? `<p class="nota">É a combinação mais parecida com a dos outros entre ${T.n} dos melhores de ${esc(b.classe)}.</p>` : '');
 }
@@ -178,7 +176,7 @@ function filtroNos(nos, aberto, cl, verde = 'o que os nós abertos já dão') {
 }
 function grade(nos, {cl, aberto, marca = () => '', acao = 'no', dica = x => x.ef.join(', ') || x.nome}) {
   const r0 = Math.min(...nos.map(x => x.r)), c0 = Math.min(...nos.map(x => x.c)), W = Math.max(...nos.map(x => x.c)) - c0 + 1;
-  const figura = x => { if (x.t == 'Start') return ''; if (x.t == 'SkillLevel') { const s = skDe(cl, (x.ef[0] || '').replace(/ \+1$/, '')); return s ? `<img src="${esc(s.i)}" alt="">` : '' } return atributosNo(x).map(iconeAtributo).join('') };
+  const figura = x => { if (x.t == 'Start') return ESTRELA; if (x.t == 'SkillLevel') { const s = skDe(cl, (x.ef[0] || '').replace(/ \+1$/, '')); return s ? `<img src="${esc(s.i)}" alt="">` : '' } return atributosNo(x).map(iconeAtributo).join('') };
   const visto = x => atributosNo(x).some(a => verNos.has(a.nome)), filtrando = nos.some(visto);
   return `<div class="tabuleiro ${filtrando ? 'filtrando' : ''}" style="grid-template-columns:repeat(${W},1fr)">${nos.map(x => `<div class="no ${aberto(x) ? 'on' : ''} ${x.t == 'SkillLevel' ? 'sk' : ''} ${x.t == 'Start' ? 'ini' : ''} ${x.ef.length > 1 ? 'dois-at' : ''} ${filtrando && visto(x) ? 'visto' : ''} ${marca(x)}" style="grid-row:${x.r - r0 + 1};grid-column:${x.c - c0 + 1}" title="${esc(dica(x))}" data-a="${acao}" data-v="${x.id}">${figura(x)}</div>`).join('')}</div>`;
 }
@@ -217,12 +215,12 @@ function lerCodigo(t) {
 }
 function abrirBuild(v) { const de = aba == 'Builds' ? voltaBuild : aba; vendoBuild = v; parte = 'Skills'; if (aba != 'Builds') irPara('Builds'); else scrollTo(0, 0); voltaBuild = de }
 const ACOES_BUILD = {
-  usarBase: v => { usarBase(v); return false }, verBuild: v => { abrirBuild(v); no = null; aviso = '' }, fecharBuild: () => { vendoBuild = null; aviso = ''; no = null; if (voltaBuild) irPara(voltaBuild); else scrollTo(0, 0) },
+  usarBase: v => { if (v == 'padrao' && focoSoul() == 'cp') gravar('focoSoul', 'danocp'); usarBase(v); return false }, verBuild: v => { abrirBuild(v); no = null; aviso = '' }, fecharBuild: () => { vendoBuild = null; aviso = ''; no = null; if (voltaBuild) irPara(voltaBuild); else scrollTo(0, 0) },
   novaBuild: () => { abrirBuild('nova'); novaClasse = D && !coreano() ? classe() : ''; novaDe = 'padrao'; novoNome = '' }, novaClasse: v => { novoNome = $('nomeBuild').value; novaClasse = v; if (novaDe == 'uso') novaDe = 'padrao' }, novaDe: v => { novoNome = $('nomeBuild').value; novaDe = v },
   criarBuild: () => { const nome = $('nomeBuild').value.trim() || 'Minha build de ' + novaClasse, vazia = {classe: novaClasse, metas: {}, estig: [], conj: {}, cartas: {}, nos: []}; vendoBuild = guardar(copiaDe(novaDe == 'vazia' ? vazia : novaDe == 'uso' ? B : padrao(novaClasse), nome)); parte = 'Skills'; scrollTo(0, 0) },
   copiarBuild: v => { const b = acharBuild(v); vendoBuild = guardar(copiaDe(b, (b.minha ? 'Cópia de ' : 'Minha · ') + b.nome)); scrollTo(0, 0) },
-  guardarBuild: () => { const nome = 'Minha build de ' + classe(); guardar({...copiaDe(B || padrao(classe()), nome), metas: {...metas}}); avisar(`Guardada como "${nome}". Ela está na lista abaixo.`) },
-  desajustar: () => { ajustar(null); aviso = ''; acertar(); pedirPlano() },
+  guardarBuild: () => { const nome = 'Minha build de ' + classe(); guardar({...copiaDe(B || padrao(classe()), nome), metas: {...metas}}); avisar(`Guardada como "${nome}". Ela está na página Builds.`) },
+  desajustar: () => { ajustar(null); aviso = ''; acertar(); pedirPlano() }, voltarMinhas: () => { metas = ler('skillsAntes', {}); gravar('skillsAntes', null); aviso = ''; mudouMeta(); return false },
   parte: v => { parte = v; no = null }, tabuBuild: v => { tabuBuild = v; no = null },
   nivelBuild: v => { const [n, d] = v.split('|'); mudarBuild(b => { const m = {...b.metas}, x = Math.min(MAX_NIVEL, (m[n] || (d > 0 ? Math.max(0, ((CLASSES.classes[b.classe] || {skills: {}}).skills[n] || 1) - 1) : 0)) + +d); if (x > 0) m[n] = x; else delete m[n]; return {metas: m} }) },
   estigmaBuild: n => mudarBuild(b => { const l = b.estig.map(x => x[0]); return {estig: l.includes(n) ? l.filter(x => x != n) : [...l, n]} }),
