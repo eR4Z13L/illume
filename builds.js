@@ -85,7 +85,7 @@ const tabelaPedras = (cl, tem = []) => `<div class="faixas">${faixasPedra(cl).ma
 
 /* ---------- aba Builds ---------- */
 const iconesSk = (cl, l) => `<div class="mini-skills">${l.map(([n, v]) => { const s = skDe(cl, n); return s ? `<div class="slot" title="${esc(n)}"><img src="${esc(s.i)}" alt="${esc(n)}"><i>${v}</i></div>` : '' }).join('')}</div>`;
-const retratoDe = (b, extra = '') => `<span class="rosto ${b.tipo == 'Jogador' ? '' : 'emblema'} ${extra}">${b.img ? `<img src="${esc(b.img)}" alt="">` : ''}</span>`;
+const retratoDe = b => `<span class="rosto ${b.tipo == 'Jogador' ? '' : 'emblema'}">${b.img ? `<img src="${esc(b.img)}" alt="">` : ''}</span>`;
 function cartaoBuild(b, emUso) {
   const id = b.id == 'padrao' && b.classe != classe() ? 'padrao:' + b.classe : b.id, daqui = D && !coreano() && b.classe == classe();
   return `<div class="painel build ${emUso ? 'uso' : ''}"><div class="cab">${retratoDe(b)}<div><small>${b.tipo}</small><b>${esc(b.nome)}</b><small>${esc(b.sub || '')}</small></div>${emUso ? '<span class="tag-uso">em uso</span>' : ''}</div>
@@ -101,8 +101,14 @@ function telaBuilds() {
     h += `<div class="builds">${ajustada() ? cartaoBuild(acharBuild('skills'), true) : ''}${P ? cartaoBuild(P, base == 'padrao') : ''}${jogador ? cartaoBuild(doJogador(jogador), base == 'jogador') : `<div class="painel build vazio"><b>Um jogador</b><small>Siga a build de alguém da sua classe. Quando essa pessoa mudar algo, você vê aqui.</small><div class="fila">${bt('janela', 'meta', 'Escolher jogador', 'mini')}</div></div>`}${daqui.map(p => cartaoBuild(p, base == p.id)).join('')}<div class="painel build vazio ${B ? '' : 'uso'}"><b>Nenhuma</b><small>Só a visão geral do personagem, sem metas nem objetivos.</small><div class="fila">${B ? bt('usarBase', 'ninguem', 'Ficar sem meta', 'mini fraco') : '<span class="tag-uso">em uso</span>'}</div></div></div>`;
   }
   if (outras.length) h += `<h2 class="depois">${eu ? 'Suas builds de outras classes' : 'Suas builds'}</h2><div class="builds">${outras.map(p => cartaoBuild(p)).join('')}</div>`;
-  h += `<div class="painel"><h2>${eu ? 'Ver o padrão de outra classe' : 'Escolha a classe'}</h2><div class="classes">${Object.keys(CLASSES.classes).map(c => `<button type="button" class="fraco" data-a="verBuild" data-v="padrao:${c}"><img src="${iconeClasse(c)}" alt="">${c}</button>`).join('')}</div></div>`;
+  h += `<div class="painel"><h2>${eu ? 'Ver o padrão de outra classe' : 'Escolha a classe'}</h2><div class="classes">${Object.keys(CLASSES.classes).map(c => `<button type="button" class="fraco" data-a="verClasse" data-v="${c}"><img src="${iconeClasse(c)}" alt="">${c}</button>`).join('')}</div></div>`;
   return h + painel('Importar build', `<div class="fila"><input id="codigoPreset" placeholder="cole o código que te mandaram" aria-label="Código da build">${bt('importar', '', 'Importar', 'fraco')}</div>${aviso ? `<p class="nota">${esc(aviso)}</p>` : ''}`);
+}
+/* Outras classes: as nove no alto, para passar de uma a outra sem voltar */
+let classeVista = '';
+function telaClasses() {
+  const l = Object.keys(CLASSES.classes), minha = minhaClasse(); if (!l.length) return ESQUELETO; if (!l.includes(classeVista)) classeVista = l.find(c => c != minha);
+  return `<div class="painel"><h2>O que os melhores de cada classe usam</h2><div class="classes">${l.map(c => bt('verClasse', c, `<img src="${iconeClasse(c)}" alt="">${c}${c == minha ? '<small>a sua</small>' : ''}`, 'fraco ' + (c == classeVista ? 'sel' : ''), `aria-pressed="${c == classeVista}"`)).join('')}</div></div>${telaBuild(padrao(classeVista), false)}`;
 }
 function telaNova() {
   const cls = Object.keys(CLASSES.classes); novaClasse ||= D ? classe() : cls[0];
@@ -115,10 +121,10 @@ function telaNova() {
 /* ---------- uma build aberta: igual para ver e para editar ---------- */
 const botaoVoltar = () => bt('fecharBuild', '', voltaBuild ? `Voltar para ${NOME_ABA[voltaBuild] || voltaBuild}` : 'Voltar', 'mini fraco');
 const PARTES = ['Skills', 'Arcanas', 'Daevanion', 'Melhores atributos'];
-function telaBuild(b) {
+function telaBuild(b, volta = true) {
   const edita = !!b.minha, daqui = D && !coreano() && b.classe == classe();
   let h = `<div class="painel build aberta"><div class="cab">${retratoDe(b)}<div><small>${b.tipo}${edita ? ' · tudo o que você muda fica salvo na hora' : ''}</small>${edita ? `<input id="renomear" data-build="${b.id}" maxlength="40" value="${esc(b.nome)}" aria-label="Nome da build">` : `<b>${esc(b.nome)}</b>`}<small>${esc(b.sub || '')}</small></div></div>
-    <div class="fila">${daqui ? (base == b.id ? '<span class="tag-uso">em uso</span>' : bt('usarBase', b.id, 'Usar esta', 'mini')) : ''}${bt('copiarBuild', b.id == 'padrao' ? 'padrao:' + b.classe : b.id, edita ? 'Duplicar' : 'Criar a minha a partir desta', 'mini fraco')}${botaoVoltar()}</div></div>
+    <div class="fila">${daqui ? (base == b.id ? '<span class="tag-uso">em uso</span>' : bt('usarBase', b.id, 'Usar esta', 'mini')) : ''}${bt('copiarBuild', b.id == 'padrao' ? 'padrao:' + b.classe : b.id, edita ? 'Duplicar' : 'Criar a minha a partir desta', 'mini fraco')}${volta ? botaoVoltar() : ''}</div></div>
     <div class="fila partes">${PARTES.map(p => bt('parte', p, p, 'op ' + (p == parte ? 'sel' : ''), `aria-pressed="${p == parte}"`)).join('')}</div>`;
   return h + {Skills: parteSkills, Arcanas: parteArcanas, Daevanion: parteDaevanion, 'Melhores atributos': parteAtributos}[parte](b, edita);
 }
@@ -137,7 +143,7 @@ function parteArcanas(b, edita) {
     return `<div class="painel arc"><div class="cab">${conj ? `<img src="${esc(imgCarta(s, conj))}" alt="">` : ''}<div><b>${PECA[s]}</b>${edita ? `<select data-conj="${s}" aria-label="Conjunto do ${PECA[s]}"><option value="">sem conjunto</option>${Object.keys(ARTE_DE).map(c => `<option ${c == conj ? 'selected' : ''}>${c}</option>`).join('')}</select>` : `<small>${esc(conj || 'sem conjunto')}</small>`}</div></div>
       ${l.map(([n, v]) => { const k = skDe(b.classe, n); return `<div class="li">${k ? `<img src="${esc(k.i)}" alt="">` : ''}<span>${esc(n)}</span>${edita ? bt('cartaBuild', `${s}|${n}|-1`, '−', 'mini fraco', 'aria-label="Diminuir"') : ''}<b class="bom">+${v}</b>${edita ? bt('cartaBuild', `${s}|${n}|1`, '+', 'mini fraco', v >= MAX_CARTA || usados >= PONTOS_CARTA ? 'disabled' : 'aria-label="Aumentar"') : ''}</div>` }).join('') || '<small>Nenhuma skill escolhida.</small>'}
       ${edita ? `<div class="li"><small style="flex:1">${usados} de ${PONTOS_CARTA} níveis</small>${l.length < 4 && usados < PONTOS_CARTA ? `<select data-carta="${s}" aria-label="Adicionar skill"><option value="">+ skill</option>${podem.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div>` : ''}</div>` }).join('')}</div>`
-    + painel('Bônus de conjunto', juntos.map(([n, q]) => `<div class="li"><span><b>${esc(n)}</b> <small>${q} carta${q > 1 ? 's' : ''}</small><br><small>${(JOGO.conjuntos[n] || []).map(([k, t]) => `<span class="${q >= k ? 'bom' : ''}">${k}: ${esc(t)}</span>`).join('<br>')}</small></span></div>`).join('') || '<small>Escolha o conjunto de cada carta.</small>');
+    + painel('Bônus de conjunto', juntos.map(linhaConjunto).join('') || '<small>Escolha o conjunto de cada carta.</small>');
 }
 function parteDaevanion(b, edita) {
   const T = DAE.classes[b.classe]; if (!T) return '<div class="painel">Ainda não tenho os tabuleiros desta classe.</div>';
@@ -227,7 +233,8 @@ const ACOES_BUILD = {
   usarBase: v => { if (v == 'padrao' && focoSoul() == 'cp') gravar('focoSoul', 'danocp'); usarBase(v); return false }, verBuild: v => { abrirBuild(v); no = null; aviso = '' }, fecharBuild: () => { vendoBuild = null; aviso = ''; no = null; if (voltaBuild) irPara(voltaBuild); else scrollTo(0, 0) },
   novaBuild: () => { abrirBuild('nova'); novaClasse = D && !coreano() ? classe() : ''; novaDe = 'padrao'; novoNome = '' }, novaClasse: v => { novoNome = $('nomeBuild').value; novaClasse = v; if (novaDe == 'uso') novaDe = 'padrao' }, novaDe: v => { novoNome = $('nomeBuild').value; novaDe = v },
   criarBuild: () => { const nome = $('nomeBuild').value.trim() || 'Minha build de ' + novaClasse, vazia = {classe: novaClasse, metas: {}, estig: [], conj: {}, cartas: {}, nos: []}; vendoBuild = guardar(copiaDe(novaDe == 'vazia' ? vazia : novaDe == 'uso' ? B : padrao(novaClasse), nome)); parte = 'Skills'; scrollTo(0, 0) },
-  copiarBuild: v => { const b = acharBuild(v); vendoBuild = guardar(copiaDe(b, (b.minha ? 'Cópia de ' : 'Minha · ') + b.nome)); scrollTo(0, 0) },
+  copiarBuild: v => { const b = acharBuild(v); vendoBuild = guardar(copiaDe(b, (b.minha ? 'Cópia de ' : 'Minha · ') + b.nome)); if (aba != 'Builds') irPara('Builds'); scrollTo(0, 0) },
+  verClasse: v => { classeVista = v; no = null; if (aba != 'Classes') { parte = 'Skills'; irPara('Classes') } },
   guardarBuild: () => { const nome = 'Minha build de ' + classe(); guardar({...copiaDe(B || padrao(classe()), nome), metas: {...metas}}); avisar(`Guardada como "${nome}". Ela está na página Builds.`) },
   desajustar: () => { ajustar(null); aviso = ''; acertar(); pedirPlano() }, voltarMinhas: () => { metas = ler('skillsAntes', {}); gravar('skillsAntes', null); aviso = ''; mudouMeta(); return false },
   parte: v => { parte = v; no = null }, tabuBuild: v => { tabuBuild = v; no = null },

@@ -6,24 +6,24 @@ import atualizar
 import dae
 import medidor
 import oficial
-import ranking
 
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
-ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "dps", "pantheon", "arcanas", "cp", "mapa", "sorteio", "lutas", "app")},
+ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "presets", "dps", "pantheon", "arcanas", "cp", "mapa", "sorteio", "lutas", "app")},
             **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "espec", "cp")},
             **{f"/dados/mapas/{p.name}": (f"dados/mapas/{p.name}", "application/json") for p in (AQUI / "dados/mapas").glob("*.json")},
             **{f"/pantheon/{p.name}": (f"pantheon/{p.name}", "image/webp") for p in (AQUI / "pantheon").glob("*.webp")},
             **{f"/atributos/{p.name}": (f"atributos/{p.name}", "image/webp") for p in (AQUI / "atributos").glob("*.webp")},
             **{f"/cartas/{p.name}": (f"cartas/{p.name}", "image/webp") for p in (AQUI / "cartas").glob("*.webp")},
             **{f"/mapa/{p.name}": (f"mapa/{p.name}", "image/webp") for p in (AQUI / "mapa").glob("*.webp")}}
+DEU_ERRADO = "Algo deu errado aqui."
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
 
 
 def personagem(a):
-    d = oficial.ler(a["c"], int(a["s"]), a["r"])
+    d, ha = oficial.atual(a["c"], int(a["s"]), a["r"], "tudo" in a)
     tabuleiros[a["c"]] = d["dae"]
-    return d
+    return {**{k: v for k, v in d.items() if k != "marca"}, "ha": round(ha)}
 
 
 def plano(a):
@@ -34,10 +34,8 @@ def plano(a):
 
 API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda a: oficial.niveis(a["c"], int(a["s"]), a["r"], json.loads(a["l"])),
        "/api/buscar": lambda a: oficial.buscar(a["n"]),
-       "/api/ranking": lambda a: ranking.ler(a["de"], a.get("classe"), a.get("r"), a.get("servidor")),
        "/api/medidor": lambda a: medidor.ler(a["n"], a["s"], a["classe"]),
        "/api/lutas": lambda a: medidor.todas_as_lutas(a["n"], a["classe"]),
-       "/api/achar": lambda a: oficial.achar(a["n"], a["s"], a["r"]),
        "/api/versao": lambda a: atualizar.nova()}
 
 
@@ -49,10 +47,10 @@ class Pedido(BaseHTTPRequestHandler):
             tipo = "application/json"
             try:
                 r = API[url.path]({k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()})
-            except (oficial.Limite, oficial.SemResposta, ranking.Falhou) as e:
+            except (oficial.Limite, oficial.SemResposta) as e:
                 r = {"erro": str(e), "limite": isinstance(e, oficial.Limite)}
             except Exception as e:
-                r = {"erro": f"erro no app ({type(e).__name__}: {e})"[:200]}
+                r = {"erro": DEU_ERRADO, "detalhe": f"{type(e).__name__}: {e}"[:200]}
             corpo = json.dumps(r).encode()
         elif url.path in ARQUIVOS:
             nome, tipo = ARQUIVOS[url.path]
@@ -68,7 +66,7 @@ class Pedido(BaseHTTPRequestHandler):
         try:
             r = atualizar.instalar(self.server)
         except Exception as e:
-            r = {"erro": str(e) if isinstance(e, atualizar.NaoDeu) else f"erro no app ({type(e).__name__}: {e})"[:200]}
+            r = {"erro": str(e)} if isinstance(e, atualizar.NaoDeu) else {"erro": DEU_ERRADO, "detalhe": f"{type(e).__name__}: {e}"[:200]}
         self.responder(200, "application/json", json.dumps(r).encode())
 
     def responder(self, status, tipo, corpo):

@@ -144,6 +144,28 @@ def resumir(rec, dur):
             "gMortes": media([c.get("deaths") or 0 for c in outros]), "posto": 1 + sum(c["damage"] > eu["damage"] for c in outros), "de": len(gente)}
 
 
+# os nomes dos chefes e dos lugares vem do proprio medidor instalado; sem eles, a pagina mostra o codigo
+NOMES = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Aion2Dps/data/i18n"
+TRANSCENDENCIAS = {61001: "Submerged Life Temple", 61002: "Mirror of Scarlet Desire", 61003: "Noiran's Hidden Legacy",
+                   61004: "Dying Dramata's Nest", 61005: "Deus Research Base", 61006: "Shattered Arkanis"}  # o mapa sem o ultimo digito, que e o estagio
+
+
+def nomes_do_medidor(pasta):
+    try:
+        return json.loads((NOMES / pasta / "en.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def chefe(npcs, lugares, npc, mapa):
+    """Nome, lugar e dificuldade de um chefe."""
+    x = npcs.get(str(npc)) or {}
+    mapa = x.get("dungeonId") or mapa or 0
+    lugar = lugares.get(str(mapa)) or {}
+    onde = lugar.get("name", "").removeprefix("the ") or TRANSCENDENCIAS.get(mapa // 10) or {"Raid": "Sanctuary"}.get(x.get("category"), x.get("category")) or ""
+    return x.get("name") or f"Chefe {npc}", onde, x.get("tier") or lugar.get("difficulty") or ""
+
+
 def todas_as_lutas(nome, classe, folga=1.5):
     """As lutas de chefe da pessoa, da mais nova para a mais velha. Le as novas por no maximo `folga` segundos e diz quantas faltam: a pagina pede de novo."""
     arq = PASTA / "history.db"
@@ -174,12 +196,11 @@ def todas_as_lutas(nome, classe, folga=1.5):
             novo = RESUMOS.with_suffix(".novo")
             novo.write_text(json.dumps({"forma": FORMA, "lutas": prontas}, separators=(",", ":")), encoding="utf-8")
             novo.replace(RESUMOS)
-    c = json.loads((AQUI / "dados/chefes.json").read_text(encoding="utf-8"))
-    lista = []
+    npcs, lugares, lista = nomes_do_medidor("npcs"), nomes_do_medidor("dungeons"), []
     for id_, t, dur, fim, mapa, npc, dps in linhas:
         if prontas.get(id_):
-            n, lugar, *nivel = c["chefes"].get(str(npc)) or [f"Chefe {npc}", 0]
-            lista.append({"t": (t - 621355968000000000) // 10000, "dur": round(dur), "fim": fim, "mapa": mapa, "nome": n, "lugar": c["lugares"][lugar], "nivel": "".join(nivel), "dps": round(dps), **prontas[id_]})
+            n, lugar, nivel = chefe(npcs, lugares, npc, mapa)
+            lista.append({"t": (t - 621355968000000000) // 10000, "dur": round(dur), "fim": fim, "mapa": mapa, "nome": n, "lugar": lugar, "nivel": nivel, "dps": round(dps), **prontas[id_]})
     return {"lutas": lista, "falta": len(falta)}
 
 

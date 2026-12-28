@@ -11,7 +11,7 @@ const temDano = () => temDps() || !!geralDe();
 const usaDps = () => ({alvo: 'chefe', dae: false, arc: false, mais: {}, ...ler('dps', {})});
 const mudaDps = x => gravar('dps', {...usaDps(), ...x});
 const vagas = n => VAGAS_ESPEC.filter(v => (sk(n) || {v: 0}).v >= v).length;
-const especDe = n => ler('espec', {})[n] || ((medidor.r && medidor.r.lutas || {}).espec || {})[n] || DPS.PADRAO[n] || [];
+const especDe = (n, q = barraViva()) => q.espec[n] || ((medidor.r && medidor.r.lutas || {}).espec || {})[n] || DPS.PADRAO[n] || [];
 const bonusConjunto = l => l.flatMap(([n, q]) => (JOGO.conjuntos[n] || []).filter(b => b[0] <= q).map(b => b[1]));
 
 /* níveis e atributos: os de hoje ou com o Daevanion e as Arcanas da build que está em uso */
@@ -30,13 +30,14 @@ function montagem({dae = false, arc = false, mais = {}, ids = null} = {}) { // i
   return {f: DPS.ficha(D, {nos, conjunto}), nivel};
 }
 /* no cenário de chefe, o tempo parado e os golpes pelas costas são os das lutas da pessoa, quando o medidor tem */
+const chaveConta = (m, teclas, alvo, espec) => JSON.stringify([alvo, m.f, m.nivel, teclas, espec, jeitoDe(alvo)]);
 const jeitoDe = alvo => { const l = alvo == 'chefe' && medidor.r && medidor.r.lutas; return l && l.n >= 5 ? {parado: Math.min(.6, l.parado), costas: l.costas || undefined} : {} };
 function contar1(m, teclas, alvo, espec) {
-  const jeito = jeitoDe(alvo), k = JSON.stringify([alvo, m.f, m.nivel, teclas, espec, jeito]); if (contas[k]) return contas[k];
+  const k = chaveConta(m, teclas, alvo, espec); if (contas[k]) return contas[k];
   if (Object.keys(contas).length > 400) contas = {};
-  return contas[k] = DPS.simular(m.f, m.nivel, teclas, {alvo, espec, ...jeito});
+  return contas[k] = DPS.simular(m.f, m.nivel, teclas, {alvo, espec, ...jeitoDe(alvo)});
 }
-const especs = () => Object.fromEntries(D.skills.filter(s => s.c == 'Active').map(s => [s.n, especDe(s.n).slice(0, vagas(s.n))]));
+const especs = (q = barraViva()) => Object.fromEntries(D.skills.filter(s => s.c == 'Active').map(s => [s.n, especDe(s.n, q).slice(0, vagas(s.n))]));
 /* o que muda a chance de crítico, a velocidade ou a duração de um bônus muda também o sorteio da luta, e em 24 lutas isso ainda balança: essas mudanças são medidas em 5 vezes mais */
 const BALANCA = ['crit', 'critP', 'vel', 'Exploit Weakness', 'Illusive Clone', 'Swift Contract'], LOTE = 24;
 /* devolve uma função que quebra a medida de uma mudança em contas curtas, para fazer aos poucos. x: {f: {campo: valor}} ou {nivel: {skill: nível}} */
@@ -72,6 +73,7 @@ const pct = x => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleStrin
 const varia = (de, para) => { const x = 100 * (para / de - 1); return Math.abs(x) < .05 ? '<b>igual</b>' : `<b class="${x > 0 ? 'bom' : 'falta'}">${pct(x)}</b>` };
 const MOSTRA_NOME = {'Savage Back Kick': 'Savage Roar', 'Breaking Slice': 'Quick Slice', 'Swift Slice': 'Quick Slice'};
 const APOIO = ['Rear Smite', 'Assault Stance', 'Impact Hit', 'Swift Contract', 'Exploit Weakness']; // quase não batem, mas aumentam as outras
+const palpite = teclas => teclas.some(k => k.modo != 'macro' && k.pilha.includes('Heart Gore')); // com o Heart Gore fora da macro, a conta só supõe o tempo entre os apertos
 let dpsTudo = false;
 function telaDps() {
   if (!temDps()) return telaGeral();
@@ -80,7 +82,7 @@ function telaDps() {
   for (const n of APOIO) if (m.nivel[n]) soma1[n] ||= {n, dps: 0, parte: 0, porMin: 0, apoio: true};
   const linhas = Object.values(soma1).filter(x => sk(x.n) || x.n == 'Theostone').sort((a, b) => b.dps - a.dps), maior = Math.max(1, ...linhas.map(x => x.parte));
   pedirRende(m, teclas, o.alvo, espec, linhas.filter(x => sk(x.n)).map(x => x.n));
-  const naBarra = teclas.flatMap(k => k.pilha), fora = naBarra.filter(n => DPS.DEPENDE[n] && sk(n)), fixo = ler('dpsFixo', null), rf = fixo && contar1(montagem(fixo.o), fixo.teclas, o.alvo, fixo.espec), perto = rf && JSON.stringify(fixo.teclas) != JSON.stringify(teclas) && Math.abs(r.dps / rf.dps - 1) < .05, hgMao = teclas.some(k => k.modo != 'macro' && k.pilha.includes('Heart Gore'));
+  const naBarra = teclas.flatMap(k => k.pilha), fora = naBarra.filter(n => DPS.DEPENDE[n] && sk(n)), fixo = ler('dpsFixo', null), rf = fixo && contar1(montagem(fixo.o), fixo.teclas, o.alvo, fixo.espec), perto = rf && JSON.stringify(fixo.teclas) != JSON.stringify(teclas) && Math.abs(r.dps / rf.dps - 1) < .05, hgMao = palpite(teclas);
   const curta = linhas.filter(x => x.parte >= 2 || APOIO.includes(x.n) || o.mais[x.n]), some = linhas.length - curta.length;
   const inteiro = x => num(Math.round(x)), deQuem = !B ? 'da build' : doPadrao() ? 'do padrão' : 'de ' + esc(B.nome), liga = (k, t, ok) => `<label class="liga ${ok ? '' : 'nao'}" ${ok ? '' : 'title="Escolha uma meta no topo da página"'}><input type="checkbox" data-dps="${k}" ${o[k] && ok ? 'checked' : ''} ${ok ? '' : 'disabled'}><i></i>${t}</label>`;
   const real = n => luta && o.alvo == 'chefe' && n != 'Illusive Clone' && linhas.find(x => x.n == n).porMin >= .5 && luta.usos[n] ? luta.usos[n] : 0;
@@ -90,7 +92,7 @@ function telaDps() {
         <div class="fila">${liga('dae', `Daevanion ${deQuem}`, !!(B && B.nos.length))}${liga('arc', `Arcanas ${deQuem}`, !!(B && Object.keys(B.conj).length))}</div>
         <div class="fila">${rf ? `<span class="fixo">Guardado: <b>${mil(rf.dps)}</b> → agora ${varia(rf.dps, r.dps)}${perto ? ' <small title="Mudança de barra abaixo de 5% pode ser só erro da conta">pode ser empate</small>' : ''}</span>${bt('dpsSolta', '', 'Esquecer', 'mini fraco')}` : bt('dpsFixa', '', 'Guardar para comparar', 'mini fraco', 'title="Guarda esta barra e estes níveis. Depois mude algo e veja a diferença"')}${mudou ? bt('dpsZera', '', 'Voltar ao de hoje', 'mini fraco') : ''}</div></div></div>
     ${pouco ? `<p class="dica">${icone('Skills')}<span>Nas suas lutas, <b>${esc(pouco.n)}</b> sai ${inteiro(real(pouco.n))} vezes por minuto; dá para usar ${inteiro(pouco.porMin)}. É a maior folga da sua rotação.</span></p>` : ''}
-    ${hgMao ? '<p class="nota">Com o Heart Gore fora da macro, o número é só um palpite: a conta supõe 1,3 s entre um aperto e outro.</p>' : ''}
+    ${Object.keys(barra).length ? '' : '<p class="nota">Este preset está vazio, então a conta usa a barra mais comum.</p>'}${hgMao ? '<p class="nota">Com o Heart Gore fora da macro, o número é só um palpite: a conta supõe 1,3 s entre um aperto e outro.</p>' : ''}
     ${fora.length ? `<p class="nota">Fora da conta: ${fora.map(n => `${esc(n)} (${DPS.DEPENDE[n]})`).join(', ')}.</p>` : ''}
     <details><summary>Como a conta é feita</summary><ul><li>O site simula 3 minutos de luta, aperto por aperto, com a sua barra, a macro, os níveis e os atributos da página oficial.</li><li><b>Macro:</b> aperta a mesma tecla sem parar, e o jogo usa a primeira skill pronta da pilha, de baixo para cima. Por isso o que tem recarga fica embaixo, e o que está sempre pronto, em cima.</li><li><b>Segurar:</b> a tecla segurada alterna com a macro, uma por uma. <b>Mão:</b> a skill sai cerca de 1,3 s depois de ficar pronta.</li><li>A fórmula foi conferida golpe por golpe em 92 lutas de chefe e 4 testes no boneco, com a ficha do jogo na hora de cada golpe. No boneco, um teste deu 144 mil e a conta 143 mil; outro deu 118 mil e a conta 133 mil.</li><li><b>Crítico:</b> a chance para em 50%, mais uns 4% pelas costas. Depois disso, mais Critical Hit não aumenta o dano.</li><li><b>Chefe:</b> ${jeitoDe('chefe').parado != null ? 'usa o tempo parado e os golpes pelas costas das suas últimas lutas' : 'supõe 20% do tempo parado e 87% dos golpes pelas costas'}. Cada chefe resiste de um jeito, e isso muda o número em até 20%.</li><li>Título, asas e coleções não aparecem na página oficial; entram com um valor fixo.</li><li><b>Margem:</b> 5% a 10% no número. Para comparar, menos de 1% é empate em níveis e atributos, e menos de 5% é empate quando você muda a barra.</li></ul></details></div>
     <div>
@@ -116,10 +118,11 @@ function telaGeral() {
     ${usa.length > 12 ? `<details><summary>Ver as outras ${usa.length - 12}</summary><table class="dps-tab">${usa.slice(12).map(linha).join('')}</table></details>` : ''}</div></div>`;
 }
 /* uma skill aberta: as especializações entram na conta */
+const temEspec = () => temDps() || !!ESPEC.classes[classe()];
 function telaEspec(n) {
-  const l = temDps() ? DPS.opcoes(n) : [], s = sk(n); if (!s || s.c != 'Active' || l.length < 5) return '';
+  const l = temDps() ? DPS.opcoes(n) : ((ESPEC.classes[classe()] || {skills: {}}).skills[n] || {o: []}).o, s = sk(n); if (!s || s.c != 'Active' || l.length < 5) return '';
   const tem = especDe(n).slice(0, vagas(n)), q = vagas(n);
-  return `<h4>Especializações <small>${q ? `${tem.length} de ${q}` : 'a primeira abre no nível 8'}${q && q < 3 ? ` · a próxima vaga abre no nível ${VAGAS_ESPEC[q]}` : ''}</small></h4><div class="espec">${l.map(([, t], i) => { const abre = s.v >= NIVEL_OPCAO[i]; return bt('espec', n + '|' + (i + 1), esc(t), 'fraco ' + (tem.includes(i + 1) ? 'sel' : ''), `${abre && q ? '' : 'disabled'} aria-pressed="${tem.includes(i + 1)}"`) }).join('')}</div>`;
+  return `<h4>Especializações deste preset <small>${q ? `${tem.length} de ${q}` : 'a primeira abre no nível 8'}${q && q < 3 ? ` · a próxima vaga abre no nível ${VAGAS_ESPEC[q]}` : ''}</small></h4><div class="espec">${l.map(([, t], i) => { const abre = s.v >= NIVEL_OPCAO[i]; return bt('espec', n + '|' + (i + 1), esc(t), 'fraco ' + (tem.includes(i + 1) ? 'sel' : ''), `${abre && q ? '' : 'disabled'} aria-pressed="${tem.includes(i + 1)}"`) }).join('')}</div>`;
 }
 /* as escolhas mais usadas pelos melhores da classe, em qualquer classe. As da pessoa vêm das lutas gravadas pelo Aion2Dps */
 let ESPEC = {classes: {}};

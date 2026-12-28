@@ -268,14 +268,14 @@ function cpPartes(q) {
 /* ---------- tela ---------- */
 const arredonda = v => { const p = Math.abs(v) >= 1000 ? 100 : 10; return Math.round(v / p) * p || 0 };
 const fonteCp = () => { const f = faixaCp(); return f && !f.geral ? `quanto cada ponto vale foi medido em um ${classe()} entre ${num(f.de / 1000)} e ${num(f.ate / 1000)} mil de CP. O jogo não publica a fórmula` : SORTEIO.fonte_cp || '' };
-const dicaCp = x => `${x.det ? x.det + '. ' : ''}${(x.fora || []).length ? `Fora da conta, sem valor medido: ${x.fora.join(', ')}. ` : ''}Estimativa: ${fonteCp()}`;
+const dicaCp = x => `${x.det ? x.det + '. ' : ''}${(x.fora || []).length ? `Fora da conta, sem valor medido: ${x.fora.join(', ')}. ` : ''}Estimativa: pode errar uns 30%.`;
 const textoCp = (v, min = false) => `${min ? 'pelo menos' : '≈'} ${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v))} CP`;
 function seloCp(x, cls = '') {
   if (!x) return ''; const v = arredonda(x.v), igual = !v && !(x.fora || []).length;
   return `<span class="cp-selo ${cls} ${v > 0 ? 'bom' : v < 0 ? 'falta' : ''}" title="${esc(dicaCp(x))}">${igual ? 'mesmo CP' : textoCp(v, x.min)}</span>`;
 }
 /* o selo de um passo que ainda não tem número: esperando o site oficial, ou sem valor medido */
-const seloPasso = x => x.cp ? seloCp(x.cp) : focoCp() != 'cp' ? '' : `<span class="cp-selo" title="${pedindoNiveis ? 'Lendo os níveis da peça no site oficial' : 'Não dá para estimar: falta saber os atributos'}">${pedindoNiveis && ['ap', 'am'].includes(tipo(x)) ? 'calculando o CP…' : 'CP não medido'}</span>`;
+const seloPasso = x => x.cp ? seloCp(x.cp) : focoCp() != 'cp' ? '' : `<span class="cp-selo" title="${pedindoNiveis ? 'Lendo os níveis da peça no site oficial' : 'O CP disto ainda não foi medido, então fica no fim da lista'}">${pedindoNiveis && ['ap', 'am'].includes(tipo(x)) ? 'calculando o CP…' : 'CP não medido'}</span>`;
 const cpSolto = v => `≈ ${num(arredonda(v))} CP`;
 const melhorCp = g => Math.max(...g.passos.map(x => x.cp ? x.cp.v : -1e9));
 /* a explicação, igual em toda página */

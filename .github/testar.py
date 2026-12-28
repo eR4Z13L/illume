@@ -60,6 +60,7 @@ print("linhas de soul bind ok")
 
 ler_antes = oficial.get
 oficial.get = lambda url, **q: {"mainStats": [{"id": "WeaponFixingDamage", "value": "126", "extra": "82"}] + [{"id": "AmplifyAllDamage", "value": "0%", "extra": "0.5%"}] * (q["enchantLevel"] - 15)}
+guardar_niveis = tempfile.TemporaryDirectory(); oficial.NIVEIS = pathlib.Path(guardar_niveis.name, "cache", "niveis.json")  # o teste nao mexe no que esta guardado de verdade
 assert oficial.niveis("x", 1, "la", [[12, 5, 15, 16]]) == {"12:5:15:16": {"amplifyalldamage": 50}}
 oficial.get = ler_antes
 print("CP por passo ok")
@@ -77,13 +78,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
     for i, (dur, rec) in enumerate([(100, gzip.compress(json.dumps(luta).encode())), (100, gzip.compress(json.dumps({**luta, "partialView": True}).encode())), (100, b"estragada"), (20, b"curta demais")]):
         con.execute("insert into fights values (?,?,?,'Boss','Kill',600042,2310508,'Eu','Assassin',1234.4,?)", (str(i), 621355968000000000 + 10_000_000 * (9 - i), dur, rec))
     con.commit(); con.close()
-    antes, medidor.PASTA, medidor.RESUMOS = (medidor.PASTA, medidor.RESUMOS), pathlib.Path(t), pathlib.Path(t, "cache", "lutas.json")
+    for pasta, nomes in {"npcs": {"2310508": {"name": "Broodkeeper Nayatman", "tier": "Conquest [Normal]", "dungeonId": 600042}}, "dungeons": {"600042": {"name": "Dying Dramata's Nest"}}}.items():
+        pathlib.Path(t, pasta).mkdir(); pathlib.Path(t, pasta, "en.json").write_text(json.dumps(nomes), encoding="utf-8")
+    antes, medidor.PASTA, medidor.RESUMOS, medidor.NOMES = (medidor.PASTA, medidor.RESUMOS, medidor.NOMES), pathlib.Path(t), pathlib.Path(t, "cache", "lutas.json"), pathlib.Path(t)
     for folga in (30, 0):  # a segunda vez so usa o que ficou guardado
         r = medidor.todas_as_lutas("Eu", "Assassin", folga)
         assert r == {"falta": 0, "lutas": [{"t": 9000, "dur": 100, "fim": "Kill", "mapa": 600042, "nome": "Broodkeeper Nayatman", "lugar": "Dying Dramata's Nest", "nivel": "Conquest [Normal]", "dps": 1234,
                                             "costas": .8, "parado": .3, "mortes": 1, "gParado": .3, "gMortes": 1, "posto": 2, "de": 4}]}, r
     assert "Fulano" not in medidor.RESUMOS.read_text()
-    medidor.PASTA, medidor.RESUMOS = antes
+    medidor.NOMES = pathlib.Path(t, "nao existe")  # medidor sem os nomes: a luta continua aparecendo
+    assert [(x["nome"], x["lugar"], x["nivel"]) for x in medidor.todas_as_lutas("Eu", "Assassin", 0)["lutas"]] == [("Chefe 2310508", "", "")]
+    medidor.PASTA, medidor.RESUMOS, medidor.NOMES = antes
 print("lutas por chefe ok")
 
 r = json.loads(pedir("/api/versao"))
@@ -148,14 +153,76 @@ if shutil.which("node"):
         assert all(-1e-9 < v < 2 for v in x["niveis"]) and max(x["niveis"]) > .3, (c, x["niveis"])
     print("estimativa das outras classes ok")
 
+# um site oficial de mentira, para contar quantas consultas cada leitura faz
+class Resposta(io.BytesIO):
+    status = 200
+
+
+def site_falso(req, timeout=0):
+    u = urllib.parse.urlsplit(req.full_url); q = dict(urllib.parse.parse_qsl(u.query)); pedidos.append(u.path.rsplit("/", 1)[-1])
+    if fora["limite"]:
+        raise urllib.error.HTTPError(req.full_url, 429, "espere", {}, None)
+    if u.path.endswith("/info"):
+        r = {"profile": {"characterName": "Eu", "className": "Assassin", "combatPower": ficha["cp"]}, "stat": {"statList": []}, "daevanion": {"boardList": [{"id": 40 + i, "name": str(i), "openNodeCount": n} for i, n in ficha["nos"].items()]}}
+    elif u.path.endswith("/equipment"):
+        r = {"equipment": {"equipmentList": [{"slotPos": s, "id": 900 + s, "enchantLevel": n} for s, n in ficha["pecas"].items()]}, "skill": {"skillList": []}}
+    elif u.path.endswith("/item"):
+        r = {"name": "Peca", "mainStats": [{"id": "Attack", "name": "Attack", "value": str(10 * int(q["enchantLevel"]))}], "subStats": [{"name": "Might", "value": str(ficha["linha"])}]}
+    else:
+        r = {"nodeList": [{"nodeId": i, "row": 1, "column": 1, "col": i, "type": "Stat", "grade": "Rare", "open": int(i < ficha["nos"][int(q["boardId"]) - 40])} for i in range(5)]}
+    return Resposta(json.dumps(r).encode())
+
+
+ficha, fora, pedidos, de_verdade = {"cp": 100, "linha": 1, "pecas": {s: 10 for s in range(1, 11)}, "nos": {i: 2 for i in range(1, 8)}}, {"limite": False}, [], urllib.request.urlopen
+
+
+def leitura(tudo=False, passou=0):
+    for x in oficial._lidas.values():
+        x["quando"] -= passou; x["inteira"] -= passou
+    pedidos.clear()
+    return oficial.atual("eu", 1, "la", tudo), len(pedidos)
+
+
+urllib.request.urlopen, oficial.PAUSA = site_falso, 0
 try:
-    a = json.loads(pedir("/api/buscar", n="Kellin"))[0]
+    assert leitura()[1] == 19  # ficha, lista, 10 pecas e 7 tabuleiros
+    assert leitura()[1] == 0 and leitura(passou=200)[1] == 2  # agora mesmo: nada; depois, sem mudanca: so ficha e lista
+    ficha["pecas"][3], ficha["cp"] = 11, 110; (d, ha), n = leitura(passou=200)
+    assert n == 3 and ha == 0 and [i["mais"] for i in d["itens"]] == [10, 10, 11] + [10] * 7  # so a peca que subiu
+    ficha["nos"][5], ficha["cp"] = 4, 120; (d, _), n = leitura(passou=200)
+    assert n == 3 and sum(x["o"] for x in d["dae"]["5"]) == 4 and sum(x["o"] for x in d["dae"]["4"]) == 2  # so o tabuleiro que mudou
+    ficha["linha"], ficha["cp"] = 7, 130; (d, _), n = leitura(passou=200)
+    assert n == 19 and {i["sub"][0][1] for i in d["itens"]} == {"7"}  # o CP mudou e nada mais denuncia: foi dentro de uma peca
+    ficha["linha"] = 8; assert leitura(passou=200)[1] == 2 and leitura(passou=30, tudo=True)[1] == 19  # o botao Atualizar le tudo
+    assert leitura(passou=7 * 3600)[1] == 19  # e de tempos em tempos tambem
+    pedidos.clear(); a = [oficial.niveis("eu", 1, "la", [[1, 901, 10, 11], [2, 902, 10, 12]]) for _ in range(2)]
+    guardados = json.loads(oficial.NIVEIS.read_text())
+    assert {"901:10", "901:11", "902:10", "902:12"} <= set(guardados) and a[0] == a[1] == {"1:901:10:11": {"attack": 10.0}, "2:902:10:12": {"attack": 20.0}} and len(pedidos) == 4
+    fora["limite"] = True
+    for vez, no_maximo in ((1, 6), (2, 0)):  # negado: para na hora, inclusive o que estava na fila, e nao insiste
+        pedidos.clear()
+        try:
+            oficial.atual("outro", 1, "la"); raise SystemExit("devia ter parado")
+        except oficial.Limite:
+            assert len(pedidos) <= no_maximo, (vez, len(pedidos))
+finally:
+    urllib.request.urlopen, oficial.PAUSA, oficial._livre_em = de_verdade, .03, 0
+    oficial._lidas.clear()
+print("leitura que so pede o que mudou ok")
+
+try:
+    a = json.loads(pedir("/api/buscar", n="R4Z13L"))
+    if isinstance(a, dict) and a["limite"]:  # muitas leituras deste PC: nao e defeito do programa
+        raise OSError(a["erro"])
+    a = a[0]
     q = {"c": a["c"], "s": a["s"], "r": a["r"]}
     p = json.loads(pedir("/api/personagem", **q))
+    if p.get("limite"):
+        raise OSError(p["erro"])
     assert p["perfil"]["nome"] == a["nome"]
     plano = json.loads(pedir("/api/plano", **q, m="[]"))
     print("leitura do site oficial ok:", len(plano["abertos"]), "nos no plano")
-except (urllib.error.URLError, IndexError) as e:
+except (OSError, IndexError) as e:
     print("::warning::o site oficial nao respondeu para esta maquina:", e, e.read()[:300] if hasattr(e, "read") else "")
 
 # passa por todas as abas num navegador de verdade, com a demonstracao carregada: uma tela que quebra ao abrir so aparece assim
@@ -174,6 +241,16 @@ onload = async () => {
     if (t.length < 100 || /undefined|NaN/.test(t)) ruins.push(a + ': vazia ou com conta quebrada');
     for (const i of j.document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth) ruins.push(a + ': falta a imagem ' + i.src);
   }
+  // presets da barra: a barra de hoje e o primeiro; mexer na copia nao muda o original, nome repetido ganha numero, e a conta de todos fica pronta
+  const erra = (certo, o) => { if (!certo) ruins.push('presets: ' + o) }, coluna = () => j.eval('pilhaDe(11, barra).join()'), faz = t => j.eval(`ACOES.${t}; desenhar()`); j.confirm = () => true;
+  j.eval("irPara('Skills'); guardarBarra({'0-11': 'Insignia Explosion', '1-11': 'Heart Gore', '2-11': 'Savage Roar', '0-10': 'Quick Slice'}); desenhar()"); const antes = coluna();
+  erra(j.eval('presetsBarra().l.length') == 1 && antes.split(',').length == 3, 'a barra de hoje nao virou o primeiro');
+  faz("preCria('copia')"); faz("preCria('copia')"); j.eval("moverSkill('2-11', 0, -1)"); const nomes = j.eval('presetsBarra().l.map(p => p.nome)');
+  erra(new Set(nomes).size == 3 && nomes[2].endsWith(' 2'), 'nome repetido: ' + nomes); erra(coluna() != antes, 'a ordem nao mudou');
+  faz("preUsa('p1')"); erra(coluna() == antes, 'mexer na copia mudou o original'); erra(JSON.parse(j.localStorage.getItem(j.eval("chave('presetsBarra')"))).l.length == 3, 'nao salvou');
+  j.eval("irPara('Calculadora'); desenhar()"); for (let i = 0; i < 50 && j.eval('Object.values(dpsPresets()).some(x => x == null)'); i++) await sono(100);
+  erra(j.eval('Object.values(dpsPresets()).length == 3 && Object.values(dpsPresets()).every(x => x > 0)'), 'faltou o DPS de algum'); erra(j.document.querySelectorAll('.preset-tab tr').length == 4, 'tabela incompleta');
+  faz("preApaga()"); erra(j.eval('presetsBarra().l.length') == 2 && !j.eval('presetsBarra().l.some(p => p.id == "p1")'), 'nao apagou');
   document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';
 }</script>"""
 edge = next((e for v in ("ProgramFiles(x86)", "ProgramFiles") if (e := pathlib.Path(os.environ.get(v, ""), "Microsoft/Edge/Application/msedge.exe")).is_file()), None)
@@ -184,6 +261,7 @@ if edge:
             if self.path != "/prova": return super().do_GET()
             self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(PROVA.encode())
     raiz = pathlib.Path(__file__).resolve().parent.parent
+    http.server.ThreadingHTTPServer.request_queue_size = 128  # como no servidor.py: com 5, o Windows recusa uma ou outra imagem
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Site, directory=str(raiz)))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
@@ -191,4 +269,4 @@ if edge:
     s.shutdown()
     fim = tela.split("<pre>")[-1].split("</pre>")[0]
     assert fim.startswith("FIM ") and fim.endswith("[]"), "abas com problema: " + (fim or "a pagina nao terminou")
-    print("todas as abas num navegador de verdade ok:", fim.split()[1])
+    print("todas as abas e os presets num navegador de verdade ok:", fim.split()[1])

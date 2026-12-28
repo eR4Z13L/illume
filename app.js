@@ -14,8 +14,6 @@ const PEDRA_BOA = 1.2, PEDRA_RUIM = 0.8; // uso dos melhores dividido pela chanc
 /* quanto cada coisa vale perto de uma linha de soul bind que todos os melhores usam (100); só para ordenar. No simulador do Assassino
    uma boa linha rende de 3% a 5% de dano, um nível das skills principais perto de 1% e o bônus de 4 cartas perto de 9% */
 const PESO_SKILL = 25, PESO_CONJUNTO = 200, PESO_PEDRA = 20, PESO_NIVEL = {1: 8, 2: 8}; // o último: cada nível de aprimoramento (4 nas outras peças)
-const REGIOES = {la: 'América Latina', nae: 'América do Norte (leste)', naw: 'América do Norte (oeste)', eu: 'Europa', as: 'Ásia', kr: 'Coreia'};
-const LISTA_VALE = 20 * 60;             // segundos que o ranking fica na tela antes de ser lido de novo
 const CADA = 120, ESPERA_LIMITE = 600;  // segundos entre leituras; pausa quando o site oficial limita
 
 /* ---------- utilidades ---------- */
@@ -26,13 +24,13 @@ const ou = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' ou ' + a[a.length -
 const soma = a => a.reduce((t, x) => t + x, 0);
 const bt = (acao, valor, texto, classe = '', extra = '') => `<button type="button" data-a="${acao}" data-v="${esc(valor)}" class="${classe}" ${extra}>${texto}</button>`;
 async function json(url, args = {}) {
-  const r = await fetch(url + '?' + new URLSearchParams(args), {signal: AbortSignal.timeout(90000)}).catch(e => { throw new Error(e.name == 'TimeoutError' ? 'A página oficial demorou demais. Tente de novo.' : 'O Illume está desligado. Abra o programa de novo.') }), j = await r.json();
-  if (j && j.erro) throw Object.assign(new Error(j.erro), {limite: j.limite});
+  const r = await fetch(url + '?' + new URLSearchParams(args), {signal: AbortSignal.timeout(90000)}).catch(e => { throw new Error(e.name == 'TimeoutError' ? 'A página oficial demorou demais. Tente de novo.' : 'O Illume está desligado. Abra o programa de novo.') }), j = await r.json().catch(() => { throw new Error('Um arquivo do Illume não carregou.') });
+  if (j && j.erro) { if (j.detalhe) console.error(url, j.detalhe); throw Object.assign(new Error(j.erro), {limite: j.limite}) }
   return j;
 }
 
 /* ---------- dados guardados no navegador ---------- */
-const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','visitas','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho']; // o resto é por personagem
+const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho','menu']; // o resto é por personagem
 const chave = k => GERAIS.includes(k) ? k : `p:${perfil ? perfil.c : ''}:${k}`;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(chave(k))) ?? padrao } catch { return padrao } };
 const gravar = (k, v) => localStorage.setItem(chave(k), JSON.stringify(v));
@@ -44,7 +42,6 @@ let perfil = null, D = null, base = 'padrao', jogador = null, alvo = null, plano
   metas = {}, barra = {}, teclas = TECLAS, trocas = 6, ordem = 'recomendada', concluidas = [], melhores = 'coreia';
 let aba = 'Início', peca = 1, carta = 42, skill = '', tabu = '1', no = null, cat = null, todas = false, aviso = '', arrasto = null;
 let achados = {eu: [], alvo: []}, lendo = false, erro = '', quando = 0, proxima = 0;
-let rank = {classe: null, r: '', servidor: '', chave: '', dados: null, lendo: false, erro: '', quando: 0};
 
 const classe = () => D && D.perfil.classe;
 const coreano = () => !!perfil && perfil.r == 'kr';             // perfil da Coreia: só para ver, as regras de lá são outras
@@ -236,6 +233,7 @@ function conjuntoMeta() {
   conjDe = {D, B, r: fica ? meu : c, nota: fica && Object.keys(c).length ? `Em ${B.nome} o conjunto é ${nomeConjuntos(contar(Object.values(c)))}. Como o foco é o dano, o seu fica: os bônus dele rendem ≈ ${pct(a)}, contra ${pct(b)}.` : ''}; return conjDe.r;
 }
 const notaConjunto = () => { conjuntoMeta(); return focoCp() != 'cp' && conjDe.D == D && conjDe.B == B && conjDe.nota || '' };
+const linhaConjunto = ([n, q]) => `<div class="li"><span><b>${esc(n)}</b> <small>${q} carta${q > 1 ? 's' : ''}</small><br><small>${(JOGO.conjuntos[n] || []).map(([k, t]) => `<span class="${q >= k ? 'bom' : ''}">${k}: ${esc(t)}</span>`).join('<br>')}</small></span></div>`;
 const nomeConjuntos = l => l.map(([n, q]) => `${q} ${n}`).join(' + ');
 /* tentativas e custo médios para aprimorar, com o bônus que cada falha soma */
 function custoAprimorar(it, ate) {
@@ -269,7 +267,8 @@ const umEm = p => p ? `1 em ${num(Math.max(1, Math.round(100 / p)))}` : '';
 /* a linha que veio da pedra filosofal: sintonizar nunca troca ela */
 const ehFixa = (c, n) => (c.fixa || []).includes(n);
 /* linhas da peça que os melhores quase não usam */
-const linhasRuins = c => { const R = referencia(c.slot); return R && R.sub.length ? c.sub.map(x => x[0]).filter(n => uso(R.sub, n) < USO_RUIM && !ehFixa(c, n)).sort((a, b) => uso(R.sub, a) - uso(R.sub, b)) : [] };
+/* a linha que vale tirar desta peça na meta de agora: a mesma resposta no cartão, na tabela da peça, nos Objetivos e em "Por qual linha começar" */
+const trocaDe = c => trocasDaPeca(c, focoCp(), focoCp() == 'cp' ? null : pesosProntos())[0];
 /* algumas peças têm linhas fixas (braceletes Ascension, Liberator, Pilgrim): nada do que elas têm está no sorteio. Sintonizar não adianta, tem que trocar a peça */
 const trocarPeca = c => { const t = SORTEIO.soul_chance[c.slot] || {}; return c.sub.length > 0 && !c.sub.some(x => t[x[0]]) && bons(c.slot).some(n => t[n]) };
 /* pedras que os melhores caçam: [texto, atributos]; os tipos de Damage Boost viram uma linha só */
@@ -335,15 +334,12 @@ function missoes() {
     add('tr:' + s, daPeca(c), 'Trocar a carta', outra ? [[`${familia(c.nome)}`, c.img]] : [], [...(nova ? [[outra ? `Carta ${nova}` : `Outra carta ${nova}`, imgCarta(s, nova)]] : []), ...Object.entries(P.fica[s]).map(([n, v]) => comIcone(n, '+' + v))], {info, ganho: PESO_SKILL * sobe + (conta ? PESO_CONJUNTO / faltam : 0) || 10, facil: 25, cp: cpCarta(c, P.fica[s], nova || familia(c.nome), 5, true)});
   }
   for (const [s, n] of P.pecas) { const p = chanceSoul(item(s), [], 1), c = item(s), [sai] = c.sub.filter(x => !ehFixa(c, x[0])).sort((a, b) => cpLinha(a[0], numero(a[1])) - cpLinha(b[0], numero(b[1]))), cp = cpSkill(n); if (cp && sai) { cp.v -= cpLinha(sai[0], numero(sai[1])); cp.det += `, no lugar da linha que menos soma (${sai[0]})` } add('pc:' + s + n, daPeca(item(s)), 'Sintonizar uma skill', [], [comIcone(n, '+1')], {chance: p, ganho: PESO_SKILL, facil: p, cp}) }
-  const procuradas = procura(), boas = pedrasBoas(), chance = chancePedra(boas.flatMap(x => x[1])), W = F == 'danocp' ? pesosProntos() : null;
+  const procuradas = procura(), boas = pedrasBoas(), chance = chancePedra(boas.flatMap(x => x[1])), W = F == 'cp' ? null : pesosProntos();
   for (const c of D.itens.filter(x => x.slot < 40)) {
     const R = referencia(c.slot), onde = daPeca(c);
     if (trocarPeca(c)) { const [nome, , img] = R.pecas[0] || ['outra do mesmo tipo']; add('tp:' + c.slot, onde, 'Trocar a peça', [], [[nome, img]], {info: `que dê ${bons(c.slot).slice(0, 3).join(', ')}`, ganho: 100, facil: 20, de: origem(c.slot), cp: cpTroca(c, nome)}); continue }
-    const quer = bons(c.slot).filter(n => !c.sub.some(x => x[0] == n)), p = chanceSoul(c, quer);
-    const fracas = linhasRuins(c).slice(0, quer.length); // cada linha fraca dá lugar a um atributo que falta
-    if (F != 'dano') { // com foco no CP, a troca é a do quadro "Por qual linha começar": uma linha por peça, a que mais rende por tentativa
-      const r = trocasDaPeca(c, F, W)[0]; if (r) add('sb:' + c.slot, onde, 'Sintonizar', texto([r.x.n]), texto(r.aceita.slice(0, 4).map(y => y.n)), {info: r.aceita.length > 4 ? `ou mais ${r.aceita.length - 4}` : '', chance: r.p, ganho: W ? PESO_PCT * r.dDano : r.dDano, facil: r.p, de: F == 'cp' ? '' : origem(c.slot), cp: {v: r.dCp, fora: [], det: 'Na média das linhas em que vale parar, todas no valor máximo'}});
-    } else if (fracas.length) add('sb:' + c.slot, onde, 'Sintonizar', texto(fracas), texto(quer), {chance: p, ganho: soma(fracas.map((n, i) => uso(R.sub, quer[i]) - uso(R.sub, n))), facil: p, de: origem(c.slot), cp: cpSintonia(c, fracas, quer)});
+    const r = trocasDaPeca(c, F, W)[0]; // uma linha por peça, a que mais rende por tentativa
+    if (r) add('sb:' + c.slot, onde, 'Sintonizar', texto([r.x.n]), texto(r.aceita.slice(0, 4).map(y => y.n)), {info: r.aceita.length > 4 ? `ou mais ${r.aceita.length - 4}` : '', chance: r.p, ganho: W ? PESO_PCT * r.dDano : r.dDano, facil: r.p, de: F == 'cp' ? '' : origem(c.slot), cp: {v: r.dCp, fora: [], det: 'Na média das linhas em que vale parar, todas no valor máximo'}});
     const ate = Math.min(c.max || 0, (R || {}).mais || 0);
     if (ate > c.mais) { const k = custoAprimorar(c, ate), q = ate - c.mais; add('ap:' + c.slot, onde, 'Aprimorar', [['+' + c.mais]], [['+' + ate]], {info: k ? `cerca de ${Math.round(k.vezes)} tentativa${k.vezes >= 1.5 ? 's' : ''}, ${milhoes(k.kinah)} de Kinah` : '', ganho: q * (PESO_NIVEL[c.slot] || 4), facil: k ? 100 * q / k.vezes : 50, de: 'global', cp: cpNivel(c, c.mais, ate)}) }
     if (podeAmplificar(c)) { const a = c.ampl || 0; add('am:' + c.slot, onde, 'Amplificar', [['+' + a]], [['+' + (a + 1)]], {info: `vai até +${c.maxAmpl}`, ganho: GANHO_AMPL(c), facil: 50, cp: cpNivel(c, c.mais + a, c.mais + a + 1)}) }
@@ -360,12 +356,6 @@ function missoes() {
   for (const b of PROPRIOS) { const t = trocaPropria(b); if (t && t.perde) foraDoFoco++; if (t && t.rende) add('dae:' + b, {k: 'dae:' + b, tabu: b, nome: D.tabuleiros[b], sub: 'Tabuleiro do Daevanion, com cristais próprios'}, !t.fecha.length ? 'Abrir' : 'Trocar nós', contarNos(t.fecha), contarNos(t.abre), {info: t.fecha.length ? '' : 'com cristais livres', ganho: Math.max(5, PESO_PCT * t.dano), facil: 100, cp: t.cp, abre: t.abre.length}) }
   missoesPan(add);
   return {L: focar(L), P};
-}
-/* o que as linhas fracas somam de CP perto das que faltam, na média de cada uma sair */
-function cpSintonia(c, fracas, quer) {
-  const t = SORTEIO.soul_chance[c.slot] || {}, chances = soma(quer.map(n => t[n] || 0)); if (!faixaCp() || !chances) return null;
-  const entra = soma(quer.map(n => (t[n] || 0) * cpLinha(n, tetoLinha(c, n)))) / chances, sai = soma(fracas.map(n => cpLinha(n, Math.max(numero((c.sub.find(x => x[0] == n) || [0, 0])[1]), tetoLinha(c, n)))));
-  return {v: fracas.length * entra - sai, fora: quer.filter(n => pesoCp(n) == null), det: 'Todas as linhas no valor máximo'};
 }
 const tipo = x => x.id.split(':')[0], categoria = x => Object.keys(CATEGORIAS).find(c => CATEGORIAS[c].includes(tipo(x)));
 /* uma missão por skill, peça, carta ou tabuleiro, com todos os passos dela; o melhor passo vem primeiro */
@@ -472,7 +462,7 @@ function telaPersonagem() {
   let h = `<div class="painel boneco"><div class="pecas">${LADOS[0].map(quadro).join('')}${extras}</div>
     <div class="retrato">${p.img ? `<div class="aro"><img src="${esc(p.img)}" alt=""></div>` : ''}<h2>${esc(p.nome)}</h2><small>${esc([p.classe, 'nível ' + p.nivel, p.servidor].join(' · '))}</small>${p.legiao ? `<small>${esc(p.legiao)}</small>` : ''}${p.titulo ? `<small class="titulo">${esc(p.titulo)}</small>` : ''}
       <b class="cp">${p.cp ? num(p.cp) : '—'}</b><small>Combat Power${desde ? ` · ${desde > 0 ? '+' : ''}${num(desde)} desde ${cps[0].d.split('-').reverse().slice(0, 2).join('/')}` : ''}</small>
-      ${ref && p.cp ? `<div class="barra"><i style="width:${Math.min(100, 100 * p.cp / ref)}%"></i></div><small>${num(100 * p.cp / ref)}% de ${esc(alvo ? alvo.nome : 'quem lidera a classe')} (${num(ref)})</small>` : ''}</div>
+      ${ref && p.cp ? `<div class="barra"><i style="width:${Math.min(100, 100 * p.cp / ref)}%"></i></div><small>${num(100 * p.cp / ref)}% ${alvo ? 'de ' + esc(alvo.nome) : `da média dos melhores da classe em ${dia(CLASSES.quando)}`} (${num(ref)})</small>` : ''}</div>
     <div class="pecas">${direita.join('')}</div><div class="pecas cartas6">${[...CARTAS, ...SO_COREIA[1].filter(item)].map(quadro).join('')}</div>${primeiras.length ? '<small class="legenda">Os números mostram por onde começar, na ordem escolhida em Objetivos.</small>' : ''}</div>`;
   const minhas = contar(D.itens.flatMap(x => x.sub.map(v => v[0]))), chaves = tabela.filter(x => saiNoGlobal(x[0])).slice(0, 6);
   h += '<div class="dois">' + (sem && !coreano() ? painel('Linhas de soul bind', '<small>quantas vezes cada atributo aparece nas peças</small><div class="soma-soul">' + Object.entries(minhas).map(([, [n, q]]) => `<span class="at">${esc(n)} <b>${q}×</b></span>`).join('') + '</div>') : chaves.length ? painel(`O que mais importa para ${esc(p.classe)}`, `<small>quantas linhas de soul bind: ${visita() ? esc(p.nome) : 'você'} / média dos melhores</small> ${selo(mostra ? 'coreia' : 'global')}` + chaves.map(([n, q]) => { const v = uso(minhas, n); return `<div class="medida"><span>${esc(n)}</span><div class="barra"><i style="width:${Math.min(100, 100 * v / q)}%"></i></div><b class="${v >= q * 0.8 ? 'bom' : 'falta'}">${v} / ${num(q)}</b></div>` }).join('') + (coreano() ? '' : `<p>${bt('aba', 'Equipamento', 'Ver em que peças cada uma sai', 'link')}</p>`)) : '');
@@ -532,13 +522,14 @@ function abrirBalao(slot, fixo = balao.fixo) {
 function tirarRealce() { document.querySelectorAll('.olhando').forEach(x => x.classList.remove('olhando')) }
 function fecharBalao() { balao = {slot: 0, fixo: false}; $('balao').hidden = true; tirarRealce() }
 
-const slotSkill = (n, {k = '', fixa, nivel, usada} = {}) => { const s = n && sk(n); return `<div class="slot ${n && n == skill ? 'sel' : ''} ${usada ? 'usada' : ''}" data-k="${k}" data-n="${esc(n || '')}" ${n && !nivel ? `data-a="skill" data-v="${esc(n)}"` : ''} draggable="${!!s && !fixa && !nivel}" title="${esc(n || '')}">${s ? `<img draggable="false" src="${esc(s.i)}" alt="${esc(n)}"><i>${nivel || s.v}</i>${k ? `<button type="button" class="fora" data-a="tirarBarra" data-v="${k}" title="Tirar da barra" aria-label="Tirar ${esc(n)} da barra">×</button>` : ''}` : ''}</div>` };
+const slotSkill = (n, {k = '', fixa, nivel, usada} = {}) => { const s = n && sk(n); return `<div class="slot ${n && n == skill ? 'sel' : ''} ${usada ? 'usada' : ''}" data-k="${k}" data-n="${esc(n || '')}" ${n && !nivel ? `id="${k ? 'vaga-' + k : 'sk-' + esc(n)}" data-a="skill" data-v="${esc(n)}" role="button" tabindex="0" aria-label="${esc(n)}${k ? `, tecla ${esc(nomeTecla(k.split('-')[1]))}, camada ${k[0]}` : ''}"` : k && (sk(skill) || {c: 'Passive'}).c != 'Passive' ? `data-a="porAqui" data-v="${k}" role="button" tabindex="0" aria-label="Pôr ${esc(skill)} aqui"` : ''} draggable="${!!s && !fixa && !nivel}" title="${esc(n || '')}">${s ? `<img draggable="false" src="${esc(s.i)}" alt="${esc(n)}"><i>${nivel || s.v}</i>${k ? `<button type="button" class="fora" data-a="tirarBarra" data-v="${k}" title="Tirar da barra" aria-label="Tirar ${esc(n)} da barra">×</button>` : ''}` : ''}</div>` };
 
 /* ---------- Skills: o nível que a pessoa quer em cada uma e o que fazer para chegar lá ---------- */
 const deLugar = (n, carta) => soma(D.itens.filter(x => x.slot > 40 == carta).map(x => doItem(x, n)));
 const DE_ONDE = n => [[pontosDe(n), 'de pontos'], [nosAbertos(n), 'do Daevanion'], [deLugar(n, true), 'das Arcanas'], [deLugar(n, false), 'do equipamento']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
 const skNivel = (n, t, cl = '') => `<span class="at ${cl}">${sk(n) ? `<img src="${esc(sk(n).i)}" alt="">` : ''}${esc(n)} ${t}</span>`;
-function telaSkills() {
+const telaSkills = () => telaPresets() + telaNiveis();
+function telaNiveis() {
   if (semComparar()) return convite('Escolha uma meta para pôr o nível que você quer em cada skill e ver como chegar lá.') + telaOutrasSkills() + telaMelhoresEspec();
   if (focoCp() == 'cp') return `<div class="painel convite"><p>A meta agora é Combat Power, e nela o nível de cada skill não importa. Para escolher os níveis, troque a meta.</p>${bt('meta', 'skills', 'Usar "Minhas skills" como meta', 'mini')}</div>` + painelSkillsCp('A ordem da barra e da macro, as especializações e passar pontos de uma skill para outra mudam o dano, não o Combat Power.') + telaMelhoresEspec();
   const livre = planejar(), P = planoArcanas(), passos = ['Active', 'Passive'].flatMap(c => pontos(c).passos);
@@ -576,7 +567,7 @@ function telaCaminho(P, livre, passos) {
   const T = trocasDae(), contando = !mudancas('1'), nos = T.l.map(m => `<button type="button" class="passo-sk" data-a="verTabu" data-v="${m.b}"><span><b>${esc(D.tabuleiros[m.b])}</b>${m.fecha.length ? `<small><b class="tira-no">Tire:</b> ${esc(resumoNos(m.fecha))}</small>` : ''}${m.abre.length ? `<small><b class="abre-no">Abra:</b> ${esc(resumoNos(m.abre))}</small>` : ''}</span></button>`);
   return `<div class="painel"><h2>Como chegar lá</h2><div class="caminho-sk">
     <section><h4>Pontos de skill</h4><small>${bolsa}</small>${pts.join('') || '<p class="bom">✔ Nada para mudar.</p>'}</section>
-    <section><h4>Daevanion</h4>${contando ? '<p class="nota" role="status">Fazendo a conta…</p>' : (nos.join('') || '<p class="bom">✔ Nada para mudar.</p>') + (T.perde ? `<p class="nota">Isto baixaria o Combat Power em ${num(Math.abs(arredonda(T.cp)))}, então fica fora dos Objetivos com esta meta.</p>` : '')}</section>
+    <section><h4>Daevanion</h4>${contando ? erroPlano ? `<p>${contaFalhou()}</p>` : '<p class="nota" role="status">Fazendo a conta…</p>' : (nos.join('') || '<p class="bom">✔ Nada para mudar pelas suas skills.</p>') + (T.perde ? `<p class="nota">Isto baixaria o Combat Power em ${num(Math.abs(arredonda(T.cp)))}, então fica fora dos Objetivos com esta meta.</p>` : '')}</section>
     <section><h4>Arcanas</h4>${cartas.join('') || '<p class="bom">✔ Nada para mudar.</p>'}</section>
     <section><h4>Equipamento</h4>${temEq || '<small>Nenhuma peça sua dá nível de skill.</small>'}${pecas.join('')}${cabe}</section></div></div>`;
 }
@@ -596,7 +587,7 @@ function painelSkillsCp(semCp) {
 function telaArcanas() {
   if (semComparar()) {
     const c = item(carta), todos = conjuntosDe(D.itens), tenho = todos.filter(x => x[1] > 1), soltas = todos.filter(x => x[1] < 2).map(x => x[0]);
-    return '<div class="cartas">' + porSlot(x => x.slot > 40).map(x => cartao(x, carta)).join('') + '</div><div class="dois">' + (c ? painel(esc(c.nome) + ' +' + c.mais, c.skills.map(s => linha(s.n, '+' + s.v, '', s.i, 'g')).join('')) : '') + painel('Bônus de conjunto', tenho.map(([n, q]) => `<div class="li"><span><b>${esc(n)}</b> <small>${q} carta${q > 1 ? 's' : ''}</small><br><small>${(JOGO.conjuntos[n] || []).map(([k, t]) => `<span class="${q >= k ? 'bom' : ''}">${k}: ${esc(t)}</span>`).join('<br>')}</small></span></div>`).join('') + (soltas.length ? `<p class="nota">Sem bônus, uma carta de cada: ${esc(soltas.join(', '))}.</p>` : '')) + '</div>';
+    return '<div class="cartas">' + porSlot(x => x.slot > 40).map(x => cartao(x, carta)).join('') + '</div><div class="dois">' + (c ? painel(esc(c.nome) + ' +' + c.mais, c.skills.map(s => linha(s.n, '+' + s.v, '', s.i, 'g')).join('')) : '') + painel('Bônus de conjunto', tenho.map(linhaConjunto).join('') + (soltas.length ? `<p class="nota">Sem bônus, uma carta de cada: ${esc(soltas.join(', '))}.</p>` : '')) + '</div>';
   }
   const P = planoArcanas(), cp = focoCp() == 'cp', c = item(carta), quero = cp ? [] : contar(Object.values(conjuntoMeta())), h = telaInvestir(P.trocar) + '<div class="cartas">' + porSlot(x => x.slot > 40).map(x => cartao(x, carta, P.tag[x.slot], `<small class="conj-de">${esc(familia(x.nome))}${P.conj[x.slot] && P.conj[x.slot] != familia(x.nome) ? ` → <b class="bom">${esc(P.conj[x.slot])}</b>` : P.trocar.includes(x.slot) ? ' com outras skills' : ''}</small>${cp ? `<small class="conj-de" title="Quanto a carta soma hoje, em skills e pontos de deus">${cpSolto(cpDaCarta(x))}</small>` : ''}`)).join('') + '</div>' + `<div class="painel">${faixaTrocas()}${cp ? `<p class="nota">Pelo CP, o que conta na carta é a cor, o + e ser da Season 2 (${SEASON2.join(', ')}), que dá 2 pontos de deus por +, em vez de 1. Entre duas cheias a diferença é pequena, perto de ${num(arredonda(5 * faixaCp().deus))}. As skills não mudam o CP: fique com as das suas metas. O bônus de conjunto dá dano, e o CP dele não foi medido.</p>` : ''}${quero.length ? `<div class="conjuntos">${quero.map(([n, q]) => { const v = uso(conjuntosDe(D.itens), n), alvoB = (JOGO.conjuntos[n] || []).filter(b => b[0] <= q); return `<div><b>${esc(n)}</b><span class="pips">${Array.from({length: q}, (_, i) => `<i class="${i < v ? 'bom' : ''}"></i>`).join('')}</span><span>${Math.min(v, q)} de ${q} cartas</span><small>${alvoB.map(b => `<span class="${v >= b[0] ? 'bom' : ''}">${v >= b[0] ? '✔ ' : ''}${b[0]} cartas: ${esc(b[1])}</span>`).join('<br>')}</small></div>` }).join('')}${notaConjunto() ? `<p class="nota">${esc(notaConjunto())}</p>` : ''}<p class="nota">O bônus de 4 só liga com a quarta carta. Quando a carta trocada é só pelo conjunto, procure uma com as skills de "Como deve ficar".</p></div>` : ''}</div>`;
   if (!c) return h;
@@ -608,21 +599,21 @@ function telaArcanas() {
 }
 
 /* soul bind: cada linha da peça é boa, serve ou é fraca, pelo quanto os melhores da classe usam */
-const notaLinha = q => q >= USO_BOM ? 'bom' : q < USO_RUIM ? 'ruim' : 'meio';
+const notaLinha = (q, sai) => sai ? 'ruim' : q >= USO_BOM ? 'bom' : 'meio';
 function cartaoPeca(c, G = null) {
-  const R = referencia(c.slot), g = G && G[c.slot], soma1 = g ? arredonda(somaCp(g)) : 0, troca = trocarPeca(c), n = linhasRuins(c).length, tem = R && R.sub.length && c.sub.length;
-  const tag = G ? soma1 ? ['investir', '+' + num(soma1) + ' CP'] : g ? ['rolar', 'CP não medido'] : ['manter', 'em dia'] : troca ? ['trocar', 'trocar peça'] : !tem ? null : n ? ['rolar', n + (n > 1 ? ' fracas' : ' fraca')] : ['manter', 'boas'];
-  return `<button type="button" class="carta g-${esc(c.grau || '')} ${c.slot == peca ? 'sel' : ''}" data-a="peca" data-v="${c.slot}" data-dica="${c.slot}" aria-pressed="${c.slot == peca}"><img src="${esc(c.img)}" alt=""><span>${PECA[c.slot] || 'Peça ' + c.slot} +${c.mais}</span>${estrelas(c)}${tem ? `<span class="pontos">${c.sub.map(x => `<i class="${troca ? 'ruim' : ehFixa(c, x[0]) ? 'meio' : !G ? notaLinha(uso(R.sub, x[0])) : g && g.passos.some(y => tipo(y) == 'sb' && y.sai[0][0] == x[0]) ? 'ruim' : 'bom'}"></i>`).join('')}</span>` : ''}${tag ? `<span class="tag ${tag[0]}">${tag[1]}</span>` : ''}</button>`;
+  const R = referencia(c.slot), g = G && G[c.slot], soma1 = g ? arredonda(somaCp(g)) : 0, troca = trocarPeca(c), tem = R && R.sub.length && c.sub.length, r = !G && tem && trocaDe(c);
+  const tag = G ? soma1 ? ['investir', '+' + num(soma1) + ' CP'] : g ? ['rolar', 'CP não medido'] : ['manter', 'em dia'] : troca ? ['trocar', 'trocar peça'] : !tem ? null : r ? ['rolar', pesosProntos() ? `1 linha: +${num(r.dDano)}%` : 'trocar 1 linha'] : ['manter', 'em dia'];
+  return `<button type="button" class="carta g-${esc(c.grau || '')} ${c.slot == peca ? 'sel' : ''}" data-a="peca" data-v="${c.slot}" data-dica="${c.slot}" aria-pressed="${c.slot == peca}"><img src="${esc(c.img)}" alt=""><span>${PECA[c.slot] || 'Peça ' + c.slot} +${c.mais}</span>${estrelas(c)}${tem ? `<span class="pontos">${c.sub.map(x => `<i class="${troca ? 'ruim' : ehFixa(c, x[0]) ? 'meio' : !G ? notaLinha(uso(R.sub, x[0]), r && r.x.n == x[0]) : g && g.passos.some(y => tipo(y) == 'sb' && y.sai[0][0] == x[0]) ? 'ruim' : 'bom'}"></i>`).join('')}</span>` : ''}${tag ? `<span class="tag ${tag[0]}">${tag[1]}</span>` : ''}</button>`;
 }
 /* quanto cada linha soma ao Combat Power no valor máximo dela nesta peça. CP não é dano, então não entra na ordem dos objetivos */
 function cpSoul(c) { const l = Object.keys(SORTEIO.soul_chance[c.slot] || {}).map(n => [n, arredonda(cpLinha(n, tetoLinha(c, n)))]).filter(x => x[1]); return l.length ? Object.fromEntries(l) : null }
 /* a tabela da peça: o que os melhores usam, o CP, o que a pessoa já tem e o quanto cada linha cai ali */
 function quadroSoul(c, R) {
-  const t = SORTEIO.soul_chance[c.slot] || {}, minhas = Object.fromEntries(c.sub), topo = Math.max(...Object.values(t)), quer = bons(c.slot).filter(n => !(n in minhas)), p = chanceSoul(c, quer), cp = cpSoul(c), W = pesosProntos();
-  const F = focoCp(), sobem = F == 'cp' && cp ? Object.keys(cp).sort((a, b) => cp[b] - cp[a]).slice(0, 8) : [], r = F == 'cp' ? trocasDaPeca(c, F, null)[0] : null; // com foco em CP, a tabela vem na ordem dele
+  const t = SORTEIO.soul_chance[c.slot] || {}, minhas = Object.fromEntries(c.sub), topo = Math.max(...Object.values(t)), cp = cpSoul(c), W = pesosProntos();
+  const F = focoCp(), sobem = F == 'cp' && cp ? Object.keys(cp).sort((a, b) => cp[b] - cp[a]).slice(0, 8) : [], r = trocaDe(c); // com foco em CP, a tabela vem na ordem dele
   const l = [...R.sub.filter(([n, q]) => F == 'cp' ? sobem.includes(n) || n in minhas : q >= USO_RUIM || n in minhas), ...[...new Set([...c.sub.map(x => x[0]), ...sobem])].filter(n => !R.sub.some(y => y[0] == n)).map(n => [n, 0])]; if (F == 'cp') l.sort((a, b) => ((cp || {})[b[0]] || 0) - ((cp || {})[a[0]] || 0));
-  return `<table class="soul"><tr><th>Atributo</th><th>Melhores usam</th>${W ? '<th title="Quanto a linha soma ao seu dano, pela calculadora">Dano</th>' : ''}${cp ? '<th title="Quanto a linha soma ao Combat Power">CP</th>' : ''}<th>Cai aqui</th><th>${visita() ? 'Nesta peça' : 'Você'}</th></tr>${l.map(([n, q]) => { const meu = n in minhas, falta = F == 'cp' ? !!r && r.aceita.some(y => y.n == n) : q >= USO_BOM, cl = !meu ? falta ? 'quero' : '' : F != 'cp' ? notaLinha(q) : !r ? 'bom' : r.x.n == n ? 'ruim' : 'meio'; return `<tr class="${cl}"><td>${esc(n)}</td><td><div class="barra"><i style="width:${q}%"></i></div>${num(q)}%</td>${W ? `<td>${danoLinha(n, tetoLinha(c, n), W) >= .05 ? '+' + num(danoLinha(n, tetoLinha(c, n), W)) + '%' : '<small>—</small>'}</td>` : ''}${cp ? `<td>${cp[n] ? '+' + num(cp[n]) : '<small>—</small>'}</td>` : ''}<td>${!t[n] ? '<small>não sai</small>' : `${num(t[n])}%${t[n] >= topo * .75 ? ' <small class="bom">fácil</small>' : t[n] <= topo * .45 ? ' <small class="falta">raro</small>' : ''}`}</td><td>${meu ? `<b>${esc(minhas[n])}</b>${ehFixa(c, n) ? ' <small title="Veio da pedra filosofal: sintonizar não troca">fixa</small>' : cl == 'ruim' ? ' <small class="falta">trocar</small>' : ''}` : falta ? '<small class="falta">falta</small>' : '<small>—</small>'}</td></tr>` }).join('')}</table>
-    <p>${F == 'cp' ? r ? `Tire <b>${esc(r.x.n)}</b>: cada tentativa tem <b>${num(r.p)}%</b> de trazer uma linha que vale parar (${umEm(r.p)}), com ${sinalCp(r.dCp)} em média.` : '<span class="bom">Nenhuma troca sobe o CP desta peça.</span>' : quer.length ? `Cada tentativa tem <b>${num(p)}%</b> de trazer ${esc(ou(quer))} (${umEm(p)}).` : '<span class="bom">Esta peça já tem todas as linhas que importam.</span>'}</p>${foraDoGlobal(R, c.slot)}${cp ? `<p class="nota">${W ? '<b>Dano</b> e <b>CP</b>: quanto a linha soma' : '<b>CP</b>: quanto a linha soma ao Combat Power'}, aproximado, no valor máximo dela nesta peça. ${F == 'cp' ? `Uma skill +1 soma ${num(arredonda(cpSkillLinha()))}.` : `CP não é dano: uma skill +1 soma só ${num(arredonda(cpSkillLinha()))}, mas aumenta o seu dano.`}</p>` : ''}
+  return `<table class="soul"><tr><th>Atributo</th><th>Melhores usam</th>${W ? '<th title="Quanto a linha soma ao seu dano, pela calculadora">Dano</th>' : ''}${cp ? '<th title="Quanto a linha soma ao Combat Power">CP</th>' : ''}<th>Cai aqui</th><th>${visita() ? 'Nesta peça' : 'Você'}</th></tr>${l.map(([n, q]) => { const meu = n in minhas, falta = !!r && r.aceita.some(y => y.n == n), cl = !meu ? falta ? 'quero' : '' : F != 'cp' ? notaLinha(q, r && r.x.n == n) : !r ? 'bom' : r.x.n == n ? 'ruim' : 'meio'; return `<tr class="${cl}"><td>${esc(n)}</td><td><div class="barra"><i style="width:${q}%"></i></div>${num(q)}%</td>${W ? `<td>${danoLinha(n, tetoLinha(c, n), W) >= .05 ? '+' + num(danoLinha(n, tetoLinha(c, n), W)) + '%' : '<small>—</small>'}</td>` : ''}${cp ? `<td>${cp[n] ? '+' + num(cp[n]) : '<small>—</small>'}</td>` : ''}<td>${!t[n] ? '<small>não sai</small>' : `${num(t[n])}%${t[n] >= topo * .75 ? ' <small class="bom">fácil</small>' : t[n] <= topo * .45 ? ' <small class="falta">raro</small>' : ''}`}</td><td>${meu ? `<b>${esc(minhas[n])}</b>${ehFixa(c, n) ? ' <small title="Veio da pedra filosofal: sintonizar não troca">fixa</small>' : cl == 'ruim' ? ' <small class="falta">trocar</small>' : ''}` : falta ? '<small class="falta">falta</small>' : '<small>—</small>'}</td></tr>` }).join('')}</table>
+    <p>${r ? `Tire <b>${esc(r.x.n)}</b>: cada tentativa tem <b>${num(r.p)}%</b> de trazer uma linha que vale parar (${umEm(r.p)}), com ${F != 'cp' && W ? `${sinalDano(r.dDano)} e ` : ''}${sinalCp(r.dCp)} em média.` : trocarPeca(c) ? 'Troque a peça antes de mexer nas linhas.' : F != 'cp' && !W && temDano() ? 'Fazendo a conta desta peça…' : `<span class="bom">Nenhuma troca de linha melhora esta peça com esta meta.</span>`}</p>${foraDoGlobal(R, c.slot)}${cp ? `<p class="nota">${W ? '<b>Dano</b> e <b>CP</b>: quanto a linha soma' : '<b>CP</b>: quanto a linha soma ao Combat Power'}, aproximado, no valor máximo dela nesta peça. ${F == 'cp' ? `Uma skill +1 soma ${num(arredonda(cpSkillLinha()))}.` : `CP não é dano: uma skill +1 soma só ${num(arredonda(cpSkillLinha()))}, mas aumenta o seu dano.`}</p>` : ''}
     <details><summary>Tudo o que pode vir</summary><p class="chips">${Object.entries(t).sort((x, y) => y[1] - x[1]).map(([n, v]) => `<span class="at">${esc(n)} <b>${num(v)}%</b>${cp && cp[n] ? ` · +${num(cp[n])} CP` : ''}</span>`).join('')}</p></details>`;
 }
 /* os atributos que a classe procura, quantos a pessoa tem e em que peças cada um cai mais */
@@ -679,7 +670,7 @@ function telaDaevanion() {
   const sou = visita() ? esc(D.perfil.nome) : 'você', diz = {'': m ? `${sou} tem, e a meta também` : 'aberto', add: `a meta tem e ${sou} não: falta abrir`, rem: `${sou} tem e a meta não: tire`, fora: m ? `nem ${sou} nem a meta usam` : 'fechado'};
   const legenda = [['on', m ? `${sou} e a meta têm` : 'aberto', abertos(nos).length - tirar.size], ...(m ? [['add', 'falta abrir', abrir.size], ...(so ? [] : [['rem', 'tirar: a meta não tem', tirar.size]])] : []), ['fora', m ? 'ninguém usa' : 'fechado']];
   const procura = !m && temMeta && (comum ? F == 'cp' || livre === null || !plano : cristaisEm(tabu).total > 0); // a conta ainda está rodando
-  const fazer = !m ? procura ? `<span role="status">${F == 'cp' ? 'Procurando a montagem que mais soma Combat Power…' : `Procurando a melhor montagem com os seus ${num(comum ? cristais().total : cristaisEm(tabu).total)} cristais. Leva alguns segundos…`}</span>` : '' : !abrir.size && !tirar.size ? '<b class="bom">✔ Nada para mudar neste tabuleiro.</b>'
+  const fazer = !m ? procura ? erroPlano && comum ? contaFalhou() : `<span role="status">${F == 'cp' ? 'Procurando a montagem que mais soma Combat Power…' : `Procurando a melhor montagem com os seus ${num(comum ? cristais().total : cristaisEm(tabu).total)} cristais. Leva alguns segundos…`}</span>` : '' : !abrir.size && !tirar.size ? '<b class="bom">✔ Nada para mudar neste tabuleiro.</b>'
     : `${tirar.size ? `<span><b class="tira-no">Tire ${quantosNos(m.fecha)}:</b> ${esc(resumoNos(m.fecha))}</span>` : ''}${abrir.size ? `<span><b class="abre-no">Abra ${quantosNos(m.abre)}:</b> ${esc(resumoNos(m.abre))}</span>` : ''}`;
   const custo = l => soma(l.map(x => CUSTO_NO[x.g] || 0)), semCristal = comum && m && !so && abrir.size ? custo(m.abre) - custo(m.fecha) - cristais().livres : 0, tiraDe = semCristal > 0 ? todos.l.filter(t => t.b != tabu && custo(t.fecha) > custo(t.abre)).map(t => esc(nomes[t.b])) : [];
   h += `<div class="dae-corpo"><div class="painel">${temMeta ? `<p class="so-meta"><span class="troca" role="group" aria-label="O que mostrar no tabuleiro">${[['', 'Os meus e a meta'], ['1', 'Só a meta']].map(([v, n]) => bt('soMeta', v, n, !!v == so ? 'sel' : '', `aria-pressed="${!!v == so}"`)).join('')}</span></p>` : ''}${fazer ? `<p class="fazer-dae">${fazer}${tiraDe.length ? `<small>Os cristais vêm de ${tiraDe.join(' e ')}: tire os nós de lá primeiro.</small>` : ''}${T.perde ? `<small class="perde-dae">Mudar ${comum ? 'os quatro tabuleiros' : 'este tabuleiro'} assim baixaria o Combat Power em ${num(Math.abs(arredonda(comum ? T.cp : T.cp.v)))}. Com esta meta, isso fica fora dos Objetivos.</small>` : ''}</p>` : ''}<p class="legenda-dae">${legenda.map(([c, t, n]) => `<span><i class="no ${c}"></i>${t}${n == null ? '' : ` <b>${n}</b>`}</span>`).join('')}</p>
@@ -688,117 +679,117 @@ function telaDaevanion() {
   h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b>${cpNo(x)}${x.t == 'Start' ? '' : ' · ' + diz[estado(x)]}` : '<small>Clique num nó para ver o que ele dá.</small>'}</p>`;
   if (B) h += campoCristais(comum ? 0 : tabu) + `<p style="text-align:center">${bt('verTabuleiro', doPadrao() ? 'padrao' : B.id, `Ver este tabuleiro em ${esc(doPadrao() ? 'Padrão de ' + classe() : B.nome)}`, 'mini fraco')}</p>`;
   if (faixaCp()) { const r = tiraSem(cpDosNos(so ? nos.filter(x => x.t != 'Start' && naMeta(x)) : abertos(nos))); h += `<p style="text-align:center">${so ? `A meta deste tabuleiro usa ${num(soma(nos.filter(x => x.t != 'Start' && naMeta(x)).map(x => CUSTO_NO[x.g] || 0)))} cristais e soma` : 'Os nós abertos aqui somam'} <b title="${esc(dicaCp(r))}">${cpSolto(r.v)}</b>${r.fora.length ? ` <small title="${esc(r.fora.join(', '))}">fora os que não têm CP medido</small>` : ''}</p>` }
-  const total = comum && T.l.length && faixaCp() ? `<p>Neste tabuleiro: ${seloCp((T.l.find(x => x.b == tabu) || {}).cp) || 'nada muda'} <small>·</small> nos quatro: ${seloCp({v: T.cp, fora: [], det: 'Os quatro tabuleiros dividem os cristais'})}</p>` : '';
+  const aqui = (T.l.find(x => x.b == tabu) || {}).cp, total = comum && T.l.length && faixaCp() ? `<p>Neste tabuleiro: ${seloCp(aqui) || 'nada muda'} <small>·</small> nos quatro: ${seloCp({v: T.cp, fora: [], det: 'Os quatro tabuleiros dividem os cristais'})}</p>${aqui && aqui.v < 0 && T.cp >= 0 ? '<p class="nota">Este perde um pouco de CP, mas faz parte da troca dos quatro tabuleiros, que no total não perde.</p>' : ''}` : '';
   if (!comum) h += `${m && T.n ? `<p>Com a troca: ${faixaCp() ? seloCp(T.cp) || 'mesmo CP' : ''}${Math.abs(T.dano) >= .05 ? ` <small>·</small> ${pct(T.dano)} de dano` : ''}</p>` : ''}<p class="nota">${PARA_QUE[tabu]} Ele tem cristais próprios: mexer aqui não tira dos outros tabuleiros.${!m && !semComparar() ? cristaisEm(tabu).total ? '' : ' Escreva acima quantos cristais dele você tem, e a montagem aparece.' : ''}${m && T.n && B && !doPadrao() ? ` Em cima, o mais perto de ${esc(B.nome)} com os seus cristais.` : m && T.n && tabu == 6 && F != 'cp' ? ' A sugestão segue o que os melhores da sua classe mais abrem.' : ''}</p>`;
   else if (m && m.fecha.length + m.abre.length) h += `${total}<small>Os quatro primeiros tabuleiros dividem os mesmos cristais.${F == 'cp' ? ' A montagem é a que mais soma CP com os cristais que você tem, e o dano pode cair. O que não tem CP medido só sai se o ganho compensar.' : livre ? ` Esta é a montagem que mais rende dano na sua ficha com ${num(cristais().total)} cristais${F == 'danocp' && (ler(guardaLivre(), null) || {}).tinha ? ', sem ficar com menos Combat Power do que você tinha' : ''}. Comece pelo centro: cada nó precisa encostar em um já aberto.` : ''}</small>${T.rende || T.perde ? '' : `<p class="nota">Estas trocas ${doPadrao() ? 'deixam as metas em dia' : `aproximam os tabuleiros de ${esc(B ? B.nome : '')}`}, mas não aumentam o dano. Por isso ficam fora dos Objetivos.</p>`}`;
   return h + `</div><div class="lado-dae">${comum ? '' : rendeNos(tabu)}<div class="painel">${filtroNos(nos, aceso, classe(), so ? 'o que os nós da meta dão' : undefined)}</div></div></div>`;
 }
 
-/* ---------- Ranking ---------- */
-/* o site oficial desligou o ranking; as listas vêm do MetaBot.gg (Global) e da Cielui (Coreia), pelo servidor do app */
+/* a classe do personagem da pessoa, mesmo com o perfil de outro aberto */
 let classePrincipal = '';
 function minhaClasse() {
   if (!visita()) return classe() || '';
   if (!classePrincipal) try { classePrincipal = JSON.parse(localStorage.getItem(`p:${ler('principal', {}).c}:leitura`)).perfil.classe } catch { classePrincipal = '' }
   return classePrincipal;
 }
-async function pedirRanking(k, args) {
-  const outra = rank.chave != k; Object.assign(rank, {chave: k, lendo: true, erro: '', quando: Date.now()}, outra ? {dados: null, todos: false} : {});
-  try { const j = await json('api/ranking', args); if (rank.chave != k) return; rank.dados = j; if (args.de == 'global' && !args.servidor) rank.servidores = {...rank.servidores, [args.r]: [...new Set(j.linhas.map(x => x.servidor))].sort()} }
-  catch (e) { if (rank.chave != k) return; rank.erro = e.message }
-  rank.lendo = false; if (aba == 'Ranking') desenhar();
-}
-function telaRanking() {
-  const kr = melhores == 'coreia', eu = D && !coreano() ? D.perfil : null, pr = ler('principal', null);
-  rank.classe ??= classe() || ''; rank.r ||= pr && pr.r != 'kr' ? pr.r : 'la';
-  const args = kr ? {de: 'coreia', classe: rank.classe} : {de: 'global', classe: rank.classe, r: rank.r, servidor: rank.servidor}, k = JSON.stringify(args);
-  if (rank.chave != k || (!rank.lendo && Date.now() - rank.quando > LISTA_VALE * 1000)) pedirRanking(k, args);
-  const d = rank.dados, op = (v, t, sel) => `<option value="${esc(v)}" ${v == sel ? 'selected' : ''}>${esc(t)}</option>`;
-  const servidores = [...new Set([rank.servidor, eu && perfil.r == rank.r ? eu.servidor : '', ...((rank.servidores || {})[rank.r] || [])])].filter(Boolean);
-  let h = `<div class="painel filtros"><div class="fila"><small>Servidor:</small>${trocaMelhores()}${kr ? '' : `<select data-rk="r" aria-label="Região">${Object.entries(REGIOES).filter(([r]) => r != 'kr').map(([r, t]) => op(r, t, rank.r)).join('')}</select><select data-rk="servidor" aria-label="Servidor">${op('', 'Todos os servidores', rank.servidor)}${servidores.map(x => op(x, eu && x == eu.servidor ? x + ' (o seu)' : x, rank.servidor)).join('')}</select>`}</div>
-    <div class="fila">${['', ...Object.keys(CLASSES.classes)].map(c => bt('rkClasse', c, c || 'Todas', 'mini op ' + (c == rank.classe ? 'sel' : ''))).join('')}</div></div>`;
-  if (rank.erro) return h + `<div class="painel falta">${esc(rank.erro)} ${bt('rkDeNovo', '', 'Tentar de novo', 'mini')}</div>`;
-  if (!d) return h + ESQUELETO;
-  const l = d.linhas, sou = x => eu && !kr && x.nome == eu.nome && x.servidor == eu.servidor, meu = l.findIndex(sou), minha = minhaClasse(), ultimo = l[l.length - 1];
-  const lugar = !eu || kr || !ultimo || (rank.classe && rank.classe != eu.classe) || perfil.r != rank.r || (rank.servidor && rank.servidor != eu.servidor) ? '' : meu >= 0 ? `${esc(eu.nome)} está em <b>${meu + 1}º</b>.` : eu.cp < ultimo.cp ? `Para ${esc(eu.nome)} entrar nesta lista faltam <b>${num(ultimo.cp - eu.cp)}</b> de CP.` : '';
-  const mostra = rank.todos ? l : l.slice(0, 25);
-  h += `<div class="painel"><h2>${rank.classe ? `${esc(rank.classe)} mais fortes` : 'Os mais fortes'} ${selo(kr ? 'coreia' : 'global')}</h2><p class="nota">${lugar} Ordem por Combat Power.</p>
-    <table class="ranking"><tr><th>#</th><th>Jogador</th>${rank.classe ? '' : '<th class="some">Classe</th>'}<th>CP</th><th class="some">Nível de item</th>${kr ? '' : '<th class="some">7 dias</th>'}<th></th></tr>${mostra.map((x, i) => `<tr class="${i < 3 ? 'podio p' + (i + 1) : ''} ${sou(x) ? 'eu' : ''}"><td><b>${i + 1}</b></td><td><div class="jog">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : ''}<span>${esc(x.nome)}<br><small>${esc(x.servidor)}${rank.classe ? '' : `<span class="so-cel"> · ${esc(x.classe)}</span>`}</small></span></div></td>${rank.classe ? '' : `<td class="some">${esc(x.classe)}</td>`}<td><b>${num(x.cp)}</b></td><td class="some">${num(x.item)}</td>${kr ? '' : `<td class="some ${x.semana > 0 ? 'bom' : ''}">${x.semana > 0 ? '+' + num(x.semana) : '—'}</td>`}<td><div class="fila dir">${bt('rkVer', i, rank.abrindo == i ? 'Abrindo…' : 'Ver perfil', 'mini fraco', rank.abrindo >= 0 ? 'disabled' : '')}${minha && x.classe == minha && !sou(x) ? bt('rkMeta', i, 'Usar como meta', 'mini', rank.abrindo >= 0 ? 'disabled' : '') : ''}</div></td></tr>`).join('')}</table>
-    ${l.length ? '' : '<p>Ninguém aparece nesta lista por enquanto.</p>'}${l.length > mostra.length ? `<p>${bt('rkTodos', '', `Mostrar os ${l.length}`, 'fraco')}</p>` : ''}</div>`;
-  const hora = new Date(d.quando * 1000).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
-  return h + `<p class="nota">Fonte: <a href="${esc(d.fonte[1])}" target="_blank" rel="noopener">${esc(d.fonte[0])}</a>, ${kr ? `lista de ${esc(d.refeita || '?')}` : `lida às ${hora}`}.${kr ? ' A Coreia está alguns patches à frente: nível 55 e peças que ainda não existem no Global.' : ''}</p>`;
-}
-async function rankAchar(i) {
-  const x = rank.dados.linhas[i]; rank.abrindo = +i; desenhar(); let c = null;
-  try { c = await json('api/achar', {n: x.nome, s: x.r == 'kr' ? x.s : x.servidor, r: x.r}); if (!c) rank.erro = `Não achei ${x.nome} no site oficial.` } catch (e) { rank.erro = e.message }
-  rank.abrindo = -1; if (!c) desenhar(); return c;
-}
-
 /* ---------- Início ---------- */
-const CAMINHOS = {
-  Objetivos: ['O que fazer agora', 'As melhorias, na ordem que mais rende.'],
-  Personagem: ['Meu personagem', 'Peças e atributos num lugar só.'],
-  Equipamento: ['Equipamento', 'Soul bind, pedras e chances.'],
-  Arcanas: ['Arcanas', 'Manter, rolar ou trocar.'],
-  Skills: ['Skills', 'O nível que você quer em cada uma.'],
-  Daevanion: ['Daevanion', 'Que nós abrir e tirar.'],
-  Pantheon: ['Pantheon', 'Suas peças e o que buscar.'],
-  Builds: ['Builds', 'Siga alguém ou monte a sua.'],
-  Calculadora: ['Calculadora de dano', 'A barra, a macro e o seu DPS.'],
-  Lutas: ['Lutas', 'Seu DPS em cada chefe.'],
-  Mapa: ['Mapa', 'Cubos, plantas, chefes e pets.'],
-  Ranking: ['Ranking', 'Os mais fortes de cada classe.'],
-};
+/* de cima para baixo: como o personagem está, a próxima melhoria (uma de cada vez) e atalhos pequenos para o resto */
 const ESQUELETO = '<div class="painel esqueleto"></div>'.repeat(2);
+const PASSOS_INICIO = 5, TEMPO_PASSO = 9000; // quantas sugestões passam e quanto cada uma fica, em milissegundos
+const atalhoClasses = titulo => `<section><h2>${titulo}</h2><div class="classes-mini">${Object.keys(CLASSES.classes).map(c => bt('verClasse', c, `<img src="${iconeClasse(c)}" alt=""><span>${c}</span>`, 'fraco', `title="O que os melhores de ${c} usam"`)).join('')}</div></section>`;
 function telaInicio() {
-  if (!perfil) return `<section class="capa vazia"><div><h1>Deixe seu personagem mais forte</h1><p>Busque o nome dele e veja o que falta em cada peça, quais skills subir e por onde começar.</p><div class="fila">${bt('boasVindas', '', 'Escolher meu personagem')}${bt('aba', 'Builds', 'Ver as builds', 'fraco')}${bt('aba', 'Ranking', 'Ver os mais fortes', 'fraco')}</div></div></section>`;
+  if (!perfil) return `<section class="heroi vago"><div><h1>Deixe seu personagem mais forte</h1><p>Escreva o nome dele e veja o que falta em cada peça, quais skills subir e por onde começar.</p>${formBusca('palco', 'Nome do seu personagem')}</div></section><div class="painel atalhos">${atalhoClasses('Ver uma classe')}</div>`;
   if (!D) return erro ? `<div class="painel falta">${esc(erro)} ${bt('atualizar', '', 'Tentar de novo', 'mini')}</div>` : ESQUELETO;
-  const p = D.perfil, sem = semComparar(), {L} = missoes(), T = sem ? null : daClasse(), ref = alvo ? alvo.cp : T && T.cp, nomes = Object.keys(metas).filter(sk), prontas = nomes.filter(cumprida).length;
-  const todosG = ordenar(grupos(L)), q = c => todosG.filter(g => g.cat == c).length, cp = focoCp() == 'cp', conta = n => sem ? '' : n ? `${n} para fazer` : 'tudo em dia', area = c => { const v = cp ? arredonda(soma(todosG.filter(g => c == 'Tudo' || g.cat == c).map(somaCp))) : 0; return v ? textoCp(v) : conta(c == 'Tudo' ? todosG.length : q(c)) }, livres = soma(['Active', 'Passive'].map(c => pontos(c).livres));
-  const estado = {Lutas: 'pelo medidor', Calculadora: 'teste antes de mudar no jogo', Personagem: `CP ${num(p.cp || 0)}`, Objetivos: sem ? 'sem meta' : area('Tudo'), Equipamento: area('Equipamento'), Arcanas: area('Arcanas'), Builds: sem ? 'sem meta' : 'meta: ' + esc(nomeMeta(metaAtual())), Skills: livres ? `${livres} pontos livres` : sem ? 'pontos todos usados' : nomes.length ? `${prontas} de ${nomes.length} metas prontas` : 'nenhuma meta ainda', Daevanion: area('Daevanion'), Pantheon: sem ? 'suas peças' : area('Pantheon'), Mapa: '6 mapas de Atreia', Ranking: 'Coreia e Global'};
-  const passos = variar(todosG).slice(0, 3);
-  const cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp, novas = ler('historico', []).flatMap(x => x.l.map(m => ({...m, nome: x.nome, t: x.t}))).slice(0, 3);
-  return `<section class="capa"><div class="eu"><small>Combat Power</small><b class="cp">${p.cp ? num(p.cp) : '—'}</b>${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}${ref && p.cp ? `<div class="barra"><i style="width:${Math.min(100, 100 * p.cp / ref)}%"></i></div><small>${num(100 * p.cp / ref)}% de ${esc(alvo ? alvo.nome : 'quem lidera a classe no Global')} (${num(ref)})</small>` : ''}
-      <h4>O que mudou por último</h4>${novas.map(m => umaMudanca(m, ` <small>${esc(m.nome)} · ${hora(m.t)}</small>`)).join('') || '<small>Cada leitura que trouxer algo novo aparece aqui.</small>'}${novas.length ? `<p>${bt('janela', 'historico', 'Ver tudo', 'link')}</p>` : ''}</div>
-    ${sem ? `<div class="passos"><h4>Skills mais altas</h4><div class="mini-skills grandes">${D.skills.filter(s => s.c != 'Dp').sort((a, b) => b.v - a.v).slice(0, 10).map(s => slotSkill(s.n, {nivel: s.v})).join('')}</div><h4>Conjuntos de Arcana</h4><p>${esc(nomeConjuntos(conjuntosDe(D.itens).filter(x => x[1] > 1))) || 'nenhum'}</p>${convite('Sem meta, aqui fica só o resumo do personagem.')}</div></section>` : `<div class="passos"><h4>Comece por aqui${cp ? ' <small>o que mais sobe o Combat Power</small>' : ''}</h4>${passos.map((g, i) => missao(g, i, 'linha')).join('') || `<p class="bom">Nada pendente.</p>${nomes.length ? '' : bt('aba', 'Skills', 'Escolher metas de skill', 'mini')}`}</div></section>`}
-    <h2 class="pergunta">Para onde você quer ir?</h2><div class="caminhos">${Object.entries(CAMINHOS).filter(([k]) => k != 'Lutas' || temLutas()).map(([k, [titulo, texto]]) => `<button type="button" class="caminho a-${k}" data-a="aba" data-v="${k}">${icone(k)}<b>${titulo}</b><span>${texto}</span><small>${esc(estado[k])}</small></button>`).join('')}</div>`;
+  const lista = semComparar() ? [] : variar(ordenar(grupos(missoes().L)));
+  return `${telaHeroi()}${semComparar() ? coreano() ? '' : semMeta() : proximosPassos(lista)}<div class="painel atalhos">${semComparar() ? '' : porArea(lista)}${atalhoClasses('Ver outra classe')}</div>`;
+}
+/* quem é, o Combat Power e o caminho dele: as masmorras que cada valor abre e, no fim, os melhores da classe. À direita, o que mudou por último */
+function telaHeroi() {
+  const p = D.perfil, T = semComparar() ? null : daClasse(), ref = alvo ? alvo.cp : T && T.cp, cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp, porta = !coreano() && JOGO.masmorras.find(([cp]) => cp > p.cp);
+  const novas = ler('historico', []).filter(x => x.nome == p.nome).flatMap(x => x.l.map(m => ({...m, t: x.t}))).slice(0, 2);
+  const falta = v => `<b>${num(v)}</b>`, fim = Math.max(ref || 0, p.cp || 0, porta ? porta[0] : 0) || 1, em = v => (100 * v / fim).toFixed(1) + '%', lider = alvo ? alvo.nome : 'os melhores da classe';
+  const diz = [porta ? `Próxima masmorra: <b>${esc(porta[1])}</b>. Faltam ${falta(porta[0] - p.cp)} de CP.` : 'Você já tem CP para todas as masmorras.', !ref ? '' : ref > p.cp ? `Até ${esc(lider)}, faltam ${falta(ref - p.cp)}.` : `Você já passou ${alvo ? 'de ' + esc(lider) : 'da média dos melhores da classe'}.`];
+  const trilha = !p.cp || coreano() ? '' : `<div class="trilha" style="--eu:${(p.cp / fim).toFixed(4)}"><i></i>${JOGO.masmorras.filter(([v]) => v <= fim).map(([v, n]) => `<span class="degrau ${v <= p.cp ? 'ja' : ''}" style="left:${em(v)}" title="${esc(n)}: ${num(v)} de CP"></span>`).join('')}${ref > p.cp ? `<span class="degrau fim" style="left:${em(ref)}" title="${alvo ? esc(lider) : `Média dos melhores da classe em ${dia(CLASSES.quando)}`}: ${num(ref)} de CP"></span>` : ''}<span class="voce">${ESTRELA}</span></div><small class="nota">${diz.join(' ')}</small>`;
+  return `<section class="heroi"><span class="aro">${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}</span><div class="heroi-cp"><h1>${esc(p.nome)}</h1><small>${esc(`${p.classe} nível ${p.nivel}, de ${p.servidor}${p.legiao ? `, legião ${p.legiao}` : ''}`)}</small>
+    <p><b class="cp">${p.cp ? num(p.cp) : '—'}</b> <span>Combat Power${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}</span></p>${trilha}</div>${novas.length ? `<div class="heroi-lado"><small>O que mudou por último</small>${novas.map(m => umaMudanca(m)).join('')}${bt('janela', 'historico', 'ver tudo', 'link')}</div>` : ''}</section>`;
+}
+const semMeta = () => `<section class="painel proximo"><div class="titulo"><h2>O que você quer melhorar?</h2></div><p>Escolha uma meta e o Illume mostra o próximo passo, com o ganho de cada um.</p><div class="opcoes">${[...metasProntas(), 'jogador'].map(v => bt('meta', v, `<b>${esc(nomeMeta(v))}</b><small>${v == 'jogador' && !jogador ? 'siga a build de alguém que você conhece' : esc(dizMeta(v))}</small>`, 'fraco')).join('')}</div></section>`;
+/* as sugestões ficam uma em cima da outra, no mesmo lugar: a altura é a da maior e só muda qual aparece, sem redesenhar nada */
+function proximosPassos(lista) {
+  const l = lista.slice(0, PASSOS_INICIO); if (!l.length && calculando()) return '<section class="painel proximo"><h2>Seu próximo passo</h2><p class="nota" role="status">Fazendo a conta com o seu personagem…</p></section>';
+  if (!l.length) return `<section class="painel proximo"><h2>Seu próximo passo</h2><p class="bom">Tudo em dia para esta meta.</p><p>${Object.keys(metas).some(sk) ? 'Escolha outra meta no alto da página ou siga um jogador que você conhece.' : 'Escolha as skills que você quer subir para montar o caminho até elas.'}</p>${Object.keys(metas).some(sk) ? bt('meta', 'jogador', 'Escolher um jogador') : bt('aba', 'Skills', 'Escolher as skills')}</section>`;
+  const lamina = (g, i) => { const resto = g.passos.length - 1, onde = NOME_ABA[g.cat] || g.cat; return `<div class="lamina a-${g.cat}" role="group" aria-label="${i + 1} de ${l.length}: ${esc(g.nome)}" data-a="ver" data-v="${esc(g.k)}"><div class="figura g-${esc(g.grau || '')}" ${g.slot ? `data-dica="${g.slot}"` : ''}>${g.img ? `<img src="${esc(g.img)}" alt="">` : icone(g.cat)}</div>
+    <div class="corpo"><h3>${esc(g.nome)}</h3><small>${esc(g.sub)} ${g.slot ? estrelas(item(g.slot)) : ''}</small>${umPasso(g.passos[0], 3, true, focoCp() == 'cp' && g.passos.length == 1)}${resto > 0 ? `<small>e mais ${resto} ${resto > 1 ? 'ajustes' : 'ajuste'}</small>` : ''}</div>
+    <div class="peso">${pesoMissao(g)}${sorte(g.passos[0])}${bt('ver', g.k, `Abrir em ${onde}`)}</div></div>` };
+  return `<section class="painel proximo" id="proximo" aria-label="Seu próximo passo"><div class="titulo"><h2>Seu próximo passo</h2>${lista.length > l.length ? bt('aba', 'Objetivos', `ver os ${lista.length} objetivos`, 'link') : ''}${l.length > 1 ? `<div class="pontinhos">${bt('passoLado', -1, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>', 'fraco', 'aria-label="Sugestão anterior"')}${l.map((g, i) => bt('passoVer', i, g.img ? `<img src="${esc(g.img)}" alt="">` : icone(g.cat), 'ponto', `title="${esc(g.nome)}" aria-label="Sugestão ${i + 1}: ${esc(g.nome)}"`)).join('')}${bt('passoLado', 1, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', 'fraco', 'aria-label="Próxima sugestão"')}${bt('passoPausa', '', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pausa" d="M9 6v12M15 6v12"/><path class="toca" d="M8 5l11 7-11 7z"/></svg>', 'fraco pausar')}</div>` : ''}</div>
+    <div class="laminas">${l.map(lamina).join('')}</div></section>`;
+}
+/* enquanto alguma conta roda, "em dia" ainda não é resposta */
+const calculando = () => lendo || !!pedindoPlano || (temDano() && focoCp() != 'cp' && !pesosProntos()) || !!(D.dae || {})[1] && !erroPlano && !mudancas('1');
+let passoVez = 0, passoDesde = 0, passoParado = false;
+function mostrarPasso(i) {
+  const s = $('proximo'), l = s ? s.querySelectorAll('.lamina') : []; if (!l.length) return;
+  passoVez = (i + l.length) % l.length; l.forEach((x, k) => x.classList.toggle('vez', k == passoVez));
+  s.querySelectorAll('.ponto').forEach((x, k) => { x.classList.toggle('sel', k == passoVez); x.setAttribute('aria-pressed', k == passoVez) });
+  s.classList.toggle('parado', passoParado); s.querySelector('.laminas').setAttribute('aria-live', passoParado ? 'polite' : 'off');
+  const p = s.querySelector('.pausar'); if (p) { p.title = passoParado ? 'Deixar passar sozinho' : 'Parar de passar sozinho'; p.setAttribute('aria-label', p.title) }
+}
+/* o relógio do site chama uma vez por segundo. Com o mouse em cima, o foco do teclado dentro ou a pessoa no jogo, espera */
+function virarPasso() {
+  const s = aba == 'Início' && $('proximo'); if (!s) return;
+  if (passoParado || document.hidden || document.body.classList.contains('longe') || $('janela').open || s.matches(':hover') || s.querySelector(':focus-visible') || matchMedia('(prefers-reduced-motion:reduce)').matches) passoDesde = Date.now();
+  else if (Date.now() - passoDesde >= TEMPO_PASSO) { passoDesde = Date.now(); mostrarPasso(passoVez + 1) }
+}
+const ACOES_INICIO = {
+  passoVer: v => { passoParado = true; mostrarPasso(+v); return false }, passoLado: v => { passoParado = true; mostrarPasso(passoVez + +v); return false }, // quem escolhe fica com o que escolheu
+  passoPausa: () => { passoParado = !passoParado; passoDesde = Date.now(); mostrarPasso(passoVez); return false },
+};
+/* quanto há para fazer em cada parte do personagem: o atalho já diz se vale a visita */
+function porArea(lista) {
+  const cp = focoCp() == 'cp', livres = soma(['Active', 'Passive'].map(c => pontos(c).livres)), espera = calculando();
+  const diz = c => { const l = lista.filter(g => g.cat == c), v = cp ? arredonda(soma(l.map(somaCp))) : 0; return c == 'Skills' && livres ? `${livres} ponto${livres > 1 ? 's' : ''} livre${livres > 1 ? 's' : ''}` : v ? textoCp(v) : l.length ? `${l.length} para fazer` : '' };
+  return `<section><h2>O que falta</h2><div class="areas">${['Skills', 'Arcanas', 'Equipamento', 'Pantheon', 'Daevanion'].map(c => { const t = diz(c) || (espera ? 'calculando…' : ''); return bt('aba', c, `${icone(c)}<span><b>${c}</b><small class="${t ? '' : 'bom'}">${t || 'em dia'}</small></span>`, 'fraco') }).join('')}</div></section>`;
 }
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Ranking: telaRanking};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela()};
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
   Objetivos: 'M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17', Builds: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 12h.01',
-  Skills: 'M13 2L4 14h7l-1 8 9-12h-7z', Arcanas: 'M5 6h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12',
+  Classes: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', Skills: 'M13 2L4 14h7l-1 8 9-12h-7z', Arcanas: 'M5 6h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12',
   Equipamento: 'M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z', Daevanion: 'M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4z',
   Calculadora: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8.5 7h7M8.5 12h.01M12 12h.01M15.500 12h.01M8.500 16.500h.01M12 16.500h.01M15.500 16.500h.01',
   Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4',
   Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
-  Pantheon: 'M3 9l9-6 9 6zM5.5 9v9M10 9v9M14 9v9M18.5 9v9M3.5 18h17M2.5 21h19', Ranking: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3',
+  Pantheon: 'M3 9l9-6 9 6zM5.5 9v9M10 9v9M14 9v9M18.5 9v9M3.5 18h17M2.5 21h19',
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
-/* sem personagem dá para montar build e ver mapa e ranking; num perfil da Coreia, as peças no lugar das builds */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Mapa', 'Ranking'] : coreano() ? ['Início', 'Personagem', 'Mapa', 'Ranking'] : Object.keys(TELAS).filter(t => t != 'Lutas' || temLutas());
+/* sem personagem dá para montar build e ver o mapa; num perfil da Coreia, as peças no lugar das builds */
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => t != 'Lutas' || temLutas());
+const doEndereco = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } };
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
   if (v != 'Builds') voltaBuild = '';
   aba = v; cat = null; todas = false; aviso = ''; no = null; if (v == 'Builds' && !vendoBuild) parte = 'Skills'; fecharBalao(); scrollTo(0, 0);
-  if (historico && decodeURIComponent(location.hash.slice(1)) != v) history.pushState(null, '', '#' + encodeURIComponent(v));
+  if (historico && doEndereco() != v) history.pushState(null, '', '#' + encodeURIComponent(v));
 }
 const trocaMelhores = () => `<span class="troca">${[['coreia', 'Coreia'], ['global', 'Global']].map(([k, n]) => bt('melhores', k, n, melhores == k ? 'sel' : '', `aria-pressed="${melhores == k}"`)).join('')}</span>`;
 
+function telaDe(aba) {
+  try { return TELAS[aba]() } catch (e) { console.error(aba, e); return `<div class="painel falta" role="alert">Esta página não abriu. ${bt('recarregar', '', 'Tentar de novo', 'mini')}</div>` }
+}
 const pintado = {};
 const pintar = (id, html) => { if (pintado[id] !== html) $(id).innerHTML = pintado[id] = html }; // sem mudança não mexe na tela
 let abaPintada = '';
 function desenhar() {
   if (!abasVisiveis().includes(aba)) aba = abasVisiveis()[0];
   const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla,[data-meta])')].filter(i => i.id != 'cristais' || i == document.activeElement).map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada, meta = document.activeElement && document.activeElement.dataset.meta ? document.activeElement : null, escrito = meta && meta.value != meta.defaultValue ? meta.value : null;
-  abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
+  abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa'); document.body.classList.toggle('no-inicio', aba == 'Início' && !!D);
   pintar('faixa', telaFaixa());
-  pintar('abas', telaAbas()); pintar('acoes', telaAcoes()); const eraMeta = pintado.suaMeta; pintar('suaMeta', barraDaMeta()); if (eraMeta !== pintado.suaMeta) { const s = $('suaMeta').querySelector('.troca .sel'); if (s) $('suaMeta').firstChild.scrollLeft = s.offsetLeft - 70 }
-  pintar('tela', ['Início', 'Ranking', 'Builds', 'Mapa'].includes(aba) || D ? TELAS[aba]() : erro ? telaInicio() : ESQUELETO);
+  pintar('abas', telaAbas()); pintar('baixo', telaBaixo()); marcarAba(); encolher(); pintar('quem', telaQuem()); pintar('acoes', telaAcoes()); const eraMeta = pintado.suaMeta; pintar('suaMeta', barraDaMeta()); if (eraMeta !== pintado.suaMeta) { const s = $('suaMeta').querySelector('.troca .sel'); if (s) $('suaMeta').firstChild.scrollLeft = s.offsetLeft - 70 }
+  pintar('tela', ['Início', 'Builds', 'Classes', 'Mapa'].includes(aba) || D ? telaDe(aba) : erro ? telaInicio() : ESQUELETO);
   textos.forEach(([id, v]) => { if ($(id)) $(id).value = v });
   if (!mudou) document.querySelectorAll('details').forEach(d => d.open = abertos.has(titulo(d)));
-  else { const n = $('abas'), el = n.querySelector('.sel'); if (el) n.scrollLeft = el.offsetLeft - (n.offsetWidth - el.offsetWidth) / 2 }
+  if (aba == 'Início') { if (mudou) { passoVez = 0; passoDesde = Date.now() } mostrarPasso(passoVez) }
   if (escrito != null && $(foco)) $(foco).value = escrito;
   if (foco && $(foco) && document.activeElement != $(foco)) { $(foco).focus({preventScroll: true}); if (meta && escrito == null) $(foco).select() }
   if (aba == 'Mapa') MAPA.montar();
@@ -822,17 +813,9 @@ function carregarGuardado() {
   L = {eu: {}, meta: {}}; acertar();
 }
 function lembrar(k, c) { gravar(k, [c, ...ler(k, []).filter(x => x.c != c.c)].slice(0, 12)) }
-/* perfis abertos pelo ranking não ficam guardados: a leitura deles sai do navegador quando outro é aberto */
-function limparVisitas(atual) {
-  const ficam = [atual, ler('principal', {}).c, ...ler('recentesEu', []).map(x => x.c)];
-  for (const c of ler('visitas', [])) if (!ficam.includes(c)) Object.keys(localStorage).filter(k => k.startsWith(`p:${c}:`)).forEach(k => localStorage.removeItem(k));
-  gravar('visitas', ler('visitas', []).filter(c => c == atual));
-}
-function abrir(c, soVer = false) {
+function abrir(c) {
   if (!visita() && D) classePrincipal = D.perfil.classe;
-  limparVisitas(c.c); perfil = c;
-  if (soVer) gravar('visitas', [...new Set([...ler('visitas', []), c.c])]);
-  else { gravar('perfil', c); if (!ler('principal', null)) gravar('principal', c); lembrar('recentesEu', c) }
+  perfil = c; gravar('perfil', c); if (!ler('principal', null)) gravar('principal', c); lembrar('recentesEu', c);
   achados = {}; vendoBuild = null; $('recado').hidden = true; skill = aviso = erro = ''; no = cat = null; lendo = false;
   carregarGuardado(); desenhar(); atualizar();
 }
@@ -846,33 +829,34 @@ const OFICIAL = 'https://assets.playnccdn.com/static-aion2-gamedata/resources/';
 function imgCarta(slot, conj) { return `cartas/Icon_Arcana_Card_${CARTA_DE[slot]}_u_${ARTE_DE[conj]}.webp` }
 const artes = l => l.forEach(x => { x.nome ||= `${PECA[x.slot] || 'Peça'} da Coreia`; x.img = CARTA_DE[x.slot] && ARTE_DE[familia(x.nome)] ? imgCarta(x.slot, familia(x.nome)) : x.img || '' });
 /* os nós dependem só de quais skills são meta, dos cristais e do que já está aberto: mudar o nível de uma meta não refaz a conta, que passa de 10 s com os tabuleiros zerados */
-const planosFeitos = new Map(); let pedindoPlano = '';
+const planosFeitos = new Map(); let pedindoPlano = '', erroPlano = '';
+const contaFalhou = () => `<span class="falta" role="alert">Daevanion: ${esc(erroPlano)}</span> ${bt('dePlano', '', 'Tentar de novo', 'mini')}`;
 async function pedirPlano() {
   if (semComparar() || montaDeNovo()) { plano = null; pedindoPlano = ''; return } // com os tabuleiros fechados, a montagem é feita na página (daeLivre)
   const nosAlvo = B && !doPadrao() ? B.nos : [], args = {c: perfil.c, s: perfil.s, r: perfil.r, m: JSON.stringify(Object.keys(metas).sort()), a: JSON.stringify(nosAlvo.filter(i => COMUNS.includes(tabDe(i)))), k: cristais().total}, qual = JSON.stringify([args, abertosJa()]); // no padrão, só as skills das metas: mexe o mínimo
   if (planosFeitos.has(qual)) { pedindoPlano = ''; plano = planosFeitos.get(qual); gravar('plano', plano); desenhar(); return }
-  if (pedindoPlano == qual) return; pedindoPlano = qual;
+  if (pedindoPlano == qual) return; pedindoPlano = qual; erroPlano = '';
   try { const j = await json('api/plano', args); planosFeitos.set(qual, j); if (pedindoPlano != qual || !perfil || perfil.c != args.c) return; plano = j; gravar('plano', j); desenhar() } // a resposta de um pedido antigo fica guardada, mas não entra na tela
-  catch (e) { if (pedindoPlano == qual) erro = 'Daevanion: ' + e.message }
+  catch (e) { if (pedindoPlano == qual) { pedindoPlano = ''; erroPlano = e.message; desenhar() } }
   if (pedindoPlano == qual) pedindoPlano = '';
 }
 /* ---------- ações ---------- */
 const ACOES = {
+  recarregar: () => { location.reload(); return false }, dePlano: () => { pedirPlano() },
   aba: v => { if (v == 'Builds') { voltaBuild = ''; if (aba == v) vendoBuild = null } irPara(v) }, ver: verMissao, soMeta: v => { gravar('soMeta', !!v) }, melhores: v => { melhores = v; gravar('melhores', v) },
-  rkClasse: v => { rank.classe = v }, rkDeNovo: () => { rank.chave = '' }, rkTodos: () => { rank.todos = true },
-  rkVer: async i => { const c = await rankAchar(i); if (c) { abrir(c, c.c != (ler('principal', null) || {}).c); irPara('Personagem'); desenhar() } },
-  rkMeta: async i => { const c = await rankAchar(i); if (c) { if (visita()) abrir(ler('principal', null)); usarAlvo(c) } },
   visitaMeta: () => { const c = perfil; abrir(ler('principal', null)); usarAlvo(c); return false },
-  inicio: () => irPara('Início'), cat: v => { cat = v || null; todas = false }, todas: () => { todas = !todas }, tabu: v => { tabu = v; no = null }, no: v => { no = v }, verNo: v => { verNos.delete(v) || verNos.add(v) }, verNoLimpa: () => { verNos.clear() }, rendeTudo: () => { todosRende = !todosRende }, skill: v => { skill = v; aviso = '' },
+  cat: v => { cat = v || null; todas = false }, todas: () => { todas = !todas }, tabu: v => { tabu = v; no = null }, no: v => { no = v }, verNo: v => { verNos.delete(v) || verNos.add(v) }, verNoLimpa: () => { verNos.clear() }, rendeTudo: () => { todosRende = !todosRende }, skill: v => { skill = v; aviso = '' },
   peca: v => { v > 40 ? carta = +v : peca = +v }, pecaVer: v => { peca = +v; desenhar(); document.querySelector('.peca-det').scrollIntoView({block: 'center', behavior: 'smooth'}); return false },
   buscarItens: () => { verItens = true; atualizar(true) }, fecharItens: () => { verItens = false }, verCarta: v => { carta = +v; irPara('Arcanas') }, trocas: v => { trocas = +v; gravar('trocas', trocas); acertar() }, mover, verTabuleiro: v => { voltaBuild = aba; vendoBuild = v; parte = 'Daevanion'; tabuBuild = tabu; irPara('Builds') },
   metaNova: v => { mudarMeta(v, 1); const i = $('meta-' + v); if (i) { i.focus(); i.select() } return false }, verTabu: v => { tabu = v; irPara('Daevanion') }, irPeca: v => { peca = +v; irPara('Equipamento') },
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_SOUL, ...ACOES_LUTAS, ...MAPA.ACOES,
+  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_SOUL, ...ACOES_LUTAS, ...MAPA.ACOES,
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !el.disabled && ACOES[el.dataset.a](el.dataset.v, el) !== false) desenhar() });
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || ACOES[el.dataset.a](el.dataset.v, el) === false) return; anotarBuild(); desenhar() });
+/* a build aberta entra no histórico: o Voltar do navegador fecha a build antes de sair da página */
+function anotarBuild() { if (aba == 'Builds' && ((history.state || {}).build || null) != vendoBuild) history.pushState({build: vendoBuild}, '', '#Builds') }
 /* passar o mouse mostra o balão; clicar fixa; clicar fora ou Esc fecha */
 const pecaDe = e => { const el = e.target.closest && e.target.closest('[data-peca]'); return el && +el.dataset.peca };
 const dicaDe = e => { const el = e.target.closest && e.target.closest('[data-dica]'); return el && +el.dataset.dica }; // só mostra ao passar; o clique ali já faz outra coisa
@@ -881,12 +865,11 @@ document.addEventListener('click', e => { const s = pecaDe(e); if (s) balao.fixo
 document.addEventListener('keydown', e => { if (e.key == 'Escape') fecharBalao() });
 document.addEventListener('scroll', () => { if (balao.slot) abrirBalao(balao.slot) }, {passive: true});
 document.addEventListener('submit', e => { e.preventDefault(); procurar(e.target) });
-addEventListener('popstate', () => { const v = decodeURIComponent(location.hash.slice(1)); if (abasVisiveis().includes(v)) { irPara(v, false); desenhar() } });
+addEventListener('popstate', e => { const v = doEndereco(); if (abasVisiveis().includes(v)) { vendoBuild = v == 'Builds' && e.state ? e.state.build : null; irPara(v, false); desenhar() } });
 document.addEventListener('change', e => { const n = e.target.dataset.meta, v = parseInt(e.target.value, 10); if (!n) return; e.target.defaultValue = e.target.value; if (v > 0) mudarMeta(n, v - (metas[n] || sk(n).v)); e.target.value = e.target.defaultValue = metas[n] });
-document.addEventListener('change', e => { const f = e.target.dataset.rk; if (f) { rank[f] = e.target.value; if (f == 'r') rank.servidor = ''; desenhar() } });
-document.addEventListener('change', e => { if (e.target.id == 'cristais') { const v = Math.round(+e.target.value), b = tabu > 4 ? tabu : ''; if (v > 0) gravar('cristais' + b, {v: Math.max(v, b ? cristaisEm(b).usados : usados()), de: 'meu'}); desenhar(); if (!b) pedirPlano() } });
+document.addEventListener('change', e => { if (e.target.id == 'cristais') { const v = Math.round(+e.target.value), b = tabu > 4 ? tabu : ''; const min = b ? cristaisEm(b).usados : usados(); if (v > 0) { gravar('cristais' + b, {v: Math.min(999, Math.max(v, min)), de: 'meu'}); if (v < min) avisar(`Você já usa ${min} cristais aqui, então o total não pode ser menor.`) } else avisar('Escreva quantos cristais você tem, em número.'); desenhar(); if (!b) pedirPlano() } });
 document.addEventListener('change', e => { if (e.target.id == 'ordem') { ordem = e.target.value; gravar('ordem', ordem); desenhar() } });
-document.addEventListener('error', e => { const u = e.target.src || ''; if (u.includes('/cartas/')) e.target.src = OFICIAL + u.split('/').pop().replace('.webp', '.png') }, true); // sem a carta pronta, mostra a arte oficial
+document.addEventListener('error', e => { const u = e.target.src || ''; if (u.includes('/cartas/')) e.target.src = OFICIAL + u.split('/').pop().replace('.webp', '.png'); else if (e.target.tagName == 'IMG') e.target.classList.add('falhou') }, true); // sem a carta pronta, mostra a arte oficial; sem internet, fica só a moldura
 document.addEventListener('change', e => { const i = e.target.dataset.tecla; if (i) { teclas = TECLAS.map((_, k) => k == i ? e.target.value.trim() : teclas[k] || ''); gravar('atalhos', teclas); desenhar() } });
 document.addEventListener('dragstart', e => {
   const s = e.target.closest('.slot[data-n]'), col = !s && e.target.closest('.coluna[data-c]');
@@ -914,7 +897,7 @@ addEventListener('focus', () => { if (D && medidor.leu) { medidor.vez = 0; lutas
 /* ---------- início ---------- */
 /* recarregar a página volta para o mesmo lugar: a aba vem do endereço; o que estava aberto nela, daqui */
 history.scrollRestoration = 'manual';
-addEventListener('pagehide', () => sessionStorage.setItem('vista', JSON.stringify({peca, carta, skill, tabu, cat, todas, vendoBuild, parte, tabuBuild, y: scrollY})));
+addEventListener('pagehide', () => sessionStorage.setItem('vista', JSON.stringify({peca, carta, skill, tabu, cat, todas, vendoBuild, classeVista, parte, tabuBuild, y: scrollY})));
 /* versão anterior: o personagem principal ficava guardado sem identificação */
 async function migrar() {
   const velho = JSON.parse(localStorage.getItem('ultima') || 'null'); if (ler('principal', null) || !velho || !velho.perfil) return;
@@ -926,17 +909,22 @@ async function migrar() {
   gravar('principal', c); gravar('perfil', c);
 }
 (async () => {
-  json('dados/espec.json').then(x => { ESPEC = x; desenhar() }).catch(() => {}); // o programa aberto antes da atualização ainda não entrega este arquivo
-  json('dados/cp.json').then(x => { CP = x; desenhar(); pedirNiveis() }).catch(() => {});
-  let DANO; [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon'].map(n => json(`dados/${n}.json`))); abrirDae(DAE); DPS.carregar(DANO);
+  let pronto = false; // antes disso, desenhar mostraria a tela de quem não tem personagem
+  json('dados/espec.json').then(x => { ESPEC = x; if (pronto) desenhar() }).catch(() => {}); // o programa aberto antes da atualização ainda não entrega este arquivo
+  json('dados/cp.json').then(x => { CP = x; if (pronto) { desenhar(); pedirNiveis() } }).catch(() => {});
+  let DANO;
+  try { [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon'].map(n => json(`dados/${n}.json`))) }
+  catch (e) { $('tela').innerHTML = `<div class="painel falta" role="alert">${esc(e.message)} ${bt('recarregar', '', 'Tentar de novo', 'mini')}</div>`; document.documentElement.classList.remove('volta'); return fecharPalco() }
+  abrirDae(DAE); DPS.carregar(DANO);
   try { await migrar() } catch (e) { erro = e.message }
   teclas = ler('atalhos', TECLAS); trocas = ler('trocas', 6); ordem = ler('ordem', 'recomendada'); melhores = ler('melhores', 'coreia'); auto = ler('auto', false); perfil = ler('perfil', null) || ler('principal', null);
-  const pedida = decodeURIComponent(location.hash.slice(1)).replace('Metas', 'Skills'); if (TELAS[pedida]) aba = pedida; history.replaceState(null, '', '#' + encodeURIComponent(aba));
+  const pedida = doEndereco().replace('Metas', 'Skills'); if (TELAS[pedida]) aba = pedida; history.replaceState(history.state, '', '#' + encodeURIComponent(aba));
   const vista = JSON.parse(sessionStorage.getItem('vista') || '{}');
   const chegou = performance.now(), abertura = !document.documentElement.classList.contains('volta'), primeiraVez = !ler('entrou', null);
   if (primeiraVez) pintarPalco('buscar'); // só na primeira vez
+  pronto = true;
   if (perfil) abrir(perfil); else desenhar();
-  ({peca = peca, carta = carta, skill = skill, tabu = tabu, cat = cat, todas = todas, vendoBuild = vendoBuild, parte = parte, tabuBuild = tabuBuild} = vista); desenhar(); scrollTo(0, vista.y || 0);
+  ({peca = peca, carta = carta, skill = skill, tabu = tabu, cat = cat, todas = todas, vendoBuild = vendoBuild, classeVista = classeVista, parte = parte, tabuBuild = tabuBuild} = vista); desenhar(); scrollTo(0, vista.y || 0);
   setInterval(relogio, 1000); contarAtualizacao(); pedirVersao(); setInterval(pedirVersao, 36e5);
   if (!primeiraVez) { // a abertura sai assim que houver o que mostrar
     if (abertura) while (performance.now() - chegou < 900 || (perfil && !D && !erro && performance.now() - chegou < 8000)) await new Promise(r => setTimeout(r, 60));

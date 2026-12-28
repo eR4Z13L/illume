@@ -1,5 +1,5 @@
 """Leitura das paginas publicas de personagem do site oficial do Aion 2 (Global e Coreia)."""
-import functools, json, pathlib, re, threading, time, urllib.error, urllib.parse, urllib.request
+import collections, functools, json, pathlib, re, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 SITE = "https://aion2.plaync.com/api/character/"
@@ -26,7 +26,11 @@ CONJUNTOS = {"PveSet1": "Punishment", "PvpSet1": "Indomitability", "CureSet1": "
 # o site responde 429 quando recebe leituras demais: PAUSA espaca as chamadas (o coletor usa um valor maior)
 PAUSA = 0.03
 TENTATIVAS = 3  # as vezes ele responde 404 ou demora para um personagem que existe; na tentativa seguinte funciona
-_trava, _ultima = threading.Lock(), 0.0
+ESPERA = 300  # segundos sem pedir nada depois de um 429: insistir so aumenta o bloqueio
+_trava, _ultima, _livre_em = threading.Lock(), 0.0, 0.0
+
+
+ESPERE = "O site oficial pediu para esperar alguns minutos."
 
 
 class Limite(Exception):
@@ -38,22 +42,26 @@ class SemResposta(Exception):
 
 
 def get(url, **args):
+    global _livre_em
     for n in range(TENTATIVAS):
         try:
             return _ler(url, args)
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                raise Limite("o site oficial pediu para esperar alguns minutos") from None
+                _livre_em = time.time() + ESPERA
+                raise Limite(ESPERE) from None
         except (OSError, ValueError):
             pass
         time.sleep(0.5 * (n + 1))
-    raise SemResposta("o site oficial não respondeu; tente de novo em instantes")
+    raise SemResposta("O site oficial não respondeu. Tente de novo em instantes.")
 
 
 def _ler(url, args):
     global _ultima
     with _trava:
         time.sleep(max(0, _ultima + PAUSA - time.time()))
+        if time.time() < _livre_em:  # o que ja estava na fila tambem para
+            raise Limite(ESPERE)
         _ultima = time.time()
     req = urllib.request.Request(url + "?" + urllib.parse.urlencode(args),
                                  headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
@@ -82,7 +90,7 @@ def buscar(nome, regioes=REGIOES):
 
 
 def achar(nome, servidor, regiao):
-    """O personagem exato de uma linha do ranking. Na Coreia, servidor e o numero; no Global, o nome."""
+    """O personagem exato, para os scripts que refazem os dados. Na Coreia, servidor e o numero; no Global, o nome."""
     if regiao != "kr":
         return next((c for c in buscar(nome, [regiao]) if c["nome"] == nome and c["servidor"] == servidor), None)
     for c in get(BUSCA_COREIA, keyword=nome, page=1, size=40).get("list") or []:
@@ -111,19 +119,56 @@ def valor_pedra(nome, v):
     return f"+{int(v.strip('+')) / 100:g}%" if "Boost" in nome and v.strip("+").isdigit() else v
 
 
-def ler(char, servidor, regiao, daevanion=True):
+def ler(char, servidor, regiao, daevanion=True, antes=None):
+    """antes: uma leitura anterior deste personagem, para reler so o que mudou."""
     if regiao == "kr":
-        return ler_coreia(char, servidor)
-    return _montar(dict(region=regiao, lang="en-US", serverId=servidor, characterId=char), daevanion, lambda grupo, x: x["name"], lambda x: x.get("name"))
+        return ler_coreia(char, servidor, antes)
+    return _montar(dict(region=regiao, lang="en-US", serverId=servidor, characterId=char), daevanion, lambda grupo, x: x["name"], lambda x: x.get("name"), antes)
 
 
-@functools.lru_cache(maxsize=2000)
+# ---------- a ficha de agora pedindo pouco ao site: inteira sao umas 35 consultas; sem mudanca, 2
+RECENTE, SEGUIDA, INTEIRA = 100, 15, 6 * 3600  # segundos: vale sem reler; vale mesmo pedindo tudo; de quanto em quanto tempo rele tudo de qualquer jeito
+_lidas, _uma_por_vez = {}, collections.defaultdict(threading.Lock)
+
+
+def atual(char, servidor, regiao, tudo=False):
+    """A ficha e ha quantos segundos ela foi lida. tudo: o botao Atualizar, que nao confia na leitura anterior."""
+    k = regiao, servidor, char
+    with _uma_por_vez[k]:
+        antes, agora = _lidas.get(k), time.time()
+        if antes and agora - antes["quando"] < (SEGUIDA if tudo else RECENTE):
+            return antes["d"], agora - antes["quando"]
+        serve = antes if antes and not tudo and agora - antes["inteira"] < INTEIRA else None
+        d = ler(char, servidor, regiao, antes=serve and serve["d"])
+        _lidas[k] = {"d": d, "quando": time.time(), "inteira": serve["inteira"] if serve else time.time()}
+        return d, 0
+
+
+# ---------- quanto cada peca da em cada nivel: e igual para todo mundo, entao fica guardado neste PC e cada um so e pedido uma vez
+NIVEIS = pathlib.Path(__file__).parent / "dados/cache/niveis.json"
+_trava_niveis = threading.Lock()
+
+
+@functools.cache
+def _niveis():
+    try:
+        return json.loads(NIVEIS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def _atributos(char, servidor, regiao, slot, item, nivel):
     """Atributos principais de uma peca do personagem em qualquer nivel; acima do maximo, com a amplificacao. Percentuais em centesimos."""
+    k = f"{item}:{nivel}"
+    if k in _niveis():
+        return _niveis()[k]
     d, r = get(SITE + "equipment/item", region=regiao, lang="en-US", serverId=servidor, characterId=char, id=item, enchantLevel=nivel, slotPos=slot), {}
     for s in d.get("mainStats") or []:
         for v in (str(s.get("value") or 0), str(s.get("extra") or 0)):
             r[s["id"].lower()] = r.get(s["id"].lower(), 0) + float(v.strip("+%").replace(",", "") or 0) * (100 if "%" in v else 1)
+    if r:
+        with _trava_niveis:
+            _niveis()[k] = r
     return r
 
 
@@ -136,12 +181,21 @@ def niveis(char, servidor, regiao, pedidos):
         except SemResposta:
             return None
         return f"{slot}:{item}:{de}:{ate}", {k: round(b.get(k, 0) - a.get(k, 0), 2) for k in {*a, *b} if b.get(k, 0) != a.get(k, 0)}
-    with ThreadPoolExecutor(5) as ex:
-        return dict(x for x in ex.map(um, pedidos[:60]) if x)
+    tinha = len(_niveis())
+    try:
+        with ThreadPoolExecutor(5) as ex:
+            return dict(x for x in ex.map(um, pedidos[:60]) if x)
+    finally:
+        with _trava_niveis:
+            if len(_niveis()) > tinha:
+                NIVEIS.parent.mkdir(parents=True, exist_ok=True)
+                novo = NIVEIS.with_suffix(".novo")
+                novo.write_text(json.dumps(_niveis(), separators=(",", ":")), encoding="utf-8")
+                novo.replace(NIVEIS)
 
 
-def ler_coreia(char, servidor):
-    d = _montar(dict(lang="ko", serverId=servidor, characterId=char), False, traduzir, nome_item)
+def ler_coreia(char, servidor, antes=None):
+    d = _montar(dict(lang="ko", serverId=servidor, characterId=char), False, traduzir, nome_item, antes)
     p = d["perfil"]
     p["classe"], p["servidor"], p["titulo"] = CLASSES.get(p["classe"], p["classe"]), SERVIDORES.get(p["servidor"], p["servidor"]), None
     for it in d["itens"]:  # o efeito da Theostone so vem em coreano
@@ -153,7 +207,7 @@ def ler_coreia(char, servidor):
     return d
 
 
-def _montar(q, daevanion, nome_de, item_de):
+def _montar(q, daevanion, nome_de, item_de, antes=None):
     def peca(it):
         d = get(SITE + "equipment/item", **q, id=it["id"], enchantLevel=it["enchantLevel"], slotPos=it["slotPos"])
         conj, god = d.get("set"), d.get("godStoneStat") or []
@@ -178,9 +232,17 @@ def _montar(q, daevanion, nome_de, item_de):
         eq_ = ex.submit(get, SITE + "equipment", **q)
         info = get(SITE + "info", **q)
         lista = ((info.get("daevanion") or {}).get("boardList") or []) if daevanion else []
-        boards = ex.map(tabuleiro, lista)
         eq = eq_.result()
-        itens = list(ex.map(peca, eq["equipment"]["equipmentList"]))
+        # o que denuncia mudanca sem abrir peca nem tabuleiro. Se o resto mudou e as pecas e os nos nao, foi algo de dentro de uma peca: rele tudo
+        marca = {"pecas": {it["slotPos"]: [it["id"], it["enchantLevel"], it.get("exceedLevel") or 0] for it in eq["equipment"]["equipmentList"]},
+                 "nos": {str(b["id"] % 10): b.get("openNodeCount") for b in lista}, "resto": [info["profile"].get("combatPower"), info.get("stat"), eq.get("skill")]}
+        velha = antes["marca"] if antes else {"pecas": {}, "nos": {}}
+        if antes and marca["resto"] != velha["resto"] and marca["pecas"] == velha["pecas"] and marca["nos"] == velha["nos"]:
+            antes, velha = None, {"pecas": {}, "nos": {}}
+        tinha = {i["slot"]: i for i in antes["itens"]} if antes else {}
+        nos = lambda b: marca["nos"][str(b["id"] % 10)]
+        boards = ex.map(lambda b: (str(b["id"] % 10), antes["dae"][str(b["id"] % 10)]) if nos(b) is not None and nos(b) == velha["nos"].get(str(b["id"] % 10)) else tabuleiro(b), lista)
+        itens = list(ex.map(lambda it: tinha[it["slotPos"]] if marca["pecas"][it["slotPos"]] == velha["pecas"].get(it["slotPos"]) else peca(it), eq["equipment"]["equipmentList"]))
         boards = dict(boards)
     skills = [{"n": nome_de("skills", s), "v": s.get("skillLevel", 0), "c": s.get("category"), "i": s.get("icon")}
               for s in (eq.get("skill") or {}).get("skillList", []) if s.get("acquired")]
@@ -191,4 +253,4 @@ def _montar(q, daevanion, nome_de, item_de):
                        "nivelItem": next((s["value"] for s in stats if s["type"] == "ItemLevel"), None)},
             "atributos": [[nome_de("atributos", {"id": s["type"], "name": s["name"]}), s["value"], s.get("statSecondList") or []] for s in stats if s["type"] != "ItemLevel" and s["value"]],
             "extras": [{"tipo": t, "nome": pw[k].get("name"), "img": pw[k].get("icon")} for k, t in (("wing", "Asas"), ("pet", "Pet")) if pw.get(k)],
-            "itens": itens, "skills": skills, "dae": boards, "tabuleiros": {str(b["id"] % 10): b["name"] for b in lista}}
+            "itens": itens, "skills": skills, "dae": boards, "tabuleiros": {str(b["id"] % 10): b["name"] for b in lista}, "marca": marca}
