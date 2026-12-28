@@ -162,6 +162,58 @@ function daeLivre() {
   setTimeout(passo, 60); return null;
 }
 
+/* ---------- Ariel, Azphel e Marchutan ---------- */
+/* os três são iguais em todas as classes, e cada um tem os próprios cristais: a montagem é procurada num de cada vez. O nó vale o dano que rende na ficha da pessoa, o CP, ou estar na meta;
+   o que não conta em nenhum dos dois só desempata, pelo quanto os melhores da classe abrem. No Azphel, que é só PvP, a calculadora não serve: vale o que os melhores da classe abrem */
+const PROPRIOS = ['5', '6', '7'], PARA_QUE = {5: 'Só vale contra monstros e chefes (PvE).', 6: 'Só vale contra outros jogadores (PvP).', 7: 'Vale em tudo, PvE e PvP.'};
+/* o campo da calculadora que cada atributo aumenta */
+const NO_CAMPO = {'PvE Attack': 'pveAtk', 'Boss Attack': 'pveAtk', 'PvE Damage Boost': 'pve', 'Boss Damage Boost': 'boss', 'Critical Hit': 'crit', 'Attack Bonus': 'flat', 'Weapon Damage Boost': 'arma'};
+/* tratados como fora do CP: em 28/12/2026, comparando 155 pessoas lidas em dois dias, o CP não acompanhou estes atributos nos poucos casos em que quase só eles mudaram. PvE Attack e Boss Attack ficam como não medidos: os casos se contradizem */
+const SEM_CP = /^(PvP |Status Effect |Endurance$|Restoration$|Block$|Critical Hit Resist$|PvE (Accuracy|Evasion|Defense)$|Boss Defense$)/;
+const custoNo = x => x.t == 'Start' ? 0 : CUSTO_NO[x.g] || 0, tabDe = id => String(Math.floor(id / 10000) % 10), abertosEm = b => ((D.dae || {})[b] || []).filter(x => x.o && x.t != 'Start');
+/* o total de cada um é o maior já visto, ou o que a pessoa escreveu */
+function cristaisEm(b) {
+  const u = soma(abertosEm(b).map(custoNo)); let g = ler('cristais' + b, null); if (!g || u > g.v) { g = {v: u, de: 'visto'}; gravar('cristais' + b, g) }
+  return {usados: u, total: g.v, livres: g.v - u, de: g.de};
+}
+const danoNo = (x, W) => W ? soma(atributosNo(x).map(a => (W.campo[NO_CAMPO[a.nome]] || 0) * a.valor)) : 0, cpNo1 = x => faixaCp() ? cpDosNos([x]).v : 0;
+const semMedida = x => faixaCp() && atributosNo(x).some(a => pesoCp(a.nome) == null && !SEM_CP.test(a.nome));
+const tiraSem = r => ({...r, fora: r.fora.filter(n => !SEM_CP.test(n))});
+const usoNo = x => { const T = DAE.classes[classe()], y = T && T.uso && T.uso[x.id]; return y || 0 };
+const DESEMPATE = .00005, FICA_PROPRIO = 8, FICA_COPIA = 20, PESOS_PROPRIO = [0, .0003, .001, .003], MUDA_DANO = .05, MUDA_CP = 50, MUDA_USO = .05; // FICA_*: quanto vale a mais, por cristal, um nó já aberto, para não trocar um por outro quase igual; PESOS_PROPRIO: quanto o CP pesa em cada tentativa de "sem perder CP"; abaixo de MUDA_* a troca não compensa mexer, e com o mesmo dano fica a de mais CP
+const contasProprias = {};
+function* montarProprio(b, F, W, total, alvoNos) {
+  const nos = D.dae[b], quer = new Set(alvoNos), hoje = abertosEm(b), copia = b == '6' && F != 'cp', de = l => ({uso: soma(l.map(x => usoNo(x) * custoNo(x))), dano: soma(l.map(x => danoNo(x, W))), cp: soma(l.map(cpNo1)), meta: l.filter(x => quer.has(x.id)).length}), r0 = de(hoje);
+  const vale = (x, p) => (copia ? usoNo(x) * custoNo(x) : F == 'cp' ? Math.max(cpNo1(x) * (x.o ? 1 : PRUDENCIA), x.o && semMedida(x) ? SEM_VALOR * custoNo(x) : 0) : 1000 * (danoNo(x, W) + p * cpNo1(x))) + (x.o ? (copia ? FICA_COPIA : FICA_PROPRIO) * custoNo(x) : 0) + 1000 * DESEMPATE * usoNo(x) + (quer.has(x.id) ? 5000 * custoNo(x) : 0), l = [];
+  for (const p of F == 'cp' || quer.size || copia ? [0] : F == 'danocp' ? PESOS_PROPRIO : PESOS_PROPRIO.slice(0, 2)) { const q = new Set(yield* buscarNos([nos], x => vale(x, p), total)); l.push({ids: [...q], ...de(nos.filter(x => q.has(x.id)))}) }
+  if (quer.size) return l[0].ids;
+  const podem = F == 'danocp' ? l.filter(x => x.cp >= r0.cp - 1) : l, m = podem.sort((x, y) => copia ? y.uso - x.uso : F == 'cp' ? y.cp - x.cp : Math.round(y.dano / MUDA_DANO) - Math.round(x.dano / MUDA_DANO) || y.cp - x.cp)[0], sobra = total - soma(hoje.map(custoNo));
+  return m && (sobra > 0 || (copia ? m.uso > r0.uso * (1 + MUDA_USO) : F == 'cp' ? m.cp - r0.cp >= MUDA_CP : m.dano - r0.dano >= MUDA_DANO)) ? m.ids : hoje.map(x => x.id);
+}
+/* os nós que ficam abertos em um desses tabuleiros; null enquanto a conta é feita, undefined quando não há o que comparar */
+function proprio(b) {
+  if (!D || !D.dae || !(D.dae[b] || []).length || semComparar()) return undefined;
+  const F = focoCp(), W = F == 'cp' || b == '6' ? null : pesosProntos(), alvoNos = B && !doPadrao() ? B.nos.filter(i => tabDe(i) == b) : [], total = cristaisEm(b).total; if (!total) return undefined; if (F != 'cp' && b != '6' && !W && !alvoNos.length && (temDps() || geralDe())) return null;
+  const k = JSON.stringify([perfil.c, b, F, total, abertosEm(b).map(x => x.id), alvoNos, W && Object.fromEntries([...new Set(Object.values(NO_CAMPO))].map(c => [c, +(W.campo[c] || 0).toPrecision(2)]))]), c = contasProprias[b]; if (c && c.k == k) return c.r || null;
+  const g = ler('proprio' + b, null); if (g && g.k == k) { contasProprias[b] = g; return g.r }
+  const eu = contasProprias[b] = {k}, busca = montarProprio(b, F, W, total, alvoNos);
+  const passo = () => { if (contasProprias[b] != eu) return; if (!D || !faixaCp() && F == 'cp') { delete contasProprias[b]; return } const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 30); if (!r.done) return setTimeout(passo, 15); eu.r = r.value; gravar('proprio' + b, eu); desenhar() };
+  setTimeout(passo, 40); return null;
+}
+/* o que muda num deles; null enquanto não se sabe */
+function trocaPropria(b) {
+  const m = mudancas(b); if (!m) return null; const F = focoCp(), W = F == 'cp' ? null : pesosProntos(), s = f => soma(m.abre.map(f)) - soma(m.fecha.map(f)), cp = s(cpNo1), dano = s(x => danoNo(x, W)), n = m.abre.length + m.fecha.length;
+  return {b, ...m, n, dano, cp: faixaCp() ? {v: cp, fora: [...new Set(m.abre.flatMap(x => cpDosNos([x]).fora.filter(n => !SEM_CP.test(n))))], det: `${m.abre.length} nós abrem, ${m.fecha.length} fecham`} : null, perde: F == 'danocp' && arredonda(cp) < 0, rende: n > 0 && !(F == 'danocp' && arredonda(cp) < 0) && (F == 'cp' ? arredonda(cp) > 0 : b != '6' && dano >= MUDA_DANO)};
+}
+/* a tabela do lado: quanto cada tipo de nó rende por cristal, do que mais rende na meta de hoje para o que menos rende */
+const RENDE_VISTOS = 8; let todosRende = false;
+function rendeNos(b) {
+  const F = focoCp(), pvp = b == '6', W = pvp ? null : pesosProntos(), l = new Map(), temDano = !pvp && (temDps() || geralDe()); if (temDano && !W) return '<div class="painel"><h2>O que rende mais aqui</h2><p class="nota" role="status">Fazendo a conta…</p></div>';
+  for (const x of D.dae[b]) if (x.t != 'Start') { const as = atributosNo(x), k = as.map(a => a.nome).join(' + '), c = custoNo(x), y = l.get(k) || l.set(k, {as, k, n: 0, uso: 0, dano: danoNo(x, W) / c, cp: cpNo1(x) / c, falta: semMedida(x)}).get(k); y.n++; y.uso += usoNo(x) }
+  const L = [...l.values()].map(y => ({...y, uso: y.uso / y.n})).sort((x, y) => F == 'cp' ? y.cp - x.cp || y.uso - x.uso : y.dano - x.dano || y.uso - x.uso), d2 = v => v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2}), temUso = L.some(y => y.uso), some = todosRende ? 0 : Math.max(0, L.length - RENDE_VISTOS), nada = '<small>–</small>';
+  return `<div class="painel rende-no"><h2>O que rende mais aqui</h2><p class="nota">${pvp ? 'Aqui é só PvP, e o dano em PvP a calculadora não mede: vale o que os melhores da sua classe abrem.' : 'Por cristal gasto, na sua ficha.'}</p><table><thead><tr><th>Atributo</th>${temDano ? '<th>Dano</th>' : ''}${faixaCp() ? '<th>CP</th>' : ''}${temUso ? '<th title="Quantos dos melhores da classe abrem, na média dos nós">Melhores</th>' : ''}</tr></thead><tbody>${L.slice(0, L.length - some).map(y => `<tr><td><span class="ics">${y.as.map(iconeAtributo).join('')}</span><span>${esc(y.k)}</span></td>${temDano ? `<td>${y.dano >= .005 ? `<b class="bom">+${d2(y.dano)}%</b>` : nada}</td>` : ''}${faixaCp() ? `<td>${y.cp >= 1 ? `<b>+${num(Math.round(y.cp))}</b>` : ''}${y.falta ? '<small title="Ainda não consegui medir quanto isto soma ao Combat Power">?</small>' : y.cp >= 1 ? '' : nada}</td>` : ''}${temUso ? `<td><small>${Math.round(y.uso)}%</small></td>` : ''}</tr>`).join('')}</tbody></table>${L.length > RENDE_VISTOS ? `<p>${bt('rendeTudo', '', some ? `Mostrar os outros ${some}` : 'Mostrar só os principais', 'link')}</p>` : ''}</div>`;
+}
+
 /* ---------- amplificar: os níveis depois do máximo ---------- */
 const GANHO_AMPL = c => c.slot <= 2 ? 30 : c.slot >= 10 && c.slot <= 14 ? 15 : 9; // na escala das missões; o CP de cada nível tem a mesma proporção
 const podeAmplificar = c => !!faixaCp() && c.slot < 40 && c.mais >= (c.max || 99) && (c.ampl || 0) < (c.maxAmpl || 0);

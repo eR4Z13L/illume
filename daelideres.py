@@ -1,4 +1,4 @@
-"""Monta dados/dae.json: os tabuleiros 1 a 4 do Daevanion de cada classe e quais nos os melhores abrem.
+"""Monta dados/dae.json: os tabuleiros do Daevanion de cada classe e quais nos os melhores abrem. Do 5 ao 7 (Ariel, Azphel e Marchutan) o tabuleiro e o mesmo em todas as classes e vai uma vez so, em "proprios".
 
 Uso: python -X utf8 daelideres.py dados/lideres.txt   (le devagar; rodar de novo so busca o que falta)
 "tipico" e o jogador mais parecido com os outros: uma combinacao que existe de verdade, com os nos ligados.
@@ -10,6 +10,7 @@ import oficial
 AQUI = pathlib.Path(__file__).parent
 CACHE = AQUI / "dados" / "cache"
 CUSTO = {"Common": 1, "Rare": 2, "Legend": 3, "Unique": 4}
+PROPRIOS = "567"
 
 
 def ler(nome, regiao, servidor, ids):
@@ -19,7 +20,9 @@ def ler(nome, regiao, servidor, ids):
         return None
     classe = json.loads(perfil.read_text(encoding="utf-8"))["perfil"]["classe"]
     if arq.exists():
-        return classe, json.loads(arq.read_text(encoding="utf-8"))
+        d = json.loads(arq.read_text(encoding="utf-8"))
+        if set(PROPRIOS) <= set(d["nos"]):  # as leituras antigas so tinham os quatro primeiros
+            return classe, d
     for _ in range(6):
         try:
             c = oficial.achar(nome, servidor, regiao)
@@ -28,7 +31,7 @@ def ler(nome, regiao, servidor, ids):
                 return None
             q = dict(region=regiao, lang="en-US", serverId=c["s"], characterId=c["c"])
             if classe not in ids:
-                ids[classe] = {str(b["id"] % 10): [b["id"], b["name"]] for b in oficial.get(oficial.SITE + "info", **q)["daevanion"]["boardList"] if b["id"] % 10 <= 4}
+                ids[classe] = {str(b["id"] % 10): [b["id"], b["name"]] for b in oficial.get(oficial.SITE + "info", **q)["daevanion"]["boardList"]}
             nos = {p: [{"id": x["nodeId"], "r": x["row"], "c": x["col"], "t": x["type"], "g": x["grade"], "o": x.get("open", 0), "nome": x.get("name", ""),
                         "ef": [e["desc"] for e in x.get("effectList") or [] if e.get("desc")]}
                        for x in oficial.get(oficial.SITE + "daevanion/detail", **q, boardId=b)["nodeList"] if x["type"] != "None"] for p, (b, _) in ids[classe].items()}
@@ -45,10 +48,27 @@ def ler(nome, regiao, servidor, ids):
     return None
 
 
+def parecido(abertos):
+    return max(abertos, key=lambda a: sum(len(a & b) / max(1, len(a | b)) for b in abertos))
+
+
+def proprios(classes):
+    """Os tabuleiros com cristais proprios: os nos uma vez so, e de cada classe a % que abre cada um e o jogador mais parecido com os outros. O codigo do no fica sem os dois primeiros numeros, que sao da classe e do tabuleiro."""
+    base = next(iter(classes.values()))[0]
+    nos = {b: [{**{k: x[k] for k in ("r", "c", "t", "g", "nome", "ef")}, "id": x["id"] % 10000} for x in base["nos"][b]] for b in PROPRIOS}
+    out = {"quando": time.strftime("%Y-%m-%d"), "nomes": {b: base["nomes"][b] for b in PROPRIOS}, "nos": nos, "classes": {}}
+    for cl, ds in classes.items():
+        ab = {b: [a for a in ({x["id"] % 10000 for x in d["nos"][b] if x["o"] and x["t"] != "Start"} for d in ds) if a] for b in PROPRIOS}
+        if all(ab.values()):
+            out["classes"][cl] = {"n": len(ds), "p": {b: [round(100 * sum(x["id"] in a for a in ab[b]) / len(ab[b])) for x in nos[b]] for b in PROPRIOS}, "tipico": {b: sorted(parecido(ab[b])) for b in PROPRIOS}}
+    return out
+
+
 def resumir(ds):
+    ds = [{"nomes": {b: n for b, n in d["nomes"].items() if b not in PROPRIOS}, "nos": {b: l for b, l in d["nos"].items() if b not in PROPRIOS}} for d in ds]
     abertos = [{x["id"] for l in d["nos"].values() for x in l if x["o"] and x["t"] != "Start"} for d in ds]
     vezes = collections.Counter(i for a in abertos for i in a)
-    tipico = max(abertos, key=lambda a: sum(len(a & b) / max(1, len(a | b)) for b in abertos))
+    tipico = parecido(abertos)
     base = ds[0]
     return {"n": len(ds), "nomes": base["nomes"], "tipico": sorted(tipico),
             "nos": {p: [{k: v for k, v in x.items() if k != "o"} | {"p": round(100 * vezes[x["id"]] / len(ds))} for x in l] for p, l in base["nos"].items()}}
@@ -61,7 +81,7 @@ def main(arquivo):
         r = ler(*f, ids)
         if r:
             classes[r[0]].append(r[1])
-    out = {"quando": time.strftime("%Y-%m-%d"), "classes": {k: resumir(v) for k, v in sorted(classes.items())}}
+    out = {"quando": time.strftime("%Y-%m-%d"), "classes": {k: resumir(v) for k, v in sorted(classes.items())}, "proprios": proprios(classes)}
     (AQUI / "dados" / "dae.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     for k, v in out["classes"].items():
         print(k, v["n"], "jogadores,", len(v["tipico"]), "nos no tipico", flush=True)

@@ -8,6 +8,15 @@ const SLOTS_CARTA = [41, 42, 43, 44, 45, 46], CUSTO_NO = {Common: 1, Rare: 2, Le
 const NOME_ICONE = {Spiritmaster: 'elementalist', Brawler: 'fighter'}; // no site oficial estas duas têm o nome antigo
 const iconeClasse = c => `https://assets.playnccdn.com/static-aion2/characters/img/class/class_icon_${NOME_ICONE[c] || String(c).toLowerCase()}.png`;
 let DAE = {classes: {}};
+/* Ariel, Azphel e Marchutan são iguais em todas as classes: o arquivo traz um de cada, e aqui cada classe ganha o seu. O código do nó começa pelo número da classe */
+function abrirDae(d) {
+  const P = d.proprios; if (P) for (const [cl, T] of Object.entries(d.classes)) {
+    const n = Math.floor(T.nos[1][0].id / 100000), U = (P.classes || {})[cl], cod = (b, i) => (n * 10 + +b) * 10000 + i; T.uso = {};
+    for (const b in P.nos) { T.nomes[b] = P.nomes[b]; T.nos[b] = P.nos[b].map((x, i) => { const y = {...x, id: cod(b, x.id), p: U ? U.p[b][i] : 0}; T.uso[y.id] = y.p; return y }); if (U) T.tipico = [...T.tipico, ...U.tipico[b].map(i => cod(b, i))] }
+    if (U) T.nProprios = U.n;
+  }
+  return DAE = d;
+}
 let vendoBuild = null, parte = 'Skills', tabuBuild = '1', novaClasse = '', novaDe = 'padrao', novoNome = '', voltaBuild = ''; // o que está aberto na aba Builds, e de que aba a pessoa veio
 
 const skDe = (cl, n) => ((CLASSES.classes[cl] || {lista: []}).lista || []).find(s => s.n == n) || (D && sk(n)) || null;
@@ -21,7 +30,7 @@ function doJogador(j) {
   const cartas = j.itens.filter(x => SLOTS_CARTA.includes(x.slot)), niveis = Object.fromEntries(j.skills.filter(s => s.c != 'Dp').map(s => [s.n, s.v]));
   return {id: 'jogador', tipo: 'Jogador', nome: j.nome, sub: [j.servidor, j.cp && 'CP ' + num(j.cp)].filter(Boolean).join(' · '), img: j.img || '', classe: j.classe, kr: j.r == 'kr', metas: maiores(niveis, j.r == 'kr' ? MAX_METAS : 99), niveis, // na Coreia quase toda skill passa do mínimo
     estig: j.skills.filter(s => s.c == 'Dp' && s.v >= 10).map(s => [s.n, 100]), conj: Object.fromEntries(cartas.filter(x => JOGO.conjuntos[familia(x.nome)]).map(x => [x.slot, familia(x.nome)])),
-    cartas: Object.fromEntries(cartas.map(x => [x.slot, Object.fromEntries(x.skills.map(s => [s.n, s.v]))])), nos: Object.entries(j.dae || {}).filter(([b]) => b <= 4).flatMap(([, l]) => l.filter(x => x.o && x.t != 'Start').map(x => x.id))};
+    cartas: Object.fromEntries(cartas.map(x => [x.slot, Object.fromEntries(x.skills.map(s => [s.n, s.v]))])), nos: Object.values(j.dae || {}).flatMap(l => l.filter(x => x.o && x.t != 'Start').map(x => x.id))};
 }
 /* as builds guardadas antes só tinham metas e barra: o resto vem do padrão da classe */
 function daPessoa(p) {
@@ -137,8 +146,8 @@ function parteDaevanion(b, edita) {
   return `<p class="fila">${Object.entries(T.nomes).map(([p, n]) => bt('tabuBuild', p, `${esc(n)} <small>${gasto(T.nos[p])}</small>`, 'op ' + (p == tabuBuild ? 'sel' : ''))).join('')}</p>
     <div class="dois larga"><div class="painel">${grade(nos, {cl: b.classe, aberto: y => abertos.has(y.id), acao: edita ? 'noBuild' : 'no', dica: y => `${y.ef.join(', ') || y.nome} · ${y.p}% dos melhores`})}
       <p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.p}% dos melhores abrem` : `<small>${edita ? 'Clique num nó ligado ao caminho para abrir; clique de novo para fechar.' : 'Em verde, os nós que esta build abre. Clique num nó para ver o que ele dá.'}</small>`}</p></div>
-    <div><div class="painel">${filtroNos(nos, y => abertos.has(y.id), b.classe)}</div>${painel(`${gasto(todos)} cristais`, `<small>Custo dos nós abertos nos quatro tabuleiros, que dividem os mesmos cristais.</small><h4>Skills que ele sobe</h4>${skills.map(([n, q]) => { const s = skDe(b.classe, n); return linha(n, '+' + q, 'bom', s ? s.i : '') }).join('') || '<small>Nenhuma ainda.</small>'}`)}</div></div>`
-    + (b.id == 'padrao' ? `<p class="nota">É a combinação mais parecida com a dos outros entre ${T.n} dos melhores de ${esc(b.classe)}.</p>` : '');
+    <div><div class="painel">${filtroNos(nos, y => abertos.has(y.id), b.classe)}</div>${painel(`${gasto(tabuBuild > 4 ? nos : Object.entries(T.nos).filter(([p]) => p <= 4).flatMap(x => x[1]))} cristais`, `<small>${tabuBuild > 4 ? `Custo dos nós abertos em ${esc(T.nomes[tabuBuild])}, que tem cristais próprios.` : 'Custo dos nós abertos nos quatro primeiros tabuleiros, que dividem os mesmos cristais.'}</small>${tabuBuild > 4 ? '' : `<h4>Skills que ele sobe</h4>${skills.map(([n, q]) => { const s = skDe(b.classe, n); return linha(n, '+' + q, 'bom', s ? s.i : '') }).join('') || '<small>Nenhuma ainda.</small>'}`}`)}</div></div>`
+    + (b.id == 'padrao' ? `<p class="nota">É a combinação mais parecida com a dos outros entre ${tabuBuild > 4 && T.nProprios || T.n} dos melhores de ${esc(b.classe)}.</p>` : '');
 }
 function parteAtributos(b) {
   const K = melhores == 'coreia' && COREIA.classes[b.classe], T = CLASSES.classes[b.classe]; if (!T) return '';
@@ -208,7 +217,7 @@ function lerCodigo(t) {
   if (typeof p.nome != 'string' || !CLASSES.classes[p.classe]) throw 0;
   const r = {id: 'm' + Date.now(), nome: p.nome.slice(0, 40), classe: p.classe, metas: niveis(p.metas, MAX_NIVEL)}; if (!Object.keys(r.metas).length) throw 0;
   if (Array.isArray(p.estig)) r.estig = p.estig.filter(n => typeof n == 'string').slice(0, 13);
-  if (Array.isArray(p.nos)) r.nos = p.nos.filter(Number.isInteger).slice(0, 400);
+  if (Array.isArray(p.nos)) r.nos = p.nos.filter(Number.isInteger).slice(0, 800);
   if (p.conj) r.conj = Object.fromEntries(SLOTS_CARTA.filter(s => ARTE_DE[p.conj[s]]).map(s => [s, p.conj[s]]));
   if (p.cartas) r.cartas = Object.fromEntries(SLOTS_CARTA.map(s => [s, Object.fromEntries(Object.entries(niveis(p.cartas[s], MAX_CARTA)).slice(0, 4))]));
   return r;
