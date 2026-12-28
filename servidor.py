@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import atualizar
 import dae
+import dojogo
 import medidor
 import oficial
 
@@ -20,10 +21,31 @@ DEU_ERRADO = "Algo deu errado aqui."
 tabuleiros = {}  # ultima leitura de cada personagem, usada pelo calculo do Daevanion
 
 
+def pelo_jogo(a, tudo=False):
+    try:
+        return dojogo.ler(a["c"], int(a["s"]), a["r"], a["n"], tudo)
+    except (OSError, ValueError, KeyError, TypeError) as e:  # medidor de outra versao: vale a pagina oficial
+        print("a leitura do jogo nao serviu:", type(e).__name__, e)
+        return None
+
+
 def personagem(a):
-    d, ha = oficial.atual(a["c"], int(a["s"]), a["r"], "tudo" in a)
+    q, tudo, fonte = (a["c"], int(a["s"]), a["r"]), "tudo" in a, {}
+    lido = dojogo.ha(a["n"], a["s"]) if "n" in a else None  # n: so o personagem da propria pessoa, o unico que o medidor le
+    if lido is not None:
+        fonte = {"fonte": "oficial", "medidor": lido}
+    quer = "jogo" in a and lido is not None
+    achou = pelo_jogo(a, tudo) if quer and lido < dojogo.VALE else None
+    if not achou:
+        try:
+            achou = oficial.atual(*q, tudo)
+        except (oficial.Limite, oficial.SemResposta):
+            achou = pelo_jogo(a) if quer else None  # antiga, mas e a que ha
+            if not achou:
+                raise
+    d, ha = achou
     tabuleiros[a["c"]] = d["dae"]
-    return {**{k: v for k, v in d.items() if k != "marca"}, "ha": round(ha)}
+    return {**fonte, **{k: v for k, v in d.items() if k != "marca"}, "ha": round(ha)}
 
 
 def plano(a):
@@ -34,7 +56,7 @@ def plano(a):
 
 API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda a: oficial.niveis(a["c"], int(a["s"]), a["r"], json.loads(a["l"])),
        "/api/buscar": lambda a: oficial.buscar(a["n"]),
-       "/api/medidor": lambda a: medidor.ler(a["n"], a["s"], a["classe"]),
+       "/api/medidor": lambda a: (r := medidor.ler(a["n"], a["s"], a["classe"])) and {**r, "ficha": dojogo.ha(a["n"], a["s"])},
        "/api/lutas": lambda a: medidor.todas_as_lutas(a["n"], a["classe"]),
        "/api/versao": lambda a: atualizar.nova()}
 

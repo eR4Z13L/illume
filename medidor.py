@@ -41,7 +41,7 @@ def do_jogo(nome, servidor, parte):
 # o codigo da carta: 8101 a 8106 e a peca (slots 41 a 46), o quinto digito e a cor e o ultimo, o conjunto
 CONJUNTO = {1: "Vigor", 2: "Magic", 5: "Punishment", 6: "Protection", 7: "Indomitability"}
 COR = {3: "Unique", 4: "Legend"}
-DEUS = {7: "Justice", 8: "Freedom", 9: "Illusion", 10: "Life", 11: "Time", 12: "Space", 13: "Destruction", 14: "Death", 15: "Wisdom", 16: "Destiny"}
+DEUS = {7: "Justice", 8: "Freedom", 9: "Illusion", 10: "Life", 11: "Time", 17: "Space", 13: "Destruction", 14: "Death", 15: "Wisdom", 16: "Destiny"}
 
 
 def arcanas(nome, servidor, de):

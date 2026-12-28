@@ -30,7 +30,7 @@ async function json(url, args = {}) {
 }
 
 /* ---------- dados guardados no navegador ---------- */
-const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho','menu']; // o resto é por personagem
+const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho','menu','fonte']; // o resto é por personagem
 const chave = k => GERAIS.includes(k) ? k : `p:${perfil ? perfil.c : ''}:${k}`;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(chave(k))) ?? padrao } catch { return padrao } };
 const gravar = (k, v) => localStorage.setItem(chave(k), JSON.stringify(v));
@@ -107,7 +107,7 @@ function cristais() {
   if (!s || u > s.v || u == s.v && s.de == 'estimado') { s = !s && D.perfil.nivel >= 45 && u < CRISTAIS_45 * .7 ? {v: CRISTAIS_45, de: 'estimado'} : {v: u, de: 'visto'}; gravar('cristais', s) }
   return {usados: u, total: s.v, livres: s.v - u, de: s.de};
 }
-const cristaisDe = {visto: 'O site oficial não mostra os cristais guardados, então vale o maior total que o Illume já viu em você.', estimado: 'O site oficial não mostra os cristais guardados. Este total é o que quase todos têm no nível 45.', meu: 'Total que você escreveu.'};
+const cristaisDe = {visto: 'O site oficial não mostra os cristais guardados, então vale o maior total que o Illume já viu em você.', jogo: 'O total veio do jogo.', estimado: 'O site oficial não mostra os cristais guardados. Este total é o que quase todos têm no nível 45.', meu: 'Total que você escreveu.'};
 const campoCristais = (b = 0) => { const c = b ? cristaisEm(b) : cristais(); return `<div class="cristais"><label>Cristais: <b>${num(c.usados)}</b> usados de <input type="number" id="cristais" inputmode="numeric" min="${c.usados}" max="999" value="${c.total}"></label>${c.livres ? ` <b class="bom">${num(c.livres)} para gastar</b>` : ''}<small>${c.livres ? `${cristaisDe[c.de]} Se o jogo mostrar outro, corrija aqui.` : 'Tem cristais guardados no jogo? Escreva aqui o total ' + (b ? 'deste tabuleiro.' : 'dos quatro tabuleiros.')}</small></div>` };
 
 /* ---------- planejador: rolar cartas, depois trocar cartas, depois skills nas peças ---------- */
@@ -821,7 +821,7 @@ function abrir(c) {
 }
 const escolhido = v => { const [k, i] = v.split(':'); return (achados[k] || ler(k, []))[i] };
 
-/* ---------- leitura do site oficial ---------- */
+/* ---------- artes e contas da leitura ---------- */
 /* cada conjunto de Arcana tem a sua arte. O site oficial só publica a arte quadrada, sem a moldura do jogo (desde 23/12/2026, em todas);
    por isso as 30 cartas, já com a moldura, estão na pasta cartas */
 const CARTA_DE = {41: 'Grail', 42: 'Parchment', 43: 'Compass', 44: 'Bell', 45: 'Mirror', 46: 'Libra'}, ARTE_DE = {Punishment: 'PveSet1', Indomitability: 'PvpSet1', Protection: 'CureSet1', Vigor: 'PveSet2', Magic: 'DefenceSet2'};

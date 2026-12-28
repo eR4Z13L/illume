@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- leitura do site oficial: quem foi lido, quando e o que mudou ---------- */
+/* ---------- leitura do personagem: quem foi lido, de onde, quando e o que mudou ---------- */
 /* eu: o personagem aberto; meta: o jogador escolhido, lido junto enquanto é ele a base. n: quantas mudanças vieram (null: primeira leitura) */
 let L = {eu: {}, meta: {}}, auto = false;
 
@@ -38,8 +38,12 @@ function registrar(eu, nome, l) { if (l.length) gravar('historico', [{t: Date.no
 
 const deLeitura = (j, c) => ({nome: j.perfil.nome, servidor: j.perfil.servidor, classe: j.perfil.classe, nivel: j.perfil.nivel, cp: j.perfil.cp, img: j.perfil.img, atributos: j.atributos, itens: j.itens, skills: j.skills, dae: j.dae, c: c.c, s: c.s, r: c.r, quando: Date.now()});
 function chegouMeta(j, ha) { const novo = deLeitura(j, jogador), l = diferencas(jogador, novo); jogador = novo; jogador.quando -= ha; gravar('alvo', jogador); registrar(false, jogador.nome, l); return l }
+/* o personagem da própria pessoa pode vir do jogo, pelo arquivo que o Aion2Dps grava. A página oficial entra se ela preferir, se o medidor não leu nada em um dia, ou para dizer o nome e o desenho de uma peça nova */
+const peloJogo = () => ler('fonte', 'jogo') == 'jogo', doJogoAgora = () => D && D.fonte == 'jogo';
+/* o jogo conta os cristais de verdade. Não dá para saber ainda se ele conta também os guardados, então um total maior, já visto ou escrito, continua valendo */
+function cristaisDoJogo(l) { for (const [b, v] of Object.entries(l || {})) { const s = ler('cristais' + b, null); if (!s || v > s.v || s.de == 'estimado') gravar('cristais' + b, {v, de: 'jogo'}) } }
 function chegouEu(j, ha) {
-  const l = diferencas(D, j), primeira = !D; guardarDae(); D = j; guardarDae(); quando = Date.now() - ha; gravar('leitura', D); gravar('quando', quando); registrar(true, D.perfil.nome, l);
+  const outraFonte = D && (D.fonte == 'jogo') != (j.fonte == 'jogo'), l = outraFonte ? [] : diferencas(D, j), primeira = !D || outraFonte; cristaisDoJogo(j.cristais); guardarDae(); D = j; guardarDae(); quando = Date.now() - ha; gravar('leitura', D); gravar('quando', quando); registrar(true, D.perfil.nome, l);
   const hoje = new Date().toLocaleDateString('sv'), cps = ler('cps', []).filter(x => x.d != hoje); if (D.perfil.cp) gravar('cps', [...cps, {d: hoje, cp: D.perfil.cp}].slice(-90));
   return primeira ? null : l;
 }
@@ -48,7 +52,7 @@ async function atualizar(manual = false) {
   const de = perfil.c, outro = base == 'jogador' && jogador && jogador.c && !coreano() ? jogador : null, antes = D && !coreano() ? missoes().L : [], mudou = {}; let pausa = CADA;
   const uma = async (q, c, chegou) => {
     L[q] = {...L[q], lendo: true, erro: '', n: null};
-    try { const j = await json('api/personagem', {c: c.c, s: c.s, r: c.r, ...(manual ? {tudo: 1} : {})}); if (!perfil || de != perfil.c) return; const ha = 1000 * (j.ha || 0); delete j.ha; artes(j.itens); mudou[q] = chegou(j, ha); L[q] = {quando: Date.now() - ha, n: mudou[q] && mudou[q].length} }
+    try { const j = await json('api/personagem', {c: c.c, s: c.s, r: c.r, ...(manual ? {tudo: 1} : {}), ...(q == 'eu' && !visita() && c.r != 'kr' ? {n: D ? D.perfil.nome : c.nome, ...(peloJogo() ? {jogo: 1} : {})} : {})}); if (!perfil || de != perfil.c) return; const ha = 1000 * (j.ha || 0); delete j.ha; artes(j.itens); mudou[q] = chegou(j, ha); L[q] = {quando: Date.now() - ha, n: mudou[q] && mudou[q].length} }
     catch (e) { if (!perfil || de != perfil.c) return; if (e.limite) pausa = ESPERA_LIMITE; L[q] = {...L[q], lendo: false, erro: e.message} }
     desenhar();
   };
@@ -77,7 +81,7 @@ const quantas = n => `${n} mudança${n > 1 ? 's' : ''}`;
 function contarNovidades(manual, mudou) {
   const quem = [['eu', D && D.perfil.nome], ['meta', jogador && jogador.nome]].filter(([q]) => q in mudou || L[q].erro && manual), total = soma(quem.map(([q]) => (mudou[q] || []).length)); if (!quem.length || (!manual && !total)) return;
   recado(quem.map(([q, nome]) => { const l = mudou[q] || []; return `<div><h4>${esc(nome)} <small>${L[q].erro ? `<span class="falta">não atualizou</span><br>${esc(L[q].erro)}` : l.length ? quantas(l.length) : 'nada mudou'}</small></h4>${l.slice(0, 4).map(umaMudanca).join('')}${l.length > 4 ? `<small>e mais ${l.length - 4}</small>` : ''}</div>` }).join('')
-    + (total ? bt('janela', 'historico', 'Ver tudo', 'mini fraco') : quem.every(([q]) => L[q].erro) ? '<p class="nota">O que está na tela é da última leitura que deu certo.</p>' : '<p class="nota">Li a página oficial agora. Se você acabou de mexer no jogo, ela pode demorar um pouco para mostrar.</p>'), total ? 14000 : 7000);
+    + (total ? bt('janela', 'historico', 'Ver tudo', 'mini fraco') : quem.every(([q]) => L[q].erro) ? '<p class="nota">O que está na tela é da última leitura que deu certo.</p>' : `<p class="nota">${doJogoAgora() ? `Li o que o Aion2Dps gravou do seu jogo. O que você mudar lá aparece quando você voltar para o Illume, ou a cada ${CADA / 60} minutos com o Auto ligado.` : 'Li a página oficial agora. Se você acabou de mexer no jogo, ela pode demorar um pouco para mostrar.'}</p>`), total ? 14000 : 7000);
 }
 
 /* ---------- menu do lado: as páginas por assunto ---------- */
@@ -112,8 +116,8 @@ function telaQuem() {
   const vendo = visita(), q = D ? D.perfil : perfil, img = q.img || perfil.img;
   return `<button type="button" class="dono ${vendo ? 'vendo' : ''}" data-a="janela" data-v="eu" title="Trocar de personagem"><span class="rosto ${L.eu.lendo ? 'lendo' : ''}">${img ? `<img src="${esc(img)}" alt="">` : ''}</span><span><b>${esc(q.nome)}</b><small>${esc([vendo ? 'só vendo' : '', coreano() ? 'Coreia' : '', q.cp ? 'CP ' + num(q.cp) : q.servidor].filter(Boolean).join(', '))}</small></span>${ABRE}<span class="troca-quem" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></svg>Trocar de personagem</span></button>`;
 }
-const telaAcoes = () => !perfil ? '' : `<div class="atualiza ${auto ? 'ligado' : ''}"><button type="button" data-a="atualizar" ${lendo ? 'disabled' : ''} aria-label="${lendo ? 'Lendo a página oficial' : 'Atualizar'}" title="${base == 'jogador' && jogador ? esc(`Lê ${D ? D.perfil.nome : 'o seu personagem'} e ${jogador.nome} na página oficial`) : 'Lê o personagem na página oficial'}"><svg class="${lendo ? 'gira' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span>${lendo ? 'Lendo…' : 'Atualizar'}</span></button><label title="${auto ? 'Automático ligado: o tempo é o que falta para a próxima leitura' : `Automático: lê de novo a cada ${CADA / 60} minutos enquanto a página estiver aberta`}"><input type="checkbox" id="auto" role="switch" aria-label="Atualizar sozinho a cada ${CADA / 60} minutos" ${auto ? 'checked' : ''}><i></i><span id="contagem">Auto</span></label></div>${estadoDe('eu')}`;
-const estadoDe = q => { const x = L[q]; return `<span class="lido"><i class="${x.lendo ? 'lendo' : x.erro ? 'ruim' : ''}"></i><span data-lido="${q}" class="${x.erro ? 'falta' : ''}" title="${esc(x.erro || '')}"></span>${!x.lendo && !x.erro && x.n != null ? x.n ? bt('janela', 'historico', quantas(x.n), 'link') : '<span>· nada mudou</span>' : ''}</span>` };
+const telaAcoes = () => !perfil ? '' : `<div class="atualiza ${auto ? 'ligado' : ''}"><button type="button" data-a="atualizar" ${lendo ? 'disabled' : ''} aria-label="${lendo ? 'Lendo o personagem' : 'Atualizar'}" title="${base == 'jogador' && jogador ? esc(`Lê ${D ? D.perfil.nome : 'o seu personagem'} e ${jogador.nome} na página oficial`) : `Lê o personagem ${doJogoAgora() ? 'pelo que o Aion2Dps gravou do jogo' : 'na página oficial'}`}"><svg class="${lendo ? 'gira' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span>${lendo ? 'Lendo…' : 'Atualizar'}</span></button><label title="${auto ? 'Automático ligado: o tempo é o que falta para a próxima leitura' : `Automático: lê de novo a cada ${CADA / 60} minutos enquanto a página estiver aberta`}"><input type="checkbox" id="auto" role="switch" aria-label="Atualizar sozinho a cada ${CADA / 60} minutos" ${auto ? 'checked' : ''}><i></i><span id="contagem">Auto</span></label></div>${estadoDe('eu')}`;
+const estadoDe = q => { const x = L[q]; return `<span class="lido"><i class="${x.lendo ? 'lendo' : x.erro ? 'ruim' : ''}"></i><span data-lido="${q}" class="${x.erro ? 'falta' : ''}" title="${esc(x.erro || '')}"></span>${q == 'eu' && D && D.fonte ? bt('janela', 'fonte', D.fonte == 'jogo' ? 'no jogo' : 'na página oficial', 'link', 'title="De onde vêm os seus dados"') : ''}${!x.lendo && !x.erro && x.n != null ? x.n ? bt('janela', 'historico', quantas(x.n), 'link') : '<span>· nada mudou</span>' : ''}</span>` };
 /* no perfil de outra pessoa, o caminho de volta fica sempre no mesmo lugar */
 function telaFaixa() {
   if (!perfil || !visita()) return '';
@@ -158,7 +162,13 @@ const achado = (acao, v, c, extra = '') => `<span class="achado">${`<button type
 const formBusca = (quem, dica) => `<form data-busca="${quem}"><input placeholder="${dica}" aria-label="${dica}" autocomplete="off" maxlength="30"><button>Procurar</button></form><div class="achados" aria-live="polite"></div>`;
 const recentes = (k, acao) => { const l = ler(k, []); return l.length ? `<h4>Usados antes</h4><div class="achados">${l.map((c, i) => achado(acao, `${k}:${i}`, c, bt('esquecer', `${k}:${i}`, '×', 'mini fraco', 'title="Tirar da lista" aria-label="Tirar da lista"'))).join('')}</div>` : '' };
 const JANELAS = {
-  eu: () => ['Trocar de personagem', formBusca('eu', 'Nome do personagem') + recentes('recentesEu', 'abrir')],
+  eu: () => ['Trocar de personagem', formBusca('eu', 'Nome do personagem') + recentes('recentesEu', 'abrir') + (D && D.fonte ? `<p class="fila">${bt('janela', 'fonte', 'De onde vêm os seus dados', 'mini fraco')}</p>` : '')],
+  fonte: () => {
+    const usa = peloJogo() ? 'jogo' : 'oficial', op = (v, img, nome, sub) => `<button type="button" class="fraco ${v == usa ? 'sel' : ''}" data-a="fonte" data-v="${v}" aria-pressed="${v == usa}"><span class="rosto emblema">${icone(img)}</span><span><b>${nome}</b><small>${sub}</small></span></button>`, falta = [...new Set((D.faltam || []).map(s => PECA[s] || 'uma Arcana'))];
+    return ['De onde vêm os seus dados', `<div class="escolhas">${op('jogo', 'Lutas', 'Meu jogo', `o que o Aion2Dps leu · há ${tempo(D.medidor ?? 0)}`)}${op('oficial', 'Mapa', 'Página oficial', 'a ficha pública do site do Aion')}</div>
+      ${usa == 'jogo' && D.fonte != 'jogo' ? '<p class="nota">O Aion2Dps não lê o seu personagem há mais de um dia, então usei a página oficial. Com ele aberto, entre no personagem.</p>' : ''}${falta.length && D.fonte == 'jogo' ? `<p class="nota">Ainda não conheço por inteiro: ${esc(falta.join(', '))}. Aperte Atualizar para perguntar à página oficial.</p>` : ''}
+      <p class="nota">Pelo jogo, CP, peças, Arcanas, skills, atributos e Daevanion aparecem assim que você volta do jogo, sem esperar o site. Nomes e desenhos de peça nova ainda vêm da página oficial, uma vez só. Os outros jogadores vêm sempre dela.</p>`];
+  },
   meta: () => {
     const k = metaAtual(), foto = u => u ? `<img src="${esc(u)}" alt="">` : '', op = (v, figura, sub) => `<button type="button" class="fraco ${v == k ? 'sel' : ''}" data-a="meta" data-v="${v}" aria-pressed="${v == k}"><span class="rosto ${v == 'jogador' ? '' : 'emblema'}">${figura}</span><span><b>${esc(nomeMeta(v))}</b><small>${esc(sub)}</small></span></button>`;
     return ['Escolher a meta', `<div class="escolhas">${metasProntas().map(v => op(v, foto(iconeClasse(classe())), dizMeta(v))).join('')}${op('skills', icone('Skills'), 'os níveis que você escreve na página Skills')}${jogador ? op('jogador', foto(jogador.img) || icone('Personagem'), `jogador${jogador.cp ? ' · CP ' + num(jogador.cp) : ''}`) : ''}${minhasBuilds().filter(p => p.classe == classe()).map(p => op(p.id, foto(iconeClasse(p.classe)), 'sua build')).join('')}${op('ninguem', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>', 'só a visão geral do personagem')}</div>
@@ -223,7 +233,7 @@ async function palcoEscolher(c) {
   pintarPalco('pronto');
 }
 const ACOES_TOPO = {
-  atualizar: () => { atualizar(true); return false }, fecharRecado: () => { $('recado').hidden = true; return false }, janela: v => { abrirJanela(v); return false }, fecharJanela: () => { fecharJanela(); return false }, instalarNova: () => { instalarNova(); return false },
+  atualizar: () => { atualizar(true); return false }, fecharRecado: () => { $('recado').hidden = true; return false }, janela: v => { abrirJanela(v); return false }, fonte: v => { fecharJanela(); if (v != (peloJogo() ? 'jogo' : 'oficial')) { gravar('fonte', v); atualizar() } return false }, fecharJanela: () => { fecharJanela(); return false }, instalarNova: () => { instalarNova(); return false },
   janelaNova: () => { fecharJanela(); ACOES.novaBuild() },
   abrir: v => { const c = escolhido(v); fecharJanela(); abrir(c); return false }, alvo: v => { usarAlvo(escolhido(v)); return false },
   esquecer: v => { const [k, i] = v.split(':'); gravar(k, ler(k, []).filter((_, j) => j != i)); pintarJanela(); return false },
