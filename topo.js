@@ -38,7 +38,7 @@ function registrar(eu, nome, l) { if (l.length) gravar('historico', [{t: Date.no
 const deLeitura = (j, c) => ({nome: j.perfil.nome, servidor: j.perfil.servidor, classe: j.perfil.classe, nivel: j.perfil.nivel, cp: j.perfil.cp, img: j.perfil.img, atributos: j.atributos, itens: j.itens, skills: j.skills, dae: j.dae, c: c.c, s: c.s, r: c.r, quando: Date.now()});
 function chegouMeta(j) { const novo = deLeitura(j, jogador), l = diferencas(jogador, novo); jogador = novo; gravar('alvo', jogador); registrar(false, jogador.nome, l); return l }
 function chegouEu(j) {
-  const l = diferencas(D, j), primeira = !D; D = j; quando = Date.now(); gravar('leitura', D); gravar('quando', quando); registrar(true, D.perfil.nome, l);
+  const l = diferencas(D, j), primeira = !D; guardarDae(); D = j; guardarDae(); quando = Date.now(); gravar('leitura', D); gravar('quando', quando); registrar(true, D.perfil.nome, l);
   const hoje = new Date().toLocaleDateString('sv'), cps = ler('cps', []).filter(x => x.d != hoje); if (D.perfil.cp) gravar('cps', [...cps, {d: hoje, cp: D.perfil.cp}].slice(-90));
   return primeira ? null : l;
 }

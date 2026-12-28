@@ -15,10 +15,10 @@ const especDe = n => ler('espec', {})[n] || ((medidor.r && medidor.r.lutas || {}
 const bonusConjunto = l => l.flatMap(([n, q]) => (JOGO.conjuntos[n] || []).filter(b => b[0] <= q).map(b => b[1]));
 
 /* níveis e atributos: os de hoje ou com o Daevanion e as Arcanas da build que está em uso */
-function montagem({dae = false, arc = false, mais = {}} = {}) {
+function montagem({dae = false, arc = false, mais = {}, ids = null} = {}) { // ids: os nós de outra montagem dos quatro primeiros tabuleiros
   const nivel = Object.fromEntries(D.skills.map(s => [s.n, s.v])), soma1 = (n, q) => { if (n in nivel) nivel[n] += q }; let nos = null, conjunto = bonusConjunto(conjuntosDe(D.itens));
-  if (dae && B && B.nos.length) {
-    const quer = new Set(B.nos); nos = [];
+  if (ids || dae && B && B.nos.length) {
+    const quer = new Set(ids || B.nos); nos = [];
     for (const [b, l] of Object.entries(D.dae)) for (const x of l) { const abre = b <= 4 ? quer.has(x.id) : !!x.o; if (abre) nos.push(x); if (x.t == 'SkillLevel' && abre != !!x.o) soma1((x.ef[0] || '').replace(/ \+1$/, ''), abre ? 1 : -1) }
   }
   if (arc && B && Object.keys(B.conj).length) {

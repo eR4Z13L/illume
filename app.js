@@ -100,6 +100,19 @@ function pontos(c) {
   return {total, livres, pedem, passou: Math.max(0, pedem + outras - total), passos};
 }
 
+/* ---------- cristais do Daevanion ---------- */
+/* os quatro primeiros tabuleiros dividem os cristais, e o site oficial só mostra os que estão em nós abertos: quem fecha tudo pareceria não ter nenhum. O total é o maior já visto, ou o que a pessoa escreveu.
+   Quem aparece pela primeira vez com os tabuleiros quase vazios fica com o de quem está no nível 45: em 81 fichas, 64 tinham exatamente 416 e nenhuma passava disso (28/12/2026) */
+const CRISTAIS_45 = 416, COMUNS = ['1', '2', '3', '4'];
+const usados = () => soma(COMUNS.flatMap(b => (D.dae || {})[b] || []).filter(x => x.o && x.t != 'Start').map(x => CUSTO_NO[x.g] || 0));
+function cristais() {
+  const u = usados(); let s = ler('cristais', null);
+  if (!s || u > s.v || u == s.v && s.de == 'estimado') { s = !s && D.perfil.nivel >= 45 && u < CRISTAIS_45 * .7 ? {v: CRISTAIS_45, de: 'estimado'} : {v: u, de: 'visto'}; gravar('cristais', s) }
+  return {usados: u, total: s.v, livres: s.v - u, de: s.de};
+}
+const cristaisDe = {visto: 'O site oficial não mostra os cristais guardados, então vale o maior total que o Illume já viu em você.', estimado: 'O site oficial não mostra os cristais guardados. Este total é o que quase todos têm no nível 45.', meu: 'Total que você escreveu.'};
+const campoCristais = () => { const c = cristais(); return `<div class="cristais"><label>Cristais: <b>${num(c.usados)}</b> usados de <input type="number" id="cristais" inputmode="numeric" min="${c.usados}" max="999" value="${c.total}"></label>${c.livres ? ` <b class="bom">${num(c.livres)} para gastar</b>` : ''}<small>${c.livres ? `${cristaisDe[c.de]} Se o jogo mostrar outro, corrija aqui.` : 'Tem cristais guardados no jogo? Escreva aqui o total dos quatro tabuleiros.'}</small></div>` };
+
 /* ---------- planejador: rolar cartas, depois trocar cartas, depois skills nas peças ---------- */
 /* se sobrar falta, tenta usar as peças antes das cartas e fica com o plano que fecha mais */
 const faltaTotal = P => soma(P.falta.map(x => x[1]));
@@ -276,7 +289,7 @@ function mudarMeta(n, d) {
 
 /* ---------- objetivos ---------- */
 function mudancas(b) {
-  const ficam = semComparar() || !D.dae || !D.dae[b] ? null : focoCp() == 'cp' ? daeCp() : plano && plano.abertos; if (!ficam) return null; // com foco em CP, a montagem é a que mais soma CP com os mesmos cristais
+  const livre = semComparar() ? null : daeLivre(), ficam = semComparar() || !D.dae || !D.dae[b] ? null : focoCp() == 'cp' ? daeCp() : livre !== undefined ? livre : plano && plano.abertos; if (!ficam) return null; // com foco em CP, a montagem é a que mais soma CP com os mesmos cristais
   const abertos = new Set(ficam), l = D.dae[b].filter(x => x.t != 'Start');
   return {fecha: l.filter(x => x.o && !abertos.has(x.id)), abre: l.filter(x => !x.o && abertos.has(x.id))};
 }
@@ -623,20 +636,21 @@ function fontes() {
 
 function telaDaevanion() {
   const F = focoCp(), nos = D.dae[tabu] || [], nomes = D.tabuleiros || {}, comum = tabu <= 4, T = comum ? trocasDae() : {}, m = comum && !T.perde ? mudancas(tabu) : null, abertos = l => l.filter(x => x.o && x.t != 'Start'), cpNo = x => { const r = faixaCp() && x.t != 'Start' ? cpDosNos([x]) : null; return !r ? '' : r.fora.length && !r.v ? ' · CP não medido' : ` · ${cpSolto(r.v)}` };
+  const muda = m && m.fecha.length + m.abre.length, so = muda && ler('soMeta', false), livre = comum && !semComparar() ? daeLivre() : undefined; // so: esconde os nós da pessoa e mostra só os da meta
   let h = '<p class="fila">' + Object.entries(nomes).map(([b, n]) => bt('tabu', b, esc(n) + (F == 'cp' ? ` <small>${num(arredonda(cpDosNos(abertos(D.dae[b] || [])).v))}</small>` : ''), 'op ' + (b == tabu ? 'sel' : ''))).join('') + '</p>'; if (!nos.length) return h + '<p>Tabuleiro sem dados.</p>';
-  const abrir = new Set(m ? m.abre.map(x => x.id) : []), tirar = new Set(m ? m.fecha.map(x => x.id) : []);
-  h += `<div class="dae-corpo"><div class="painel">${grade(nos, {cl: classe(), aberto: x => x.o, marca: x => abrir.has(x.id) ? 'add' : tirar.has(x.id) ? 'rem' : '', dica: x => (x.ef.join(', ') || x.nome) + cpNo(x)})}`;
+  const abrir = new Set(m ? m.abre.map(x => x.id) : []), tirar = new Set(m ? m.fecha.map(x => x.id) : []), naMeta = x => abrir.has(x.id) || x.o && !tirar.has(x.id), aceso = so ? naMeta : x => x.o;
+  h += `<div class="dae-corpo"><div class="painel">${muda ? `<p class="so-meta"><span class="troca" role="group" aria-label="O que mostrar no tabuleiro">${[['', 'Os meus e a meta'], ['1', 'Só a meta']].map(([v, n]) => bt('soMeta', v, n, !!v == so ? 'sel' : '', `aria-pressed="${!!v == so}"`)).join('')}</span></p>` : ''}${grade(nos, {cl: classe(), aberto: aceso, marca: x => so ? naMeta(x) || x.t == 'Start' ? '' : 'fora' : abrir.has(x.id) ? 'add' : tirar.has(x.id) ? 'rem' : '', dica: x => (x.ef.join(', ') || x.nome) + cpNo(x)})}`;
   const x = nos.find(y => y.id == no);
-  h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.o ? 'aberto' : 'fechado'}${cpNo(x)}` : `<small>Azul: aberto · contorno vermelho: não utilizado · contorno dourado: skill${semComparar() ? '' : ' · fundo verde: abrir · fundo vermelho: tirar'}</small>`}</p>`;
-  if (comum && B) h += `<p style="text-align:center">${bt('verTabuleiro', base == 'padrao' ? 'padrao' : B.id, `Ver este tabuleiro em ${esc(B.nome)}`, 'mini fraco')}</p>`;
-  if (faixaCp()) { const r = cpDosNos(abertos(nos)); h += `<p style="text-align:center">Os nós abertos aqui somam <b title="${esc(dicaCp(r))}">${cpSolto(r.v)}</b>${r.fora.length ? ` <small title="${esc(r.fora.join(', '))}">fora os que não têm CP medido</small>` : ''}</p>` }
+  h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b> · ${x.o ? 'aberto' : 'fechado'}${cpNo(x)}` : so ? '<small>Aceso: abra estes nós · apagado: deixe fechado · contorno dourado: skill</small>' : `<small>Azul: aberto · contorno vermelho: não utilizado · contorno dourado: skill${semComparar() ? '' : ' · fundo verde: abrir · fundo vermelho: tirar'}</small>`}</p>`;
+  if (comum && B) h += campoCristais() + `<p style="text-align:center">${bt('verTabuleiro', base == 'padrao' ? 'padrao' : B.id, `Ver este tabuleiro em ${esc(B.nome)}`, 'mini fraco')}</p>`;
+  if (faixaCp()) { const r = cpDosNos(so ? nos.filter(x => x.t != 'Start' && naMeta(x)) : abertos(nos)); h += `<p style="text-align:center">${so ? `A meta deste tabuleiro usa ${num(soma(nos.filter(x => x.t != 'Start' && naMeta(x)).map(x => CUSTO_NO[x.g] || 0)))} cristais e soma` : 'Os nós abertos aqui somam'} <b title="${esc(dicaCp(r))}">${cpSolto(r.v)}</b>${r.fora.length ? ` <small title="${esc(r.fora.join(', '))}">fora os que não têm CP medido</small>` : ''}</p>` }
   if (T.perde) return h + `<p class="nota">As trocas que as suas metas pedem baixariam o Combat Power em ${num(Math.abs(arredonda(T.cp)))}. Com este foco, elas ficam de fora.</p></div><div class="painel">${filtroNos(nos, x => x.o, classe())}</div></div>`;
   const total = T.l && T.l.length && faixaCp() ? `<p>Neste tabuleiro: ${seloCp((T.l.find(x => x.b == tabu) || {}).cp) || 'nada muda'} <small>·</small> nos quatro: ${seloCp({v: T.cp, fora: [], det: 'Os quatro tabuleiros dividem os cristais'})}</p>` : '';
   if (!comum) h += '<small>Este tabuleiro usa cristais próprios e não entra no cálculo.</small>';
-  else if (F == 'cp' && !m) h += '<p class="nota" role="status">Procurando a montagem que mais soma Combat Power…</p>';
-  else if (m && m.fecha.length + m.abre.length) h += `<p>${m.fecha.length ? `<span class="falta">Tirar:</span> ${esc(resumoNos(m.fecha))}<br>` : ''}${m.abre.length ? `<span class="bom">Abrir:</span> ${esc(resumoNos(m.abre))}` : ''}</p>${total}<small>Os quatro primeiros tabuleiros dividem os mesmos cristais.${F == 'cp' ? ' A montagem é a que mais soma CP com os cristais que você já usa, e o dano pode cair. O que não tem CP medido só sai se o ganho compensar.' : ''}</small>${T.rende ? '' : `<p class="nota">Estas trocas ${base == 'padrao' ? 'deixam as metas em dia' : `aproximam os tabuleiros de ${esc(B ? B.nome : '')}`}, mas não aumentam o dano. Por isso ficam fora dos Objetivos.</p>`}`;
+  else if (!m && !semComparar() && (F == 'cp' || livre === null || !plano)) h += `<p class="nota" role="status">${F == 'cp' ? 'Procurando a montagem que mais soma Combat Power…' : `Procurando a melhor montagem com os seus ${num(cristais().total)} cristais. Leva alguns segundos…`}</p>`;
+  else if (m && m.fecha.length + m.abre.length) h += `<p>${m.fecha.length ? `<span class="falta">Tirar:</span> ${esc(resumoNos(m.fecha))}<br>` : ''}${m.abre.length ? `<span class="bom">Abrir:</span> ${esc(resumoNos(m.abre))}` : ''}</p>${total}<small>Os quatro primeiros tabuleiros dividem os mesmos cristais.${F == 'cp' ? ' A montagem é a que mais soma CP com os cristais que você tem, e o dano pode cair. O que não tem CP medido só sai se o ganho compensar.' : livre ? ` Esta é a montagem que mais rende dano na sua ficha com ${num(cristais().total)} cristais${F == 'danocp' && (ler('daeLivre:' + F, null) || {}).tinha ? ', sem ficar com menos Combat Power do que você tinha' : ''}. Comece pelo centro: cada nó precisa encostar em um já aberto.` : ''}</small>${T.rende ? '' : `<p class="nota">Estas trocas ${base == 'padrao' ? 'deixam as metas em dia' : `aproximam os tabuleiros de ${esc(B ? B.nome : '')}`}, mas não aumentam o dano. Por isso ficam fora dos Objetivos.</p>`}`;
   else if (!semComparar()) h += '<p class="bom">Nada para mudar neste tabuleiro.</p>';
-  return h + `</div><div class="painel">${filtroNos(nos, x => x.o, classe())}</div></div>`;
+  return h + `</div><div class="painel">${filtroNos(nos, aceso, classe(), so ? 'o que os nós da meta dão' : undefined)}</div></div>`;
 }
 
 /* ---------- Ranking ---------- */
@@ -734,7 +748,7 @@ const pintar = (id, html) => { if (pintado[id] !== html) $(id).innerHTML = pinta
 let abaPintada = '';
 function desenhar() {
   if (!abasVisiveis().includes(aba)) aba = abasVisiveis()[0];
-  const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla)')].map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada;
+  const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla)')].filter(i => i.id != 'cristais' || i == document.activeElement).map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada;
   abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
   pintar('faixa', telaFaixa());
   pintar('abas', telaAbas()); pintar('acoes', telaAcoes());
@@ -784,15 +798,15 @@ const OFICIAL = 'https://assets.playnccdn.com/static-aion2-gamedata/resources/';
 function imgCarta(slot, conj) { return `cartas/Icon_Arcana_Card_${CARTA_DE[slot]}_u_${ARTE_DE[conj]}.webp` }
 const artes = l => l.forEach(x => { x.nome ||= `${PECA[x.slot] || 'Peça'} da Coreia`; x.img = CARTA_DE[x.slot] && ARTE_DE[familia(x.nome)] ? imgCarta(x.slot, familia(x.nome)) : x.img || '' });
 async function pedirPlano() {
-  if (semComparar()) { plano = null; return }
+  if (semComparar() || montaDeNovo()) { plano = null; return } // com os tabuleiros fechados, a montagem é feita na página (daeLivre)
   const de = perfil.c, nosAlvo = B && base != 'padrao' ? B.nos : []; // no padrão, só as skills das metas: mexe o mínimo
  
-  try { const j = await json('api/plano', {c: perfil.c, s: perfil.s, r: perfil.r, m: JSON.stringify(Object.keys(metas)), a: JSON.stringify(nosAlvo)}); if (de != perfil.c) return; plano = j; gravar('plano', j); desenhar() }
+  try { const j = await json('api/plano', {c: perfil.c, s: perfil.s, r: perfil.r, m: JSON.stringify(Object.keys(metas)), a: JSON.stringify(nosAlvo), k: cristais().total}); if (de != perfil.c) return; plano = j; gravar('plano', j); desenhar() }
   catch (e) { erro = 'Daevanion: ' + e.message }
 }
 /* ---------- ações ---------- */
 const ACOES = {
-  aba: v => { if (v == 'Builds') { voltaBuild = ''; if (aba == v) vendoBuild = null } irPara(v) }, ver: verMissao, melhores: v => { melhores = v; gravar('melhores', v) },
+  aba: v => { if (v == 'Builds') { voltaBuild = ''; if (aba == v) vendoBuild = null } irPara(v) }, ver: verMissao, soMeta: v => { gravar('soMeta', !!v) }, melhores: v => { melhores = v; gravar('melhores', v) },
   rkClasse: v => { rank.classe = v }, rkDeNovo: () => { rank.chave = '' }, rkTodos: () => { rank.todos = true },
   rkVer: async i => { const c = await rankAchar(i); if (c) { abrir(c, c.c != (ler('principal', null) || {}).c); irPara('Personagem'); desenhar() } },
   rkMeta: async i => { const c = await rankAchar(i); if (c) { if (visita()) abrir(ler('principal', null)); usarAlvo(c) } },
@@ -816,6 +830,7 @@ document.addEventListener('scroll', () => { if (balao.slot) abrirBalao(balao.slo
 document.addEventListener('submit', e => { e.preventDefault(); procurar(e.target) });
 addEventListener('popstate', () => { const v = decodeURIComponent(location.hash.slice(1)); if (abasVisiveis().includes(v)) { irPara(v, false); desenhar() } });
 document.addEventListener('change', e => { const f = e.target.dataset.rk; if (f) { rank[f] = e.target.value; if (f == 'r') rank.servidor = ''; desenhar() } });
+document.addEventListener('change', e => { if (e.target.id == 'cristais') { const v = Math.round(+e.target.value); if (v > 0) gravar('cristais', {v: Math.max(v, usados()), de: 'meu'}); desenhar(); pedirPlano() } });
 document.addEventListener('change', e => { if (e.target.id == 'ordem') { ordem = e.target.value; gravar('ordem', ordem); desenhar() } });
 document.addEventListener('error', e => { const u = e.target.src || ''; if (u.includes('/cartas/')) e.target.src = OFICIAL + u.split('/').pop().replace('.webp', '.png') }, true); // sem a carta pronta, mostra a arte oficial
 document.addEventListener('change', e => { const i = e.target.dataset.tecla; if (i) { teclas = TECLAS.map((_, k) => k == i ? e.target.value.trim() : teclas[k] || ''); gravar('atalhos', teclas); desenhar() } });

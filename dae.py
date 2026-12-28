@@ -20,12 +20,13 @@ def valor_stat(t):
     if "accuracy" in s: return 0.8
     return 0.4
 
-def resolver(boards, metas, alvo=()):
+def resolver(boards, metas, alvo=(), cristais=0):
+    """cristais: quantos a pessoa tem ao todo. O site oficial so mostra os que estao em nos abertos."""
     alvo = set(alvo)
     nos = [dict(n, b=b) for b in TABS for n in boards.get(str(b), [])]
     n = len(nos)
     custo = [CUSTO.get(d["g"], 0) for d in nos]
-    orcamento = sum(c for d, c in zip(nos, custo) if d["o"] and d["t"] != "Start")
+    orcamento = max(int(cristais), sum(c for d, c in zip(nos, custo) if d["o"] and d["t"] != "Start"))
     val = []
     for d, c in zip(nos, custo):
         v = 0.0

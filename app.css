@@ -251,6 +251,7 @@ input.tecla{padding:2px;text-align:center;font-size:.75rem;color:var(--fraco);ba
 .filtro-no>div:not(.titulo) button{display:flex;align-items:center;gap:8px;min-height:31px;padding:1px 9px 1px 5px;font-size:.92rem;text-align:left;background:#16273b99;border-color:#0000}.filtro-no>div:not(.titulo) button:hover{border-color:#7cc8ff99}.filtro-no>div:not(.titulo) button.sel{background:#1b4f8f;border-color:#fff}
 .filtro-no .at-ico{width:29px;height:29px;margin:-2px}.filtro-no .at-ico.sk{width:25px;height:25px;margin:0;border:1.5px solid var(--ouro);border-radius:5px}.filtro-no button span{flex:1;min-width:0;line-height:1.15}.filtro-no button b{color:var(--bom)}.filtro-no button small{min-width:54px;text-align:right;white-space:nowrap}
 .no.on{background:#2463b8}.no.sk.on img{opacity:.85}.no.sk{border:2px solid var(--ouro)}.no.ini{background:var(--ouro)}.no.add{background:#1f7a4a}.no.rem{background:#8a2b2b}
+.tabuleiro .no.fora{border-color:transparent;opacity:.16}.so-meta{display:flex;justify-content:center;margin:0}.cristais{text-align:center;margin:10px 0}.cristais input{width:76px;text-align:center}.cristais small{display:block;margin-top:4px}
 .no.sk.add img,.no.sk.rem img{opacity:.45;mix-blend-mode:luminosity}
 .no:not(.on,.ini,.add){border:2px solid #ff4d4d}.no.sk:not(.on,.ini,.add) img{opacity:.75}
 .g-Common{--g:#9298a8}.g-Rare{--g:#5ccf8c}.g-Legend{--g:#6fb4ff}.g-Unique{--g:#e6b45c}.g-Epic{--g:#ff7a5c}.g-Special{--g:#a47cff}

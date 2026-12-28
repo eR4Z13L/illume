@@ -82,13 +82,13 @@ const pedrasCp = () => { const l = faixaCp() ? Object.keys(PEDRA_MAX).map(n => [
 const cpNos = l => cpLista(l.filter(x => x.t != 'Start' && x.t != 'SkillLevel').flatMap(x => (x.ef.length ? x.ef : [x.nome]).map(lerAtributo)).map(a => [a.nome, a.valor, a.pc]));
 /* o que os nós somam, já com as skills; fora: atributos sem valor medido */
 function cpDosNos(l) { const r = cpNos(l), q = l.filter(x => x.t == 'SkillLevel'); return r && {...r, fora: [...new Set(r.fora)], v: r.v + soma(q.map(x => pesoSkill((x.ef[0] || '').replace(/ \+1$/, '')))), det: ''} }
-/* a melhor montagem dos quatro tabuleiros pelo CP, com os cristais que a pessoa já usa. É uma busca: abre o caminho que mais rende por cristal, depois tira pedaços e enche de novo, guardando o melhor.
+/* a melhor montagem dos quatro tabuleiros pelo CP, com os cristais que a pessoa tem. É uma busca: abre o caminho que mais rende por cristal, depois tira pedaços e enche de novo, guardando o melhor.
    Um nó fechado conta 70% do que vale, e um aberto sem valor medido conta como um nó comum: assim só muda o que compensa mesmo com a margem da conta */
 const PRUDENCIA = .7, SEM_VALOR = 40, VOLTAS = 200;
-function* buscarNos(tabs, vale) {
+function* buscarNos(tabs, vale, total) {
   const nos = tabs.flatMap((l, b) => l.map(x => ({x, b, ini: x.t == 'Start', v: x.t == 'Start' ? 0 : vale(x), c: x.t == 'Start' ? 0 : CUSTO_NO[x.g] || 0}))), em = new Map(nos.map((n, i) => [n.b + ',' + n.x.r + ',' + n.x.c, i]));
   for (const n of nos) n.viz = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([r, c]) => em.get(n.b + ',' + (n.x.r + r) + ',' + (n.x.c + c))).filter(j => j != null);
-  const total = soma(nos.filter(n => n.x.o).map(n => n.c)), somar = (S, k) => { let v = 0; for (const i of S) v += nos[i][k]; return v }, inicio = nos.flatMap((n, i) => n.ini ? [i] : []);
+  const somar = (S, k) => { let v = 0; for (const i of S) v += nos[i][k]; return v }, inicio = nos.flatMap((n, i) => n.ini ? [i] : []);
   /* o caminho que mais rende por cristal, dos abertos até um fechado; preco: quanto se espera de cada cristal */
   const crescer = (S, livre, preco) => {
     const d = Array(nos.length).fill(Infinity), c = Array(nos.length).fill(0), g = Array(nos.length).fill(0), de = Array(nos.length).fill(-1), fila = [...S]; for (const i of S) d[i] = 0;
@@ -116,10 +116,46 @@ let contaDae = {k: ''};
 /* os nós que ficam abertos nessa montagem; null enquanto a conta é feita, aos poucos para não travar a página. Fica guardada até os nós mudarem */
 function daeCp() {
   if (!D || !D.dae || !faixaCp()) return null;
-  const tabs = ['1', '2', '3', '4'].map(b => D.dae[b] || []), k = JSON.stringify([classe(), faixaCp().geral ? SORTEIO.cp_ponto : faixaCp(), tabs.map(l => l.filter(x => x.o).map(x => x.id))]); if (contaDae.k == k) return contaDae.r || null;
+  const tabs = ['1', '2', '3', '4'].map(b => D.dae[b] || []), k = JSON.stringify([classe(), faixaCp().geral ? SORTEIO.cp_ponto : faixaCp(), tabs.map(l => l.filter(x => x.o).map(x => x.id)), cristais().total]); if (contaDae.k == k) return contaDae.r || null;
   const g = ler('daeCp', null); if (g && g.k == k) { contaDae = g; return g.r }
-  const eu = contaDae = {k}, vale = x => { const c = cpDosNos([x]); return x.o ? Math.max(c.v, c.fora.length ? SEM_VALOR * (CUSTO_NO[x.g] || 0) : 0) : PRUDENCIA * c.v }, busca = buscarNos(tabs, vale);
+  const eu = contaDae = {k}, vale = x => { const c = cpDosNos([x]); return x.o ? Math.max(c.v, c.fora.length ? SEM_VALOR * (CUSTO_NO[x.g] || 0) : 0) : PRUDENCIA * c.v }, busca = buscarNos(tabs, vale, cristais().total);
   const passo = () => { if (contaDae != eu) return; if (!faixaCp()) { contaDae = {k: ''}; return } const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 30); if (!r.done) return setTimeout(passo, 20); eu.r = r.value; gravar('daeCp', eu); desenhar() };
+  setTimeout(passo, 60); return null;
+}
+
+/* ---------- Daevanion quando sobram cristais ---------- */
+/* quem fechou os tabuleiros não quer mexer o mínimo: quer a melhor montagem. Mede quanto cada tipo de nó rende de dano na ficha da pessoa, procura as montagens que mais rendem, com pesos diferentes para o CP,
+   e confere cada uma na calculadora, junto com a que a pessoa tinha antes de fechar. Assim a recomendada nunca fica abaixo da antiga */
+const SOBRA = .1, PESOS_CP = [.0001, .0004, .0012], IGUAIS = .997, FICA = 1.3; // SOBRA: a parte livre dos cristais que faz valer a pena montar de novo; FICA: um nó já aberto só sai por outro que renda bem mais; IGUAIS: a diferença de dano que a calculadora não distingue
+const abertosJa = () => COMUNS.flatMap(b => (D.dae || {})[b] || []).filter(x => x.o && x.t != 'Start').map(x => x.id);
+/* a cada leitura: o total de cristais e a última montagem quase cheia */
+function guardarDae() { if (D && D.dae && !coreano()) { const c = cristais(); if (c.usados && c.livres <= SOBRA * c.total) gravar('daeAntes', abertosJa()) } }
+const montaDeNovo = () => { if (!D || !D.dae || base != 'padrao' || !(temDps() || geralDe())) return false; const c = cristais(); return c.livres > SOBRA * c.total };
+function danoCom(ids) {
+  const m = montagem({ids}), jeito = jeitoDe('chefe'); if (!temDps()) return DPS.estimar(classe(), m.f, m.nivel, {costas: jeito.costas}).dps;
+  const espec = Object.fromEntries(D.skills.filter(s => s.c == 'Active').map(s => [s.n, especDe(s.n).slice(0, VAGAS_ESPEC.filter(v => m.nivel[s.n] >= v).length)]));
+  return soma([0, 1].map(b => DPS.simular(m.f, m.nivel, teclasDe(), {alvo: 'chefe', espec, ...jeito, desde: b * LOTE}).dps)) / 2;
+}
+function* montarLivre(total, F) {
+  const ja = new Set(abertosJa()), nos = COMUNS.flatMap(b => D.dae[b] || []).filter(x => x.t != 'Start'), custo = q => soma(nos.filter(x => q.has(x.id)).map(x => CUSTO_NO[x.g] || 0)), cpDe = l => faixaCp() ? cpDosNos(l).v : 0, tipo = x => x.ef.join() || x.nome;
+  const antiga = new Set(ler('daeAntes', [])), tinha = antiga.size > 0 && custo(antiga) <= total, tabs = COMUNS.map(b => (D.dae[b] || []).map(x => ({...x, o: tinha && antiga.has(x.id)})));
+  let base1 = [...antiga]; if (!tinha) base1 = yield* buscarNos(tabs, x => faixaCp() ? cpDe([x]) : x.t == 'SkillLevel' ? 200 : 60, total); // sem uma montagem antiga, mede em volta da que mais soma CP
+  const rende = {}; for (const t of new Set(nos.map(tipo))) { const dele = nos.filter(x => tipo(x) == t).map(x => x.id), s = new Set(dele), sem = base1.filter(i => !s.has(i)); yield; const a = danoCom(sem); yield; rende[t] = Math.max(0, 100 * (danoCom([...sem, ...dele]) / a - 1) / dele.length) || 0 }
+  const l = tinha ? [base1] : [], vale = (x, p) => 1000 * (rende[tipo(x)] + p * cpDe([x])); for (const p of PESOS_CP) l.push(yield* buscarNos(tabs, x => vale(x, p) * (ja.has(x.id) ? FICA : 1), total));
+  const manter = ja.size ? l.push(yield* buscarNos(tabs, x => vale(x, PESOS_CP[1]) + (ja.has(x.id) ? 5000 * CUSTO_NO[x.g] : 0), total)) - 1 : -1; // a que não fecha nada do que já está aberto
+  const r = []; for (const ids of l) { yield; const q = new Set(ids); r.push({ids, dano: danoCom(ids), cp: cpDe(nos.filter(x => q.has(x.id)))}) }
+  const podem = F == 'danocp' && tinha ? r.filter(x => x.cp >= r[0].cp) : r, topo = Math.max(...podem.map(x => x.dano)), melhor = podem.filter(x => x.dano >= IGUAIS * topo).sort((a, b) => b.cp - a.cp)[0], fica = podem.find(x => x == r[manter] && x.dano >= IGUAIS * topo && x.cp >= .98 * melhor.cp);
+  return {ids: (fica || melhor).ids, tinha, ja: [...ja]};
+}
+let contaLivre = {k: ''};
+/* os nós da montagem recomendada; null enquanto a conta é feita e undefined quando não se aplica. Depois de pronta ela não muda no meio do caminho: só é refeita se a pessoa abrir um nó de fora dela, e então conta com ele */
+function daeLivre() {
+  const F = focoCp(), guarda = 'daeLivre:' + F; if (F == 'cp' || !D || !D.dae || base != 'padrao') return undefined;
+  const c = cristais(), k = JSON.stringify([perfil.c, classe(), F, c.total]), g = ler(guarda, null), monta = montaDeNovo();
+  if (g && g.k == k) { const q = new Set(g.ids), antes = new Set(g.ja), ja = abertosJa(); if (ja.every(i => q.has(i) || antes.has(i)) && (monta || c.livres > 0 && !g.ids.every(i => ja.includes(i)))) return g.ids }
+  if (!monta) return undefined; if (contaLivre.k == k) return null;
+  const eu = contaLivre = {k}, busca = montarLivre(c.total, F);
+  const passo = () => { if (contaLivre != eu) return; if (!montaDeNovo() || perfil.c != JSON.parse(k)[0]) { contaLivre = {k: ''}; return } const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 40); if (!r.done) return setTimeout(passo, 15); gravar(guarda, {k, ...r.value}); contaLivre = {k: ''}; desenhar() };
   setTimeout(passo, 60); return null;
 }
 

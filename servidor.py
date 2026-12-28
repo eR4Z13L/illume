@@ -29,7 +29,7 @@ def personagem(a):
 def plano(a):
     if a["c"] not in tabuleiros:
         personagem(a)
-    return dae.resolver(tabuleiros[a["c"]], json.loads(a["m"]), json.loads(a.get("a", "[]")))
+    return dae.resolver(tabuleiros[a["c"]], json.loads(a["m"]), json.loads(a.get("a", "[]")), int(a.get("k") or 0))
 
 
 API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda a: oficial.niveis(a["c"], int(a["s"]), a["r"], json.loads(a["l"])),

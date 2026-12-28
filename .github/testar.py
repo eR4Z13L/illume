@@ -20,6 +20,8 @@ print(len(servidor.ARQUIVOS), "arquivos entregues")
 no = lambda i, t, aberto, ef: {"id": i, "r": 0, "c": i, "g": "Common", "t": t, "o": aberto, "ef": ef}
 r = dae.resolver({"1": [no(0, "Start", True, []), no(1, "Stat", True, ["HP +10"]), no(2, "Stat", False, ["HP +10"])]}, [])
 assert r == {"abertos": [1], "cristais": 1}, r
+r = dae.resolver({"1": [no(0, "Start", True, []), no(1, "Stat", False, ["HP +10"]), no(2, "Stat", False, ["HP +10"])]}, [], (), 2)
+assert r == {"abertos": [1, 2], "cristais": 2}, r  # tabuleiro fechado: o total vem de quem pede
 print("calculo do Daevanion ok")
 
 for classe, x in json.loads(pedir("/dados/espec.json"))["classes"].items():

@@ -168,12 +168,12 @@ const atributosNo = x => x.t == 'Start' ? [] : x.t == 'SkillLevel' ? [{nome: 'Sk
 /* ---------- tabuleiro do Daevanion, o mesmo em toda parte ---------- */
 /* o filtro ao lado do tabuleiro: quem for marcado acende, o resto apaga. Fica guardado o nome, e o que não existe no tabuleiro aberto não conta */
 let verNos = new Set();
-function filtroNos(nos, aberto, cl) {
+function filtroNos(nos, aberto, cl, verde = 'o que os nós abertos já dão') {
   const l = new Map(); for (const x of nos) for (const a of atributosNo(x)) { const y = l.get(a.nome) || l.set(a.nome, {...a, tem: 0, de: 0, soma: 0}).get(a.nome); y.de++; if (aberto(x)) { y.tem++; y.soma += a.valor } }
   const grupo = a => a.nome == 'Skills' ? -1 : NO_GRUPO[a.base] ?? 3, todos = [...l.values()].sort((a, b) => a.ordem - b.ordem || a.chefe - b.chefe), algum = todos.some(a => verNos.has(a.nome));
   const sk1 = nos.map(x => x.t == 'SkillLevel' && skDe(cl, (x.ef[0] || '').replace(/ \+1$/, ''))).find(Boolean);
   const linhaNo = a => bt('verNo', esc(a.nome), `${a.nome != 'Skills' ? iconeAtributo(a) : sk1 ? `<img class="at-ico sk" src="${esc(sk1.i)}" alt="">` : ''}<span>${esc(a.nome)}</span>${a.nome != 'Skills' && a.soma ? `<b>+${num(+a.soma.toFixed(1))}${a.pc}</b>` : ''}<small>${a.tem} de ${a.de}</small>`, verNos.has(a.nome) ? 'sel' : '', `id="ver-${esc(a.nome)}" aria-pressed="${verNos.has(a.nome)}"`);
-  return `<div class="filtro-no"><div class="titulo"><h2>Mostrar no tabuleiro</h2>${algum ? bt('verNoLimpa', '', 'Limpar', 'mini fraco') : ''}</div><p class="nota">Marque para acender no tabuleiro. Em verde, o que os nós abertos já dão.</p>
+  return `<div class="filtro-no"><div class="titulo"><h2>Mostrar no tabuleiro</h2>${algum ? bt('verNoLimpa', '', 'Limpar', 'mini fraco') : ''}</div><p class="nota">Marque para acender no tabuleiro. Em verde, ${verde}.</p>
     ${[-1, 0, 1, 2, 3].map(g => { const q = todos.filter(a => grupo(a) == g); return q.length ? (g < 0 ? '' : `<h4>${NO_GRUPOS[g]}</h4>`) + `<div>${q.map(linhaNo).join('')}</div>` : '' }).join('')}</div>`;
 }
 function grade(nos, {cl, aberto, marca = () => '', acao = 'no', dica = x => x.ef.join(', ') || x.nome}) {
