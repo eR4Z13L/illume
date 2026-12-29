@@ -71,7 +71,7 @@ function relogio() {
   }
   const falta = Math.max(0, Math.round((proxima - agora) / 1000)), c = $('contagem');
   if (c) c.textContent = !auto ? 'Auto' : lendo ? '…' : `${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}`;
-  virarPasso();
+  pintarHoje();
   if (auto && perfil && !lendo && !falta && !document.hidden && !arrasto && !$('janela').open && $('palco').hidden) atualizar();
 }
 
@@ -106,40 +106,46 @@ document.addEventListener('click', e => { if (document.body.classList.contains('
 document.addEventListener('keydown', e => { if (e.key == 'Escape') gaveta(false) });
 
 /* ---------- a barra do alto: quem está aberto, a meta e a leitura ---------- */
-/* ao rolar ela encolhe para uma linha. O lugar dela na página não muda de tamanho, então o conteúdo não pula */
-const encolher = () => document.body.classList.toggle('rolou', aba == 'Mapa' || scrollY > 30);
-addEventListener('scroll', encolher, {passive: true});
-/* no alto do Início o cartão grande já diz quem é: ali o botão só oferece a troca, no mesmo tamanho, e volta a ter nome e foto ao rolar */
+/* é a mesma em todas as páginas e não muda de tamanho ao rolar: à esquerda o personagem e de onde vieram os dados, depois a meta, e à direita o Atualizar com o Auto */
 const ABRE = '<svg class="abre" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
 function telaQuem() {
   if (!perfil) return bt('boasVindas', '', icone('Personagem') + 'Escolher personagem', 'dono vago');
   const vendo = visita(), q = D ? D.perfil : perfil, img = q.img || perfil.img;
-  return `<button type="button" class="dono ${vendo ? 'vendo' : ''}" data-a="janela" data-v="eu" title="Trocar de personagem"><span class="rosto ${L.eu.lendo ? 'lendo' : ''}">${img ? `<img src="${esc(img)}" alt="">` : ''}</span><span><b>${esc(q.nome)}</b><small>${esc([vendo ? 'só vendo' : '', coreano() ? 'Coreia' : '', q.cp ? 'CP ' + num(q.cp) : q.servidor].filter(Boolean).join(', '))}</small></span>${ABRE}<span class="troca-quem" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></svg>Trocar de personagem</span></button>`;
+  return `<div class="dono ${vendo ? 'vendo' : ''}">${bt('janela', 'eu', '', 'cobre', `title="Trocar de personagem" aria-label="${esc(q.nome)}: trocar de personagem"`)}<span class="rosto ${L.eu.lendo ? 'lendo' : ''}">${img ? `<img src="${esc(img)}" alt="">` : ''}</span><div class="dono-diz"><p><b>${esc(q.nome)}</b>${ABRE}<span>${q.cp ? 'CP ' + num(q.cp) : esc(q.servidor || '')}</span></p><p class="dono-sub"><small>${esc([vendo ? 'só vendo' : '', coreano() ? 'Coreia' : '', q.classe].filter(Boolean).join(', '))}</small>${estadoDe('eu')}</p></div></div>`;
 }
-const telaAcoes = () => !perfil ? '' : `<div class="atualiza ${auto ? 'ligado' : ''}"><button type="button" data-a="atualizar" ${lendo ? 'disabled' : ''} aria-label="${lendo ? 'Lendo o personagem' : 'Atualizar'}" title="${base == 'jogador' && jogador ? esc(`Lê ${D ? D.perfil.nome : 'o seu personagem'} e ${jogador.nome} na página oficial`) : `Lê o personagem ${doJogoAgora() ? 'pelo que o Aion2Dps gravou do jogo' : 'na página oficial'}`}"><svg class="${lendo ? 'gira' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span>${lendo ? 'Lendo…' : 'Atualizar'}</span></button><label title="${auto ? 'Automático ligado: o tempo é o que falta para a próxima leitura' : `Automático: lê de novo a cada ${CADA / 60} minutos enquanto a página estiver aberta`}"><input type="checkbox" id="auto" role="switch" aria-label="Atualizar sozinho a cada ${CADA / 60} minutos" ${auto ? 'checked' : ''}><i></i><span id="contagem">Auto</span></label></div>${estadoDe('eu')}`;
-const estadoDe = q => { const x = L[q]; return `<span class="lido"><i class="${x.lendo ? 'lendo' : x.erro ? 'ruim' : ''}"></i><span data-lido="${q}" class="${x.erro ? 'falta' : ''}" title="${esc(x.erro || '')}"></span>${q == 'eu' && D && D.fonte ? bt('janela', 'fonte', D.fonte == 'jogo' ? 'no jogo' : 'na página oficial', 'link', 'title="De onde vêm os seus dados"') : ''}${!x.lendo && !x.erro && x.n != null ? x.n ? bt('janela', 'historico', quantas(x.n), 'link') : '<span>· nada mudou</span>' : ''}</span>` };
+const telaAcoes = () => !perfil ? '' : `<div class="atualiza ${auto ? 'ligado' : ''}"><button type="button" data-a="atualizar" ${lendo ? 'disabled' : ''} aria-label="${lendo ? 'Lendo o personagem' : 'Atualizar'}" title="${base == 'jogador' && jogador ? esc(`Lê ${D ? D.perfil.nome : 'o seu personagem'} e ${jogador.nome} na página oficial`) : `Lê o personagem ${doJogoAgora() ? 'pelo que o Aion2Dps gravou do jogo' : 'na página oficial'}`}"><svg class="${lendo ? 'gira' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span>${lendo ? 'Lendo…' : 'Atualizar'}</span></button><label title="${auto ? 'Automático ligado: o tempo é o que falta para a próxima leitura' : `Automático: lê de novo a cada ${CADA / 60} minutos enquanto a página estiver aberta`}"><input type="checkbox" id="auto" role="switch" aria-label="Atualizar sozinho a cada ${CADA / 60} minutos" ${auto ? 'checked' : ''}><i></i><span id="contagem">Auto</span></label></div>`;
+const estadoDe = q => { const x = L[q]; return `<span class="lido"><i class="${x.lendo ? 'lendo' : x.erro ? 'ruim' : ''}"></i><span data-lido="${q}" class="${x.erro ? 'falta' : ''}" title="${esc(x.erro || '')}"></span>${q == 'eu' && D && D.fonte ? bt('janela', 'fonte', D.fonte == 'jogo' ? 'no jogo' : 'na página oficial', 'link', 'title="De onde vêm os seus dados"') : ''}${q != 'eu' && !x.lendo && !x.erro && x.n != null ? x.n ? bt('janela', 'historico', quantas(x.n), 'link') : '<span>· nada mudou</span>' : ''}</span>` };
 /* no perfil de outra pessoa, o caminho de volta fica sempre no mesmo lugar */
 function telaFaixa() {
   if (!perfil || !visita()) return '';
   return `<div class="visita"><span>Você está vendo o perfil de <b>${esc((D ? D.perfil : perfil).nome)}</b></span>${bt('principalAbrir', '', 'Voltar ao meu', 'mini')}${D && D.perfil.classe == minhaClasse() && !coreano() ? bt('visitaMeta', '', 'Usar como meta', 'mini fraco') : ''}${coreano() ? '' : bt('principalTrocar', '', 'Este é o meu personagem', 'link')}</div>`;
 }
-/* ---------- a meta: uma escolha só para o site todo, sempre à vista no alto ---------- */
+/* ---------- a meta: uma escolha só para o site todo. No alto fica um botão com a que está valendo; ele abre a janela com todas ---------- */
 /* dano, danocp e cp têm os melhores da classe como referência; "skills" são os níveis que a pessoa escreveu; "jogador" e as builds dela copiam alguém.
    Nessas três, não perder CP é uma chave à parte. Por dentro são duas coisas: base (de quem vêm as metas) e focoSoul (o que pesa na conta) */
 const metaAtual = () => semComparar() ? 'ninguem' : focoCp() == 'cp' ? 'cp' : base == 'padrao' ? focoCp() : base;
 const metasProntas = () => faixaCp() ? ['dano', 'danocp', 'cp'] : ['dano'];
 const nomeMeta = k => FOCOS[k] ? FOCOS[k][0] : k == 'skills' ? 'Minhas skills' : k == 'jogador' ? jogador ? jogador.nome : 'Um jogador' : k == 'ninguem' ? 'Nenhuma' : (acharBuild(k) || {nome: ''}).nome;
 const dizMeta = k => FOCOS[k] ? FOCOS[k][2] : k == 'skills' ? 'Daevanion, Arcanas e peças seguem os níveis que você escreveu' : k == 'ninguem' ? 'escolha uma para ver o que melhorar' : `as skills, as Arcanas e o Daevanion de ${nomeMeta(k)}`;
+/* o desenho de cada meta, igual no botão do alto, na janela e no Início: o rosto, quando é uma pessoa */
+const DESENHO_META = {dano: 'M20 4l-10.500 10.500M20 4h-4.500L7 12.500l4.500 4.500L20 8.500zM5 14.500l4.500 4.500M7 17l-3 3', danocp: 'M12 3l7 2.500v5.500c0 4.500-3 8-7 10-4-2-7-5.500-7-10V5.500zM12 7.500v8M9.500 12.500h5', cp: 'M4 20h16M4 15l5-5 4 3.500L20 6M15.500 6H20v4.500', ninguem: 'M5 12h14'};
+const figuraMeta = v => `<span class="rosto simbolo">${v == 'jogador' && jogador && jogador.img ? `<img src="${esc(jogador.img)}" alt="">` : DESENHO_META[v] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHO_META[v]}"/></svg>` : icone(v == 'jogador' ? 'Personagem' : v == 'skills' ? 'Skills' : 'Builds')}</span>`;
+const metaCopia = k => !['ninguem', ...Object.keys(FOCOS)].includes(k); // segue os níveis escritos, um jogador ou uma build
 function barraDaMeta() {
   if (!perfil || !D || coreano()) return '';
-  const k = metaAtual(), l = [...metasProntas(), 'skills', 'jogador', ...(minhasBuilds().some(b => b.id == k) ? [k] : [])], foto = v => v != 'jogador' ? '' : jogador && jogador.img ? `<img src="${esc(jogador.img)}" alt="">` : icone('Personagem');
-  const minhas = k == 'skills' && Object.keys(metas).filter(sk), verBuild = B && !['cp', 'skills'].includes(k) ? bt('verBuild', B.id, 'ver a build', 'link') : '';
-  return `<div class="barra-meta"><b>Meta</b><span class="troca" role="group" aria-label="Meta do site">${l.map(v => bt('meta', v, foto(v) + esc(nomeMeta(v)) + (v == 'jogador' && !jogador ? '…' : ''), v == k ? 'sel' : '', `aria-pressed="${v == k}" title="${esc(dizMeta(v))}"`)).join('')}${bt('janela', 'meta', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg>', 'mais-metas', 'title="Outro jogador, uma build sua ou nenhuma meta" aria-label="Outras metas"')}</span>${faixaCp() && !['ninguem', ...Object.keys(FOCOS)].includes(k) ? bt('seguraCp', '', `<i aria-hidden="true"></i>sem perder CP`, 'chave ' + (focoCp() == 'danocp' ? 'sel' : ''), `aria-pressed="${focoCp() == 'danocp'}" title="Deixa de fora o que baixaria o seu Combat Power"`) : ''}</div>
-    <div class="diz-meta"><small>${esc(minhas ? minhas.length ? `${minhas.filter(cumprida).length} de ${minhas.length} skills no nível que você quer` : 'nenhum nível escrito ainda' : dizMeta(k))}</small>${alvo ? selo(alvo.r == 'kr' ? 'coreia' : 'global') + estadoDe('meta') : ''}${minhas ? bt('aba', 'Skills', 'mudar os níveis', 'link') : verBuild}</div>`;
+  const k = metaAtual();
+  return `<button type="button" class="meta-bt" data-a="janela" data-v="meta" aria-haspopup="dialog" title="${esc(dizMeta(k))}">${figuraMeta(k)}<span><small>Meta${metaCopia(k) && focoCp() == 'danocp' ? ', sem perder CP' : ''}</small><b>${esc(nomeMeta(k))}</b></span>${ABRE}</button>`;
+}
+/* na janela, embaixo das escolhas: o que só vale para a meta que copia alguém */
+function maisDaMeta() {
+  const k = metaAtual(); if (!metaCopia(k)) return '';
+  const minhas = k == 'skills' && Object.keys(metas).filter(sk);
+  return `<div class="mais-meta">${faixaCp() ? bt('seguraCp', '', '<i aria-hidden="true"></i>sem perder CP', 'chave ' + (focoCp() == 'danocp' ? 'sel' : ''), `aria-pressed="${focoCp() == 'danocp'}" title="Deixa de fora o que baixaria o seu Combat Power"`) : ''}${minhas ? `<small>${minhas.length ? `${minhas.filter(cumprida).length} de ${minhas.length} skills no nível que você quer` : 'nenhum nível escrito ainda'}</small>${bt('metaVai', 'Skills', 'Mudar os níveis', 'link')}` : ''}${alvo ? selo(alvo.r == 'kr' ? 'coreia' : 'global') + estadoDe('meta') : ''}${B && k != 'skills' ? bt('metaVai', B.id, 'Ver a build', 'link') : ''}</div>`;
 }
 const ACOES_META = {
   meta: v => { if (v == 'jogador' && !jogador) { abrirJanela('meta'); return false } if ($('janela').open) fecharJanela(); if (!FOCOS[v]) { usarBase(v); return false } gravar('focoSoul', v); if (base != 'padrao') { usarBase('padrao'); return false } },
-  seguraCp: () => gravar('focoSoul', focoSoul() == 'danocp' ? 'dano' : 'danocp'),
+  seguraCp: () => { gravar('focoSoul', focoSoul() == 'danocp' ? 'dano' : 'danocp'); pintarJanela(); $('janela').querySelector('.chave').focus() },
+  metaVai: v => { fecharJanela(); return v == 'Skills' ? irPara(v) : ACOES.verBuild(v) },
 };
 
 /* ---------- versão nova do Illume ---------- */
@@ -170,8 +176,8 @@ const JANELAS = {
       <p class="nota">Pelo jogo, CP, peças, Arcanas, skills, atributos e Daevanion aparecem assim que você volta do jogo, sem esperar o site. Nomes e desenhos de peça nova ainda vêm da página oficial, uma vez só. Os outros jogadores vêm sempre dela.</p>`];
   },
   meta: () => {
-    const k = metaAtual(), foto = u => u ? `<img src="${esc(u)}" alt="">` : '', op = (v, figura, sub) => `<button type="button" class="fraco ${v == k ? 'sel' : ''}" data-a="meta" data-v="${v}" aria-pressed="${v == k}"><span class="rosto ${v == 'jogador' ? '' : 'emblema'}">${figura}</span><span><b>${esc(nomeMeta(v))}</b><small>${esc(sub)}</small></span></button>`;
-    return ['Escolher a meta', `<div class="escolhas">${metasProntas().map(v => op(v, foto(iconeClasse(classe())), dizMeta(v))).join('')}${op('skills', icone('Skills'), 'os níveis que você escreve na página Skills')}${jogador ? op('jogador', foto(jogador.img) || icone('Personagem'), `jogador${jogador.cp ? ' · CP ' + num(jogador.cp) : ''}`) : ''}${minhasBuilds().filter(p => p.classe == classe()).map(p => op(p.id, foto(iconeClasse(p.classe)), 'sua build')).join('')}${op('ninguem', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>', 'só a visão geral do personagem')}</div>
+    const k = metaAtual(), op = (v, sub) => `<button type="button" class="fraco ${v == k ? 'sel' : ''}" data-a="meta" data-v="${v}" aria-pressed="${v == k}">${figuraMeta(v)}<span><b>${esc(nomeMeta(v))}</b><small>${esc(sub)}</small></span></button>`;
+    return ['Escolher a meta', `<div class="escolhas">${metasProntas().map(v => op(v, dizMeta(v))).join('')}${op('skills', 'os níveis que você escreve na página Skills')}${jogador ? op('jogador', `jogador${jogador.cp ? ', CP ' + num(jogador.cp) : ''}`) : ''}${minhasBuilds().filter(p => p.classe == classe()).map(p => op(p.id, 'sua build')).join('')}${op('ninguem', 'só a visão geral do personagem')}</div>${maisDaMeta()}
       <h4>${jogador ? 'Outro jogador' : 'Um jogador'} <small>da classe ${esc(classe())}</small></h4>` + formBusca('alvo', 'Nome do jogador') + recentes('recentesAlvo', 'alvo') + `<p class="fila">${bt('janelaNova', '', 'Criar build do zero', 'mini fraco')}</p>`];
   },
   versao: () => ['Versão nova do Illume', `<h4>O que mudou</h4><ul class="novidades">${versaoNova.mudancas.slice(0, 8).map(m => `<li>${esc(m)}</li>`).join('')}</ul>${versaoNova.mudancas.length > 8 ? `<p class="nota">e mais ${versaoNova.mudancas.length - 8}</p>` : ''}

@@ -451,10 +451,11 @@ function estrelas(c, vagas = false) {
 
 /* ---------- aba Personagem ---------- */
 const LADOS = [[1, 2, 19, 3, 4, 5, 6, 7, 8], [10, 11, 12, 13, 14, 15, 16, 17, 22, 23, 24]], CARTAS = [41, 42, 43, 44, 45, 46], SO_COREIA = [[9, 18, 20, 25, 26], [47, 48, 49, 50]];
+const quadroPeca = (s, ordem = []) => { const c = item(s); return c ? `<button type="button" class="peca g-${esc(c.grau || '')}" data-peca="${s}" aria-label="${esc(`${PECA[s]}: ${c.nome} +${c.mais}${c.ampl ? `, ampliado +${c.ampl}` : ''}`)}">${c.img ? `<img src="${esc(c.img)}" alt="">` : esc(PECA[s])}<i>+${c.mais}</i>${estrelas(c)}${ordem.includes(s) ? `<em>${ordem.indexOf(s) + 1}</em>` : ''}</button>` : `<div class="peca" title="${PECA[s]} vazio"></div>` };
 function telaPersonagem() {
   const p = D.perfil, sem = semComparar(), T = sem ? null : daClasse(), {L} = coreano() ? {L: []} : missoes(), cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp;
   const primeiras = ordenar(grupos(L)).filter(g => g.cat == 'Equipamento').map(g => g.slot).slice(0, 5); // peças para mexer antes
-  const quadro = s => { const c = item(s); return c ? `<button type="button" class="peca g-${esc(c.grau || '')}" data-peca="${s}" aria-label="${esc(`${PECA[s]}: ${c.nome} +${c.mais}${c.ampl ? `, ampliado +${c.ampl}` : ''}`)}">${c.img ? `<img src="${esc(c.img)}" alt="">` : esc(PECA[s])}<i>+${c.mais}</i>${estrelas(c)}${primeiras.includes(s) ? `<em>${primeiras.indexOf(s) + 1}</em>` : ''}</button>` : `<div class="peca" title="${PECA[s]} vazio"></div>` };
+  const quadro = s => quadroPeca(s, primeiras);
   const extras = (D.extras || []).map(x => `<div class="peca" title="${esc(`${x.tipo}: ${x.nome}`)}"><img src="${esc(x.img)}" alt="${esc(x.nome)}"></div>`).join('');
   const direita = [...LADOS[1], ...SO_COREIA[0].filter(item)].map(quadro), sobram = direita.length % 3; if (sobram) direita.splice(-sobram, 0, '<span aria-hidden="true"></span>'.repeat(3 - sobram)); // a última linha encosta na ponta direita, espelho das asas e do pet
   const ref = alvo ? alvo.cp : T && T.cp, porta = !coreano() && JOGO.masmorras.find(([cp]) => cp > p.cp);
@@ -693,17 +694,14 @@ function minhaClasse() {
   return classePrincipal;
 }
 /* ---------- Início ---------- */
-/* de cima para baixo: como o personagem está, a próxima melhoria (uma de cada vez) e atalhos pequenos para o resto */
+/* de cima para baixo: o resumo do personagem, o relógio do jogo e uma apresentação do site. Cada parada diz para que uma página serve, mostra um pedaço dela com os dados da pessoa e leva até lá */
 const ESQUELETO = '<div class="painel esqueleto"></div>'.repeat(2);
-const PASSOS_INICIO = 5, TEMPO_PASSO = 9000; // quantas sugestões passam e quanto cada uma fica, em milissegundos
-const atalhoClasses = titulo => `<section><h2>${titulo}</h2><div class="classes-mini">${Object.keys(CLASSES.classes).map(c => bt('verClasse', c, `<img src="${iconeClasse(c)}" alt=""><span>${c}</span>`, 'fraco', `title="O que os melhores de ${c} usam"`)).join('')}</div></section>`;
 function telaInicio() {
-  if (!perfil) return `<section class="heroi vago"><div><h1>Deixe seu personagem mais forte</h1><p>Escreva o nome dele e veja o que falta em cada peça, quais skills subir e por onde começar.</p>${formBusca('palco', 'Nome do seu personagem')}</div></section><div class="painel atalhos">${atalhoClasses('Ver uma classe')}</div>`;
+  if (!perfil) return `<section class="heroi vago"><div><h1>Deixe seu personagem mais forte</h1><p>Escreva o nome dele e veja o que falta em cada peça, quais skills subir e por onde começar.</p>${formBusca('palco', 'Nome do seu personagem')}</div></section>${telaHoje}${telaGuia([])}`;
   if (!D) return erro ? `<div class="painel falta">${esc(erro)} ${bt('atualizar', '', 'Tentar de novo', 'mini')}</div>` : ESQUELETO;
-  const lista = semComparar() ? [] : variar(ordenar(grupos(missoes().L)));
-  return `${telaHeroi()}${semComparar() ? coreano() ? '' : semMeta() : proximosPassos(lista)}<div class="painel atalhos">${semComparar() ? '' : porArea(lista)}${atalhoClasses('Ver outra classe')}</div>`;
+  return `${telaHeroi()}${telaHoje}${telaGuia(semComparar() ? [] : variar(ordenar(grupos(missoes().L))))}`;
 }
-/* quem é, o Combat Power e o caminho dele: as masmorras que cada valor abre e, no fim, os melhores da classe. À direita, o que mudou por último */
+/* quem é, o Combat Power e o caminho dele: as masmorras que cada valor abre e, no fim, os melhores da classe. À direita, o que mudou por último e a porta para a Visão geral */
 function telaHeroi() {
   const p = D.perfil, T = semComparar() ? null : daClasse(), ref = alvo ? alvo.cp : T && T.cp, cps = ler('cps', []), desde = cps.length > 1 && p.cp - cps[0].cp, porta = !coreano() && JOGO.masmorras.find(([cp]) => cp > p.cp);
   const novas = ler('historico', []).filter(x => x.nome == p.nome).flatMap(x => x.l.map(m => ({...m, t: x.t}))).slice(0, 2);
@@ -711,45 +709,90 @@ function telaHeroi() {
   const diz = [porta ? `Próxima masmorra: <b>${esc(porta[1])}</b>. Faltam ${falta(porta[0] - p.cp)} de CP.` : 'Você já tem CP para todas as masmorras.', !ref ? '' : ref > p.cp ? `Até ${esc(lider)}, faltam ${falta(ref - p.cp)}.` : `Você já passou ${alvo ? 'de ' + esc(lider) : 'da média dos melhores da classe'}.`];
   const trilha = !p.cp || coreano() ? '' : `<div class="trilha" style="--eu:${(p.cp / fim).toFixed(4)}"><i></i>${JOGO.masmorras.filter(([v]) => v <= fim).map(([v, n]) => `<span class="degrau ${v <= p.cp ? 'ja' : ''}" style="left:${em(v)}" title="${esc(n)}: ${num(v)} de CP"></span>`).join('')}${ref > p.cp ? `<span class="degrau fim" style="left:${em(ref)}" title="${alvo ? esc(lider) : `Média dos melhores da classe em ${dia(CLASSES.quando)}`}: ${num(ref)} de CP"></span>` : ''}<span class="voce">${ESTRELA}</span></div><small class="nota">${diz.join(' ')}</small>`;
   return `<section class="heroi"><span class="aro">${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}</span><div class="heroi-cp"><h1>${esc(p.nome)}</h1><small>${esc(`${p.classe} nível ${p.nivel}, de ${p.servidor}${p.legiao ? `, legião ${p.legiao}` : ''}`)}</small>
-    <p><b class="cp">${p.cp ? num(p.cp) : '—'}</b> <span>Combat Power${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}</span></p>${trilha}</div>${novas.length ? `<div class="heroi-lado"><small>O que mudou por último</small>${novas.map(m => umaMudanca(m)).join('')}${bt('janela', 'historico', 'ver tudo', 'link')}</div>` : ''}</section>`;
+    <p><b class="cp">${p.cp ? num(p.cp) : '—'}</b> <span>Combat Power${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}</span>${p.nivelItem ? `<span class="heroi-item"><b>${num(p.nivelItem)}</b><small>Item level</small></span>` : ''}</p>${trilha}</div><div class="heroi-lado">${novas.length ? `<small>O que mudou por último</small>${novas.map(m => umaMudanca(m)).join('')}${bt('janela', 'historico', 'ver tudo', 'link')}` : ''}${abasVisiveis().includes('Personagem') ? bt('aba', 'Personagem', 'Abrir a Visão geral') : ''}</div></section>`;
 }
-const semMeta = () => `<section class="painel proximo"><div class="titulo"><h2>O que você quer melhorar?</h2></div><p>Escolha uma meta e o Illume mostra o próximo passo, com o ganho de cada um.</p><div class="opcoes">${[...metasProntas(), 'jogador'].map(v => bt('meta', v, `<b>${esc(nomeMeta(v))}</b><small>${v == 'jogador' && !jogador ? 'siga a build de alguém que você conhece' : esc(dizMeta(v))}</small>`, 'fraco')).join('')}</div></section>`;
-/* as sugestões ficam uma em cima da outra, no mesmo lugar: a altura é a da maior e só muda qual aparece, sem redesenhar nada */
-function proximosPassos(lista) {
-  const l = lista.slice(0, PASSOS_INICIO); if (!l.length && calculando()) return '<section class="painel proximo"><h2>Seu próximo passo</h2><p class="nota" role="status">Fazendo a conta com o seu personagem…</p></section>';
-  if (!l.length) return `<section class="painel proximo"><h2>Seu próximo passo</h2><p class="bom">Tudo em dia para esta meta.</p><p>${Object.keys(metas).some(sk) ? 'Escolha outra meta no alto da página ou siga um jogador que você conhece.' : 'Escolha as skills que você quer subir para montar o caminho até elas.'}</p>${Object.keys(metas).some(sk) ? bt('meta', 'jogador', 'Escolher um jogador') : bt('aba', 'Skills', 'Escolher as skills')}</section>`;
-  const lamina = (g, i) => { const resto = g.passos.length - 1, onde = NOME_ABA[g.cat] || g.cat; return `<div class="lamina a-${g.cat}" role="group" aria-label="${i + 1} de ${l.length}: ${esc(g.nome)}" data-a="ver" data-v="${esc(g.k)}"><div class="figura g-${esc(g.grau || '')}" ${g.slot ? `data-dica="${g.slot}"` : ''}>${g.img ? `<img src="${esc(g.img)}" alt="">` : icone(g.cat)}</div>
-    <div class="corpo"><h3>${esc(g.nome)}</h3><small>${esc(g.sub)} ${g.slot ? estrelas(item(g.slot)) : ''}</small>${umPasso(g.passos[0], 3, true, focoCp() == 'cp' && g.passos.length == 1)}${resto > 0 ? `<small>e mais ${resto} ${resto > 1 ? 'ajustes' : 'ajuste'}</small>` : ''}</div>
-    <div class="peso">${pesoMissao(g)}${sorte(g.passos[0])}${bt('ver', g.k, `Abrir em ${onde}`)}</div></div>` };
-  return `<section class="painel proximo" id="proximo" aria-label="Seu próximo passo"><div class="titulo"><h2>Seu próximo passo</h2>${lista.length > l.length ? bt('aba', 'Objetivos', `ver os ${lista.length} objetivos`, 'link') : ''}${l.length > 1 ? `<div class="pontinhos">${bt('passoLado', -1, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>', 'fraco', 'aria-label="Sugestão anterior"')}${l.map((g, i) => bt('passoVer', i, g.img ? `<img src="${esc(g.img)}" alt="">` : icone(g.cat), 'ponto', `title="${esc(g.nome)}" aria-label="Sugestão ${i + 1}: ${esc(g.nome)}"`)).join('')}${bt('passoLado', 1, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', 'fraco', 'aria-label="Próxima sugestão"')}${bt('passoPausa', '', '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pausa" d="M9 6v12M15 6v12"/><path class="toca" d="M8 5l11 7-11 7z"/></svg>', 'fraco pausar')}</div>` : ''}</div>
-    <div class="laminas">${l.map(lamina).join('')}</div></section>`;
+
+/* ---------- os horários do jogo ---------- */
+/* em minutos do dia no horário universal: a hora certa de cada pessoa sai do relógio do computador dela. A NC não publica esta tabela; ela vem dos guias (metabot de 23/12/2026 e timesaver de 01/12/2026) e, segundo o metabot, vale igual em todas as regiões.
+   cada: repete a cada tantos minutos; dias: 0 é domingo. Os Spacetime Rifts ficaram de fora porque os guias discordam da hora */
+const TODO_DIA = [0, 1, 2, 3, 4, 5, 6], VIRADAS = {dia: {dias: TODO_DIA, horas: [420]}, semana: {dias: [3], horas: [420]}};
+const EVENTOS = [
+  {nome: 'Shugo Festival', cada: 60, de: 0, diz: 'Toda hora cheia'}, {nome: 'Dimensional Invasion', cada: 60, de: 30, diz: 'Toda meia hora'},
+  {nome: 'Watcher Kaira', cada: 180, de: 60, diz: 'A cada 3 horas'}, {nome: 'Argo, the Spirit King', cada: 720, de: 90, diz: 'Duas vezes por dia'},
+  {nome: 'Arena of Tactics', dias: TODO_DIA, horas: [120, 600], dura: [180, 120], diz: 'Abre duas vezes por dia'},
+  {nome: 'Artifact Siege', dias: [4, 6], horas: [720], diz: 'Quinta e sábado; os chefes vêm meia hora depois'}, {nome: 'Guardian Lord Nahma', dias: [0, 5], horas: [720], diz: 'Sexta e domingo'},
+];
+const MINUTO = 60000, DIA = 1440 * MINUTO;
+/* quando começa a próxima vez. Se está aberto agora, volta também a hora em que fecha */
+function proximaVez(e, agora) {
+  if (e.cada) { const c = e.cada * MINUTO, de = e.de * MINUTO; return {t: (Math.floor((agora - de) / c) + 1) * c + de} }
+  const hoje = Math.floor(agora / DIA) * DIA, l = [];
+  for (let d = -1; d <= 7; d++) if (e.dias.includes(new Date(hoje + d * DIA).getUTCDay())) e.horas.forEach((h, i) => l.push([hoje + d * DIA + h * MINUTO, (e.dura || [])[i] || 0]));
+  const aberto = l.find(([t, dura]) => t <= agora && agora < t + dura * MINUTO); return aberto ? {t: aberto[0], fecha: aberto[0] + aberto[1] * MINUTO} : {t: l.find(([t]) => t > agora)[0]};
+}
+const emQuanto = ms => { const m = Math.ceil(ms / MINUTO), h = Math.floor(m / 60); return m < 60 ? `${m} min` : h < 24 ? `${h}h${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 1440)} dia${Math.round(m / 1440) > 1 ? 's' : ''}` };
+const horaLocal = (t, agora) => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}); return d.toDateString() == new Date(agora).toDateString() ? `às ${h}` : `${d.toLocaleDateString('pt-BR', {weekday: 'long'}).replace('-feira', '')}, ${h}` };
+function htmlHoje(agora) {
+  const vira = k => { const {t} = proximaVez(VIRADAS[k], agora); return `<b>${emQuanto(t - agora)}</b> <small>${horaLocal(t, agora)}</small>` };
+  const l = EVENTOS.map(e => ({e, ...proximaVez(e, agora)})).sort((a, b) => a.t - b.t);
+  return `<div class="viradas"><h2>Hoje no jogo</h2><p><span>O dia vira em</span> ${vira('dia')}</p><p><span>A semana vira em</span> ${vira('semana')}</p></div><ol>${l.map(({e, t, fecha}) => `<li class="${fecha ? 'aberto' : t - agora <= 10 * MINUTO ? 'perto' : ''}" title="${esc(e.diz)}. Horário dos guias de jogadores, já no seu relógio"><b>${fecha ? 'aberta' : emQuanto(t - agora)}</b><span>${esc(e.nome)}</span><small>${fecha ? 'até ' + horaLocal(fecha, agora).replace('às ', '') : horaLocal(t, agora)}</small></li>`).join('')}</ol>`;
+}
+/* o quadro chega vazio e o relógio do site preenche: assim o minuto que passa não refaz a página inteira */
+const telaHoje = '<section class="painel hoje" id="hoje" aria-label="Horários do jogo"></section>';
+function pintarHoje() { const el = $('hoje'); if (!el) return; const h = htmlHoje(Date.now()); if (el.pintado !== h) el.innerHTML = el.pintado = h }
+
+/* ---------- a apresentação do site ---------- */
+/* um losango por parada, na linha dourada da trilha do Combat Power: dourado cheio, está em dia; dourado vazado, tem o que fazer. A estrela desce com a página */
+const PARADAS = [
+  ['Objetivos', 'A lista do que fazer agora, do que mais ajuda para o que menos ajuda. O que você já resolveu no jogo sai dela sozinho.'],
+  ['Equipamento', 'Cada peça por dentro: quais linhas manter, quais trocar e a chance de vir a que você quer.'],
+  ['Skills', 'Escreva o nível que você quer em cada skill e veja o caminho até lá. Aqui também ficam os presets da sua barra.'],
+  ['Arcanas', 'Quais Arcanas usar em cada vaga, contando o bônus de conjunto, e em quais vale a pena investir.'],
+  ['Daevanion', 'Os tabuleiros com os nós que valem a pena abrir, sem gastar cristal à toa.'],
+  ['Pantheon', 'Quais peças do Pantheon servem para a sua meta e quanto cada uma rende.'],
+  ['Calculadora', 'De onde vem o seu dano e o que muda nele se você mexer em um atributo ou em uma skill.'],
+  ['Lutas', 'O que o Aion2Dps gravou, chefe por chefe: o seu DPS, o tempo parado e onde dá para ganhar mais.'],
+  ['Mapa', 'Os mapas de Atreia com o que existe em cada canto. Dá para marcar pontos seus e montar rotas de farm.'],
+  ['Builds', 'Monte uma build, guarde quantas quiser e use qualquer uma como meta.'],
+  ['Classes', 'O que os melhores de cada classe usam: skills, peças, Arcanas e tabuleiros.'],
+];
+const barraDe = (nome, parte, diz) => `<div class="medida"><span>${esc(nome)}</span><div class="barra"><i style="width:${Math.min(100, 100 * parte)}%"></i></div><b>${diz}</b></div>`;
+const AMOSTRAS = {
+  Objetivos: lista => lista.slice(0, 3).map(g => `<div class="amostra-li"><div class="figura g-${esc(g.grau || '')}" ${g.slot ? `data-dica="${g.slot}"` : ''}>${g.img ? `<img src="${esc(g.img)}" alt="">` : icone(g.cat)}</div><div class="corpo"><b>${esc(g.nome)}</b> <small>${esc(g.sub)}</small>${umPasso(g.passos[0], 2, false, true)}</div>${pesoMissao(g)}${bt('ver', g.k, 'Ver', 'mini fraco', `aria-label="Ver ${esc(g.nome)}"`)}</div>`).join(''),
+  Equipamento: () => `<div class="pecas amostra-pecas">${LADOS.flat().filter(item).map(s => quadroPeca(s)).join('')}</div>`,
+  Skills: () => `<div class="mini-skills">${D.skills.filter(s => s.c != 'Dp').sort((a, b) => b.v - a.v).slice(0, 12).map(s => slotSkill(s.n, {nivel: s.v})).join('')}</div>`,
+  Arcanas: () => `<div class="pecas cartas6">${CARTAS.map(s => quadroPeca(s)).join('')}</div>`,
+  Daevanion: () => `<div class="amostra-dae">${Object.entries(D.dae || {}).map(([b, l]) => { const n = l.filter(x => x.t != 'Start'), o = n.filter(x => x.o).length; return barraDe(D.tabuleiros[b] || b, o / n.length, `${o} de ${n.length}`) }).join('')}</div>`,
+  Pantheon: () => { const p = D.perfil.faccao && lerPantheon(D, D.perfil.faccao); return p ? `<div class="chips">${Object.entries(p.por).flatMap(([, l]) => Object.entries(l)).filter(([, v]) => v).map(([g, v]) => `<span class="at">${esc(g)} <b>${v}</b></span>`).join('')}</div>` : '' },
+  Calculadora: () => {
+    const c = item(1), W = c && pesosProntos(); if (!W) return '';
+    const l = Object.keys(SORTEIO.soul_chance[1] || {}).map(n => [n, tetoLinha(c, n)]).map(([n, v]) => ({n, v, d: danoLinha(n, v, W)})).filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5);
+    return l.length ? `<small>quanto uma linha no máximo na sua arma soma ao dano</small>${l.map(x => barraDe(`${x.n} ${comUnidade(x.n, x.v)}`, x.d / l[0].d, `+${x.d.toLocaleString('pt-BR', {maximumFractionDigits: 1})}%`)).join('')}` : '';
+  },
+  Mapa: () => `<div class="amostra-mapas">${MAPA.vitrine('mapaDoInicio')}</div>`,
+  Builds: () => { const l = minhasBuilds().slice(0, 4); return l.length ? `<div class="fila">${l.map(b => bt('verBuildDoInicio', b.id, `<img src="${iconeClasse(b.classe)}" alt="">${esc(b.nome)}`, 'fraco amostra-build')).join('')}</div>` : '' },
+  Classes: () => `<div class="classes-mini">${Object.keys(CLASSES.classes).map(c => bt('verClasse', c, `<img src="${iconeClasse(c)}" alt=""><span>${c}</span>`, 'fraco', `title="O que os melhores de ${c} usam"`)).join('')}</div>`,
+};
+const SEM_PERSONAGEM = ['Mapa', 'Builds', 'Classes'];
+/* quanto há para fazer em cada página: a parada já diz se vale a visita */
+function faltaEm(t, lista) {
+  if (semComparar() || !['Objetivos', 'Skills', 'Arcanas', 'Equipamento', 'Pantheon', 'Daevanion'].includes(t)) return null;
+  const l = t == 'Objetivos' ? lista : lista.filter(g => g.cat == t), cp = focoCp() == 'cp' && t != 'Objetivos' ? arredonda(soma(l.map(somaCp))) : 0, livres = t == 'Skills' ? soma(['Active', 'Passive'].map(c => pontos(c).livres)) : 0;
+  return livres ? `${livres} ponto${livres > 1 ? 's' : ''} livre${livres > 1 ? 's' : ''}` : cp ? textoCp(cp) : l.length ? `${l.length} para fazer` : calculando() ? 'calculando…' : '';
+}
+function telaGuia(lista) {
+  const parada = (nome, diz, {desenho, falta = null, botao = '', amostra = ''}) => `<section class="parada ${falta ? 'a-fazer' : falta === '' ? 'em-dia' : ''} ${amostra ? '' : 'so-texto'}"><i class="marco" aria-hidden="true"></i><div class="diz"><h3>${desenho}${nome}${falta == null ? '' : falta ? `<small>${falta}</small>` : '<small class="bom">em dia</small>'}</h3><p>${diz}</p>${botao}</div>${amostra ? `<div class="amostra">${amostra}</div>` : ''}</section>`;
+  const abre = abasVisiveis(), k = D && !coreano() ? metaAtual() : '', metasDaqui = !k ? '' : [...metasProntas(), 'skills', 'jogador'].map(v => bt('meta', v, `${figuraMeta(v)}<span><b>${esc(nomeMeta(v))}</b><small>${esc(v == 'jogador' && !jogador ? 'siga a build de alguém que você conhece' : dizMeta(v))}</small></span>`, `fraco ${v == k ? 'sel' : ''}`, `aria-pressed="${v == k}"`)).join('');
+  const amostraDe = t => { if (!D && !SEM_PERSONAGEM.includes(t)) return ''; try { return AMOSTRAS[t] ? AMOSTRAS[t](lista) : '' } catch (e) { console.error('amostra', t, e); return '' } };
+  return `<section class="painel guia"><h2>O que você encontra aqui</h2><p class="nota">${D ? 'Role a página: cada parte diz para que serve, mostra como você está e tem um botão para abrir.' : 'Role a página para ver o que cada parte faz. Com o seu personagem escolhido, elas mostram os seus números.'}</p><div class="paradas"><div class="descida" aria-hidden="true"><span>${ESTRELA}</span></div>
+    ${coreano() ? '' : parada('Meta', 'Diga o que você quer e o site inteiro faz as contas para isso. Você troca quando quiser, no alto da página.', {desenho: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h13l-3 4.500 3 4.500H5"/></svg>`, amostra: metasDaqui && `<div class="escolhas">${metasDaqui}</div>`})}
+    ${PARADAS.filter(([t]) => abre.includes(t) || !perfil).map(([t, diz]) => parada(NOME_ABA[t] || t, diz, {desenho: icone(t), falta: D ? faltaEm(t, lista) : null, botao: abre.includes(t) ? bt('aba', t, `Abrir ${NOME_ABA[t] || t}`, 'fraco') : '', amostra: amostraDe(t)})).join('')}</div></section>`;
 }
 /* enquanto alguma conta roda, "em dia" ainda não é resposta */
 const calculando = () => lendo || !!pedindoPlano || (temDano() && focoCp() != 'cp' && !pesosProntos()) || !!(D.dae || {})[1] && !erroPlano && !mudancas('1');
-let passoVez = 0, passoDesde = 0, passoParado = false;
-function mostrarPasso(i) {
-  const s = $('proximo'), l = s ? s.querySelectorAll('.lamina') : []; if (!l.length) return;
-  passoVez = (i + l.length) % l.length; l.forEach((x, k) => x.classList.toggle('vez', k == passoVez));
-  s.querySelectorAll('.ponto').forEach((x, k) => { x.classList.toggle('sel', k == passoVez); x.setAttribute('aria-pressed', k == passoVez) });
-  s.classList.toggle('parado', passoParado); s.querySelector('.laminas').setAttribute('aria-live', passoParado ? 'polite' : 'off');
-  const p = s.querySelector('.pausar'); if (p) { p.title = passoParado ? 'Deixar passar sozinho' : 'Parar de passar sozinho'; p.setAttribute('aria-label', p.title) }
-}
-/* o relógio do site chama uma vez por segundo. Com o mouse em cima, o foco do teclado dentro ou a pessoa no jogo, espera */
-function virarPasso() {
-  const s = aba == 'Início' && $('proximo'); if (!s) return;
-  if (passoParado || document.hidden || document.body.classList.contains('longe') || $('janela').open || s.matches(':hover') || s.querySelector(':focus-visible') || matchMedia('(prefers-reduced-motion:reduce)').matches) passoDesde = Date.now();
-  else if (Date.now() - passoDesde >= TEMPO_PASSO) { passoDesde = Date.now(); mostrarPasso(passoVez + 1) }
-}
 const ACOES_INICIO = {
-  passoVer: v => { passoParado = true; mostrarPasso(+v); return false }, passoLado: v => { passoParado = true; mostrarPasso(passoVez + +v); return false }, // quem escolhe fica com o que escolheu
-  passoPausa: () => { passoParado = !passoParado; passoDesde = Date.now(); mostrarPasso(passoVez); return false },
+  mapaDoInicio: k => { irPara('Mapa'); desenhar(); MAPA.ACOES.mapaIr(k) }, verBuildDoInicio: v => { irPara('Builds'); ACOES.verBuild(v) },
 };
-/* quanto há para fazer em cada parte do personagem: o atalho já diz se vale a visita */
-function porArea(lista) {
-  const cp = focoCp() == 'cp', livres = soma(['Active', 'Passive'].map(c => pontos(c).livres)), espera = calculando();
-  const diz = c => { const l = lista.filter(g => g.cat == c), v = cp ? arredonda(soma(l.map(somaCp))) : 0; return c == 'Skills' && livres ? `${livres} ponto${livres > 1 ? 's' : ''} livre${livres > 1 ? 's' : ''}` : v ? textoCp(v) : l.length ? `${l.length} para fazer` : '' };
-  return `<section><h2>O que falta</h2><div class="areas">${['Skills', 'Arcanas', 'Equipamento', 'Pantheon', 'Daevanion'].map(c => { const t = diz(c) || (espera ? 'calculando…' : ''); return bt('aba', c, `${icone(c)}<span><b>${c}</b><small class="${t ? '' : 'bom'}">${t || 'em dia'}</small></span>`, 'fraco') }).join('')}</div></section>`;
-}
 
 const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela()};
 const DESENHOS = {
@@ -783,13 +826,12 @@ let abaPintada = '';
 function desenhar() {
   if (!abasVisiveis().includes(aba)) aba = abasVisiveis()[0];
   const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla,[data-meta])')].filter(i => i.id != 'cristais' || i == document.activeElement).map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada, meta = document.activeElement && document.activeElement.dataset.meta ? document.activeElement : null, escrito = meta && meta.value != meta.defaultValue ? meta.value : null;
-  abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa'); document.body.classList.toggle('no-inicio', aba == 'Início' && !!D);
+  abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
   pintar('faixa', telaFaixa());
-  pintar('abas', telaAbas()); pintar('baixo', telaBaixo()); marcarAba(); encolher(); pintar('quem', telaQuem()); pintar('acoes', telaAcoes()); const eraMeta = pintado.suaMeta; pintar('suaMeta', barraDaMeta()); if (eraMeta !== pintado.suaMeta) { const s = $('suaMeta').querySelector('.troca .sel'); if (s) $('suaMeta').firstChild.scrollLeft = s.offsetLeft - 70 }
+  pintar('abas', telaAbas()); pintar('baixo', telaBaixo()); marcarAba(); pintar('quem', telaQuem()); pintar('acoes', telaAcoes()); pintar('suaMeta', barraDaMeta());
   pintar('tela', ['Início', 'Builds', 'Classes', 'Mapa'].includes(aba) || D ? telaDe(aba) : erro ? telaInicio() : ESQUELETO);
   textos.forEach(([id, v]) => { if ($(id)) $(id).value = v });
   if (!mudou) document.querySelectorAll('details').forEach(d => d.open = abertos.has(titulo(d)));
-  if (aba == 'Início') { if (mudou) { passoVez = 0; passoDesde = Date.now() } mostrarPasso(passoVez) }
   if (escrito != null && $(foco)) $(foco).value = escrito;
   if (foco && $(foco) && document.activeElement != $(foco)) { $(foco).focus({preventScroll: true}); if (meta && escrito == null) $(foco).select() }
   if (aba == 'Mapa') MAPA.montar();

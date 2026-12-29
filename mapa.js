@@ -409,5 +409,7 @@ document.addEventListener('keydown', e => {
 });
 addEventListener('storage', () => { marcas = {} }); // outra aba do Illume marcou alguma coisa
 document.addEventListener('pointerdown', e => { if (escolhendo && !e.target.closest('#mapaMapas,#mapaQual')) { escolhendo = false; montar() } });
-return {tela: moldura, montar, ACOES};
+/* as capas dos mapas que já estão no Global, para o Início */
+const vitrine = acao => MAPAS.flatMap(x => x[1]).filter(([k]) => !FORA_DO_GLOBAL[k]).map(([k, t]) => bt(acao, k, `<b>${t}</b>`, 'mapa-capa', capa(k))).join('');
+return {tela: moldura, montar, vitrine, ACOES};
 })();
