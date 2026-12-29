@@ -167,6 +167,13 @@ with tempfile.TemporaryDirectory() as t:
     do_jogo["equipment"] = {"items": [{}]}; grava(); servidor.oficial.atual = lambda *a: (certa, 0)  # um formato que o Illume nao conhece: volta para a pagina oficial
     assert servidor.personagem(eu)["fonte"] == "oficial"
     medidor.PASTA, dojogo.GUARDADO, oficial.atual = antes
+# a asa em uso: o codigo do jogo vira nome e desenho; o numero errado que o medidor ja gravou nao pode aparecer
+site = {"extras": [{"tipo": "Asas", "nome": "Dark Veil Wings", "img": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_WingB_019.png"}, {"tipo": "Pet", "nome": "Pet", "img": "p"}]}
+asa = lambda n: dojogo.asa({"equippedWing": n}, site, tabela)
+assert all(asa(n) == site["extras"] for n in (None, 0, 201326592, 2885681152, 40201900, 30201900))
+assert [x["nome"] for x in asa(40300300)] == ["Conqueror Wings", "Pet"] and asa(40300300)[0]["img"].endswith("/Icon_WingC_003.png")
+assert asa(40100301)[0] == {"tipo": "Asas", "nome": "Warrior Wings", "img": site["extras"][0]["img"].replace("B_019", "A_003A")} and asa(40200503)[0]["nome"] == "código 40200503"
+assert dojogo.asa({"equippedWing": 40300300}, {"extras": []}, tabela)[0]["nome"] == "Conqueror Wings" and all(re.fullmatch(r"0[1-7]\d{3}0[0-3]", n) for n in tabela["asas"])
 print("ficha pelo jogo ok")
 
 r = json.loads(pedir("/api/versao"))

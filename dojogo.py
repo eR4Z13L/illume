@@ -1,7 +1,7 @@
 """A ficha direto do jogo: os numeros que o Aion2Dps gravou em character.json, no mesmo formato da pagina oficial.
 O jogo manda so numeros. Nome, desenho e o que e fixo em cada peca o Illume aprende nas leituras da pagina oficial e guarda neste PC;
 depois disso, o site so e consultado quando aparece uma peca que ele nunca viu."""
-import json, os, pathlib, threading, time
+import json, os, pathlib, re, threading, time
 from datetime import datetime
 
 import medidor
@@ -104,6 +104,19 @@ def aprender(g, itens, c, t):
                 g["pedras"][f"{p['item']}:{p['stat']}:{p['grade']}"] = m
 
 
+def asa(c, base, t):
+    """A asa e o pet em uso. A pagina oficial demora a mostrar a asa nova; o jogo manda o codigo dela na hora.
+    O codigo diz o desenho: em 40201900, 4 e a faccao (3 para Elyos), 02 a familia B, 019 o numero e 00 a variante. O que nao tem essa forma nao e asa: vale o site."""
+    m = re.fullmatch(r"[34]0([1-7])(\d{3})0([0-3])", str(c.get("equippedWing") or ""))
+    if not m:
+        return base["extras"]
+    img = f"https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Wing{'ABCDEFZ'[int(m[1]) - 1]}_{m[2]}{['', 'A', 'B', 'C'][int(m[3])]}.png"
+    if any(x["img"] == img for x in base["extras"]):
+        return base["extras"]
+    nome = t["asas"].get(m[0][1:]) or f"código {m[0]}"
+    return [{"tipo": "Asas", "nome": nome, "img": img}] + [x for x in base["extras"] if x["tipo"] != "Asas"]
+
+
 def montar(base, c, g, t, il):
     """A ficha, e as pecas de que ainda falta saber alguma coisa. Peca desconhecida: fica a que estava na vaga."""
     de, desenho = oficial.nomes()["skills"], {s["n"]: s["i"] for s in base["skills"]}
@@ -133,7 +146,7 @@ def montar(base, c, g, t, il):
     nivel = {de[str(s["id"])]: s["level"] for s in c["skillLevels"] if str(s["id"]) in de}
     abertos = {n for b in c["daevanion"]["boards"] for n in b["nodes"]}
     v = c["stats"]["values"]
-    ficha = {**base, "itens": itens, "skills": [{**s, "v": nivel.get(s["n"], 0)} for s in base["skills"]],
+    ficha = {**base, "itens": itens, "extras": asa(c, base, t), "skills": [{**s, "v": nivel.get(s["n"], 0)} for s in base["skills"]],
              "perfil": {**base["perfil"], "nivel": c.get("level") or base["perfil"]["nivel"], "cp": c["combatPower"]["value"], "nivelItem": c["itemLevel"]},
              "atributos": [[n, v[k], [e + f"{v[k] / 10:g}%" for e in ef]] for k, (n, ef) in t["atributos"].items() if v.get(k)],
              "dae": {k: [n if n["t"] == "Start" else {**n, "o": int(n["id"] in abertos)} for n in nos] for k, nos in base["dae"].items()},
