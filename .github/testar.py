@@ -351,6 +351,12 @@ onload = async () => {
   j.eval("ACOES.genSel('6'); desenhar()"); gen(quantos('.gen-runa.fechada') == 6, 'nivel 3 tem de ter seis vagas fechadas'); gen(j.document.querySelectorAll('.gen-plano li').length == 2, 'plano curto');
   gen(j.eval("missoes().L.some(x => x.id.startsWith('gen:'))"), 'nao virou missao');
   j.eval("medidor.r = {...medidor.r, genus: null}; desenhar()"); gen(!quantos('.gen-tenho') && quantos('.gen-tipo') == 5 && quantos('.gen-melhor img') > 3, 'sem o medidor faltou a lista');
+  // cada um dos sete tabuleiros, em cada foco e nos dois jeitos de mostrar: os tres ultimos tem conta propria
+  const dae = j.eval('Object.keys(D.tabuleiros)'); if (dae.length != 7) ruins.push('tabuleiros: ' + dae);
+  for (const f of ['dano', 'danocp', 'cp']) for (const so of [false, true]) for (const b of dae) {
+    j.eval(`gravar('focoSoul', '${f}'); gravar('soMeta', ${so}); irPara('Daevanion'); tabu = '${b}'; desenhar()`);
+    if (!j.document.querySelector('.dae-corpo') || /undefined|NaN/.test(j.document.querySelector('#tela').innerText)) ruins.push(`tabuleiro ${b}, foco ${f}: nao abriu`);
+  }
   // a primeira leitura pode falhar com o site oficial fora do ar: sem ficha, o plano nao pode dar erro, senao a pagina fica presa em "lendo"
   const semFicha = await j.eval("(async () => { const f = D; D = null; try { const p = pedirPlano(); D = f; await p; return '' } catch (e) { return String(e) } finally { D = f; pedirPlano() } })()"); if (semFicha) ruins.push('sem ficha: ' + semFicha);
   document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';
