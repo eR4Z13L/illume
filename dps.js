@@ -55,7 +55,7 @@ function pedirRende(m, teclas, alvo, espec, nomes) {
   }; setTimeout(passo, 30);
 }
 /* o mesmo que pedirPesosSoul mede no simulador, pela estimativa geral: % de dano por ponto de cada campo e por nível de skill. É uma conta curta, então sai na hora */
-const PASSO_GERAL = {frenteAtk: 180, pveAtk: 180, boss: 5, recarga: 3};
+const PASSO_GERAL = {frenteAtk: 180, pveAtk: 180, boss: 5, recarga: 3, costas: 6, frente: 6, pen: 300};
 let contaGeral = {};
 function danoGeral() {
   const G = geralDe(); if (!G) return null; if (contaGeral.D == D && contaGeral.med == medidor.r) return contaGeral;

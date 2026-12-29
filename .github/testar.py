@@ -52,6 +52,21 @@ assert pontos == {"Justice": 35, "Freedom": 18, "Illusion": 22, "Life": 25, "Tim
 assert all(0 < x.get("p", 25) <= 25 for x in pecas)
 print("pantheon ok")
 
+# titulos: todo numero tem de ser lido pela pagina, e os codigos do jogo tem de achar o titulo
+tits = json.loads(pedir("/dados/titulos.json"))["lista"]; por_id = {x["i"]: x for x in tits}
+assert len(tits) > 400 and len(por_id) == len(tits) and all(x["g"] in ("Common", "Rare", "Legend", "Unique") and x["t"] in (0, 1, 2) and x["f"] in (0, 1, 2) and x["n"] for x in tits)
+for x in tits:
+    for texto in (x["e"], x["c"]):
+        assert re.fullmatch(r"([A-Z][A-Za-z -]*? \+[\d.,]+%?(, )?)*", texto), (x["n"], texto)
+    assert bool(x.get("o")) == bool(x.get("d")) and x.get("o", "quest") in ("quest", "masmorra", "conquista", "monolito", "outro"), x
+assert por_id[13010021]["n"] == "Unbound by Genus" and por_id[13010021]["e"] == "PvE Damage Boost +4.5%, Attack Bonus +34, Critical Hit +68" and por_id[22030003]["f"] == 2 and por_id[12030003]["f"] == 1
+assert sum("o" in x for x in tits) > .95 * len(tits)
+do_jogo, medidor.do_jogo = medidor.do_jogo, lambda *a: {"titles": [13010021, 23010025, None], "equippedTitles": [{"slot": 3, "id": 22010061}, {"slot": 1, "id": 13010021}, {"slot": 2, "id": 0}]}
+assert medidor.titulos("x", 1) == {"usa": [13010021, 22010061], "tem": [13010021, 23010025]}
+medidor.do_jogo = lambda *a: None; assert medidor.titulos("x", 1) is None
+medidor.do_jogo = do_jogo
+print("titulos ok")
+
 s = json.loads(pedir("/dados/sorteio.json"))
 assert s["fonte_cp"] and all(g["p"] >= 0 for g in s["cp_ponto"].values()) and s["soul_niveis"] == sorted(s["soul_niveis"])
 for peca, linhas in s["soul_max"].items():
@@ -299,6 +314,12 @@ onload = async () => {
   j.eval("irPara('Calculadora'); desenhar()"); for (let i = 0; i < 50 && j.eval('Object.values(dpsPresets()).some(x => x == null)'); i++) await sono(100);
   erra(j.eval('Object.values(dpsPresets()).length == 3 && Object.values(dpsPresets()).every(x => x > 0)'), 'faltou o DPS de algum'); erra(j.document.querySelectorAll('.preset-tab tr').length == 4, 'tabela incompleta');
   faz("preApaga()"); erra(j.eval('presetsBarra().l.length') == 2 && !j.eval('presetsBarra().l.some(p => p.id == "p1")'), 'nao apagou');
+  // titulos: com o melhor da vaga guardado, a pagina manda trocar; marcar um titulo tira ele dos que faltam
+  const ruim = (certo, o) => { if (!certo) ruins.push('titulos: ' + o) };
+  j.eval("gravar('focoSoul', 'cp'); medidor.r = {...medidor.r, titulos: {usa: [23020043, 23010025, 22010061], tem: [23010021, 23020043, 23010025, 22010061]}}; irPara('Títulos'); desenhar()");
+  ruim(j.eval("(estadoTit().vagas[0].troca || {x: {}}).x.n") == 'Unbound by Genus' && j.document.querySelector('.placa-troca'), 'nao mandou trocar'); ruim(j.eval("missoes().L.some(x => x.id == 'tit:troca:13010021')"), 'a troca nao virou missao');
+  ruim(j.document.querySelectorAll('.busca-tit li').length == 6 && j.document.querySelectorAll('.carta-tit').length == 24, 'lista curta');
+  j.eval("medidor.r = {...medidor.r, titulos: null}; desenhar()"); const falta = j.eval('estadoTit().faltam.length'); j.eval("ACOES.titTenho('13010021'); desenhar()"); ruim(j.eval('estadoTit().faltam.length') == falta - 1, 'marcar nao contou');
   document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';
 }</script>"""
 edge = next((e for v in ("ProgramFiles(x86)", "ProgramFiles") if (e := pathlib.Path(os.environ.get(v, ""), "Microsoft/Edge/Application/msedge.exe")).is_file()), None)

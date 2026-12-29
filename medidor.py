@@ -70,6 +70,13 @@ def pantheon(nome, servidor):
     return {"postas": [n for n, vaga in lista if vaga], "tem": [n for n, _ in lista], "quando": p.get("capturedUtc")} if lista else None
 
 
+def titulos(nome, servidor):
+    """Os titulos que a pessoa tem e os que estao em uso (ataque, defesa e utilidade)."""
+    c = do_jogo(nome, servidor, "titles") or {}
+    tem = [n for n in c.get("titles") or [] if isinstance(n, int)]
+    return {"usa": [x["id"] for x in sorted(c.get("equippedTitles") or [], key=lambda x: x["slot"]) if x.get("id")], "tem": tem} if tem else None
+
+
 def barra(nome, servidor, de):
     c = do_jogo(nome, servidor, "quickSlots")
     if not c:
@@ -210,7 +217,7 @@ def urllib_path(p):
 
 def ler(nome, servidor, classe):
     de, r = nomes(), {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
         except (OSError, ValueError, KeyError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele

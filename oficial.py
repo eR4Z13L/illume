@@ -246,6 +246,7 @@ def _montar(q, daevanion, nome_de, item_de, antes=None):
         boards = dict(boards)
     skills = [{"n": nome_de("skills", s), "v": s.get("skillLevel", 0), "c": s.get("category"), "i": s.get("icon")}
               for s in (eq.get("skill") or {}).get("skillList", []) if s.get("acquired")]
+    tit = info.get("title") or {}
     p, pw, stats = info["profile"], eq.get("petwing") or {}, (info.get("stat") or {}).get("statList") or []
     return {"perfil": {"nome": p.get("characterName"), "classe": p.get("className"), "servidor": p.get("serverName"),
                        "nivel": p.get("characterLevel"), "cp": p.get("combatPower"), "img": p.get("profileImage"),
@@ -253,4 +254,5 @@ def _montar(q, daevanion, nome_de, item_de, antes=None):
                        "nivelItem": next((s["value"] for s in stats if s["type"] == "ItemLevel"), None)},
             "atributos": [[nome_de("atributos", {"id": s["type"], "name": s["name"]}), s["value"], s.get("statSecondList") or []] for s in stats if s["type"] != "ItemLevel" and s["value"]],
             "extras": [{"tipo": t, "nome": pw[k].get("name"), "img": pw[k].get("icon")} for k, t in (("wing", "Asas"), ("pet", "Pet")) if pw.get(k)],
+            "titulos": {"usa": [t["id"] for t in tit.get("titleList") or [] if t.get("id")], "tem": tit.get("ownedCount") or 0},
             "itens": itens, "skills": skills, "dae": boards, "tabuleiros": {str(b["id"] % 10): b["name"] for b in lista}, "marca": marca}

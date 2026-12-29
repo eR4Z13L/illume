@@ -1,6 +1,6 @@
 # Illume
 
-Site que roda no seu PC e mostra o próximo passo do seu personagem em Aion 2 Global: equipamento, soul bind, Arcanas, skills, Daevanion, Pantheon, mapa e uma conta de dano para as 9 classes, com um simulador completo de DPS para o Assassin.
+Site que roda no seu PC e mostra o próximo passo do seu personagem em Aion 2 Global: equipamento, soul bind, Arcanas, skills, Daevanion, Pantheon, títulos, mapa e uma conta de dano para as 9 classes, com um simulador completo de DPS para o Assassin.
 
 [![Página inicial do Illume](demo/tela.jpg)](https://er4z13l.github.io/illume/)
 
@@ -33,6 +33,7 @@ O site abre no navegador. Uma janela preta fica aberta junto: é o programa. Fec
 - **Pede pouco ao site oficial.** Depois da primeira leitura, ele só busca de novo o que mudou, e para sozinho quando o site pede para esperar.
 - **Por qual linha de soul bind começar.** Na página Equipamento, uma lista com a melhor troca de cada peça: o que tirar, em que linhas parar, quanto muda no dano e no CP, e a chance com 10, 30 e 50 peças amarelas. A ordem segue a sua meta: dano, dano sem perder CP, ou CP. O dano sai da conta da sua classe, com a sua ficha.
 - **Pantheon ideal.** Mostra a montagem ideal ao lado da sua, o caminho até ela peça por peça, onde conseguir cada uma e a chance de cair.
+- **Títulos.** Mostra os três que você usa, qual dos seus rende mais em cada vaga para a sua meta, e quais dos que faltam valem ir buscar, com o que fazer para ganhar cada um. Com o Aion2Dps ele sabe quais você tem; sem ele, dá para marcar na página.
 - **Mapa.** São seis mapas, com cubos, teleportes, plantas, minérios, masmorras, chefes, lojas e pets. O mapa ocupa a janela toda e o painel recolhe. Você marca o que já achou ou colheu, vê onde cada pet e cada monstro nasce e pede uma rota para juntar tudo. O Illume não sabe onde você está no jogo nem o que está nascido agora. O tempo para uma planta renascer é você quem informa. O desenho do mapa vem da internet.
 - **Para atualizar:** quando sai uma versão nova, aparece **Versão nova** embaixo do nome Illume. Clique, veja o que mudou e escolha **Instalar agora**. O que você salvou continua, e os arquivos trocados ficam guardados em `versao-anterior`.
 
