@@ -67,6 +67,21 @@ medidor.do_jogo = lambda *a: None; assert medidor.titulos("x", 1) is None
 medidor.do_jogo = do_jogo
 print("titulos ok")
 
+# genus insight: as chances de cada cor e de cada linha fecham em 100%, e todo codigo do jogo tem de existir nas listas
+gen = json.loads(pedir("/dados/genus.json")); cinco = [1, 2, 3, 4, 5]
+assert [q["k"] for q in gen["quadros"]] == [2, 3, 4, 5, 6] and all(len(q["v"]) == 9 for q in gen["quadros"]) and len(gen["chance"]) == 10 and all(abs(sum(l) - 100) < .1 and len(l) == 5 for l in gen["chance"])
+assert len(gen["custo"]) == len(gen["kina"]) == 9 and gen["custo"][1:] == sorted(gen["custo"][1:])
+for l in gen["listas"]:
+    assert {x[0] for x in l} == set(cinco) and all(x[2] <= x[3] and x[4] > 0 for x in l) and all(abs(sum(x[4] for x in l if x[0] == g) - 10000) <= 60 for g in cinco)
+nomes_gen = {x[1] for l in gen["listas"] for x in l}
+assert set(gen["ids"].values()) <= nomes_gen and set(gen["pct"]) <= nomes_gen and len(set(gen["ids"].values())) == len(gen["ids"])
+do_jogo, medidor.do_jogo = medidor.do_jogo, lambda *a: {"genus": {"activePreset": 1, "boards": [{"key": 3, "name": "Fera", "level": 10, "exp": 0, "presets": [[{"slot": 4, "grade": 5, "stat": 485, "value": 260}, {"slot": 5, "grade": 0, "stat": 0, "value": 0}], []]}, {"key": 4, "level": 1, "presets": []}]}}
+assert medidor.genus("x", 1) == {"ativo": 1, "quadros": [{"k": 3, "nivel": 10, "exp": 0, "presets": [[[4, 5, 485, 260]], []]}]}
+medidor.do_jogo = lambda *a: {"genus": {"boards": []}}; assert medidor.genus("x", 1) is None
+medidor.do_jogo = lambda *a: None; assert medidor.genus("x", 1) is None
+medidor.do_jogo = do_jogo
+print("genus ok")
+
 s = json.loads(pedir("/dados/sorteio.json"))
 assert s["fonte_cp"] and all(g["p"] >= 0 for g in s["cp_ponto"].values()) and s["soul_niveis"] == sorted(s["soul_niveis"])
 for peca, linhas in s["soul_max"].items():
@@ -320,6 +335,17 @@ onload = async () => {
   ruim(j.eval("(estadoTit().vagas[0].troca || {x: {}}).x.n") == 'Unbound by Genus' && j.document.querySelector('.placa-troca'), 'nao mandou trocar'); ruim(j.eval("missoes().L.some(x => x.id == 'tit:troca:13010021')"), 'a troca nao virou missao');
   ruim(j.document.querySelectorAll('.busca-tit li').length == 6 && j.document.querySelectorAll('.carta-tit').length == 24, 'lista curta');
   j.eval("medidor.r = {...medidor.r, titulos: null}; desenhar()"); const falta = j.eval('estadoTit().faltam.length'); j.eval("ACOES.titTenho('13010021'); desenhar()"); ruim(j.eval('estadoTit().faltam.length') == falta - 1, 'marcar nao contou');
+  // genus insight: um quadro com uma linha boa e oito fracas manda travar a boa; sem o medidor, sobra a lista do que procurar
+  const gen = (certo, o) => { if (!certo) ruins.push('genus: ' + o) };
+  j.eval("gravar('focoSoul', 'cp'); medidor.r = {...medidor.r, genus: {ativo: 1, quadros: [{k: 2, nivel: 10, exp: 0, presets: [[[1, 1, 193, 12], [2, 1, 193, 12], [3, 1, 193, 12], [4, 5, 28, 295], [5, 1, 193, 12], [6, 1, 193, 12], [7, 1, 193, 12], [8, 1, 193, 12], [9, 1, 9999, 12]], []]}, {k: 6, nivel: 3, exp: 0, presets: [[[1, 1, 193, 12]], []]}]}}; irPara('Genus'); desenhar()");
+  gen(j.eval("estadoGen().quadros[0].plano.trava.join()") == '4' && j.eval("estadoGen().quadros[0].plano.cada") == 40, 'travou ' + j.eval("JSON.stringify(estadoGen().quadros[0].plano)"));
+  const quantos = s => j.document.querySelectorAll(s).length, chances = j.eval("estadoGen().quadros[0].plano.espera.reduce((v, x) => v * x.nao, 1) + estadoGen().quadros[0].plano.p");
+  j.eval("ACOES.genSel('2'); desenhar()"); gen(quantos('.gen-tipo') == 2 && quantos('.gen-runa') == 9 && quantos('.gen-tenho') == 9 && quantos('.gen-runa.trava') == 1 && quantos('.gen-vaga-det li') > 2, 'janela errada'); gen(Math.abs(chances - 1) < .01, 'as chances das linhas nao fecham com a do plano: ' + chances);
+  j.eval("ACOES.genSel('6'); desenhar()"); gen(quantos('.gen-runa.fechada') == 6, 'nivel 3 tem de ter seis vagas fechadas'); gen(j.document.querySelectorAll('.gen-plano li').length == 2, 'plano curto');
+  gen(j.eval("missoes().L.some(x => x.id.startsWith('gen:'))"), 'nao virou missao');
+  j.eval("medidor.r = {...medidor.r, genus: null}; desenhar()"); gen(!quantos('.gen-tenho') && quantos('.gen-tipo') == 5 && quantos('.gen-melhor img') > 3, 'sem o medidor faltou a lista');
+  // a primeira leitura pode falhar com o site oficial fora do ar: sem ficha, o plano nao pode dar erro, senao a pagina fica presa em "lendo"
+  const semFicha = await j.eval("(async () => { const f = D; D = null; try { const p = pedirPlano(); D = f; await p; return '' } catch (e) { return String(e) } finally { D = f; pedirPlano() } })()"); if (semFicha) ruins.push('sem ficha: ' + semFicha);
   document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';
 }</script>"""
 edge = next((e for v in ("ProgramFiles(x86)", "ProgramFiles") if (e := pathlib.Path(os.environ.get(v, ""), "Microsoft/Edge/Application/msedge.exe")).is_file()), None)

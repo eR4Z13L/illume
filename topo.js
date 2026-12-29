@@ -87,7 +87,7 @@ function contarNovidades(manual, mudou) {
 /* ---------- menu do lado: as páginas por assunto ---------- */
 /* aberto, mostra os nomes; fino, só os desenhos, e abre por cima da página com o mouse ou o teclado. Fica fino sozinho em janela estreita e no Mapa, que precisam da largura.
    No celular vira uma barra embaixo com as mais usadas, e "Menu" sobe a lista toda */
-const GRUPOS = [['', ['Início', 'Objetivos', 'Mapa']], ['Evolução', ['Personagem', 'Equipamento', 'Arcanas', 'Skills', 'Daevanion', 'Pantheon', 'Títulos']], ['Combate', ['Calculadora', 'Lutas']], ['Comparar', ['Builds', 'Classes']]], NOME_ABA = {Personagem: 'Visão geral', Classes: 'Outras classes'};
+const GRUPOS = [['', ['Início', 'Objetivos', 'Mapa']], ['Evolução', ['Personagem', 'Equipamento', 'Arcanas', 'Skills', 'Daevanion', 'Pantheon', 'Títulos', 'Genus']], ['Combate', ['Calculadora', 'Lutas']], ['Comparar', ['Builds', 'Classes']]], NOME_ABA = {Personagem: 'Visão geral', Genus: 'Genus Insight', Classes: 'Outras classes'};
 const NO_CELULAR = ['Início', 'Objetivos', 'Equipamento', 'Mapa', 'Builds']; // as quatro primeiras que existirem
 const itemMenu = t => bt('aba', t, `${icone(t)}<span>${NOME_ABA[t] || t}</span>`);
 const telaAbas = () => GRUPOS.map(([g, l]) => [g == 'Evolução' && visita() ? 'Perfil aberto' : g, l.filter(t => abasVisiveis().includes(t))]).filter(x => x[1].length).map(([g, l]) => `<div class="grupo" role="group" aria-label="${g || 'Principal'}">${g ? `<small>${g}</small>` : ''}${l.map(itemMenu).join('')}</div>`).join('');

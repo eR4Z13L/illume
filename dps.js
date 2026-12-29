@@ -55,12 +55,13 @@ function pedirRende(m, teclas, alvo, espec, nomes) {
   }; setTimeout(passo, 30);
 }
 /* o mesmo que pedirPesosSoul mede no simulador, pela estimativa geral: % de dano por ponto de cada campo e por nível de skill. É uma conta curta, então sai na hora */
-const PASSO_GERAL = {frenteAtk: 180, pveAtk: 180, boss: 5, recarga: 3, costas: 6, frente: 6, pen: 300};
+const PASSO_GERAL = {frenteAtk: 180, pveAtk: 180, boss: 5, recarga: 3, costas: 6, frente: 6, pen: 300, costasCrit: 240, frenteCrit: 240};
 let contaGeral = {};
 function danoGeral() {
   const G = geralDe(); if (!G) return null; if (contaGeral.D == D && contaGeral.med == medidor.r) return contaGeral;
   const m = montagem(), {costas} = jeitoDe('chefe'), conta = x => DPS.estimar(classe(), {...m.f, ...x.f}, {...m.nivel, ...x.nivel}, {costas}), r = conta({}), ganha = x => 100 * (conta(x).dps / r.dps - 1), P = {D, med: medidor.r, pronto: true, G, m, r, costas: costas ?? G.costas, campo: {}, mais: {}, menos: {}, nivel: {}, sabe: new Set([...Object.keys(G.skills), ...G.bonus.map(b => b[0])])};
   for (const [c, v] of Object.entries({...PASSO_PESO, ...PASSO_GERAL})) P.campo[c] = ganha({f: {[c]: m.f[c] + v}}) / v;
+  P.critMenos = Math.min(0, ganha({f: {crit: m.f.crit - PASSO_CRIT}}));
   for (const [n, v] of Object.entries(m.nivel)) if (v > 0 && P.sabe.has(n)) { // cura, defesa e controle não estão na conta: ela não diz nada deles
     if (v < MAX_NIVEL) P.mais[n] = Math.max(0, ganha({nivel: {[n]: v + 1}})); if (v > 1) P.menos[n] = Math.min(0, ganha({nivel: {[n]: v - 1}}));
     const a = Math.max(1, v - 2), b = Math.min(MAX_NIVEL, v + 2); P.nivel[n] = Math.max(0, (ganha({nivel: {[n]: b}}) - ganha({nivel: {[n]: a}})) / (b - a));

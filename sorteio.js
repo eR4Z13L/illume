@@ -10,7 +10,7 @@ let todasTrocas = false;
 /* quanto cada linha rende: o campo da calculadora de dano que ela aumenta, e quanto por ponto. Accuracy, Front Attack, HP e defesas não mexem no dano dela */
 const LINHA_DANO = {Attack: ['flat', 1], 'Attack increase': ['atk', 1], 'Critical Hit': ['crit', 1], 'Critical Damage Boost': ['cdb', 1], 'Damage Boost': ['db', 1], 'Weapon Damage Boost': ['arma', 1], 'Combat Speed': ['vel', 1], 'Multi-Hit Chance': ['multi', 1],
   'Double Chance': ['dobro', 1], 'Perfect Chance': ['perf', 1], 'Back Attack': ['costasAtk', 1], 'Critical Attack': ['costasAtk', .55], Might: ['atk', .1], Precision: ['critP', .1]}; // Critical Attack só soma nos golpes críticos, pouco mais da metade deles
-const PASSO_PESO = {flat: 90, atk: 6, crit: 150, critP: 9, cdb: 24, db: 12, arma: 18, vel: 18, multi: 18, dobro: 9, perf: 12, costasAtk: 180, pveAtk: 180, pve: 12, boss: 12, costas: 12, recarga: 6, pen: 300}; // o tamanho do teste, perto de três linhas: um passo pequeno some no arredondamento
+const PASSO_CRIT = 100, PASSO_PESO = {flat: 90, atk: 6, crit: 150, critP: 9, cdb: 24, db: 12, arma: 18, vel: 18, multi: 18, dobro: 9, perf: 12, costasAtk: 180, pveAtk: 180, pve: 12, boss: 12, costas: 12, recarga: 6, pen: 300, costasCrit: 240}; // o tamanho do teste, perto de três linhas: um passo pequeno some no arredondamento
 /* as outras classes também batem de frente, e nelas o Critical Attack é medido pelo PvE Attack, que vale em todos os golpes: ele só soma na metade que é crítica */
 const LINHA_GERAL = {...LINHA_DANO, 'Front Attack': ['frenteAtk', 1], 'Critical Attack': ['pveAtk', .5]}, linhaDano = n => (temDps() ? LINHA_DANO : LINHA_GERAL)[n];
 const INCERTAS = ['Combat Speed', 'Illusion [Kaisinel]']; // velocidade e recarga são o que a estimativa geral mede pior: se os melhores usam, ela não manda tirar
@@ -23,7 +23,7 @@ let pesosSoul = {k: '', pronto: false};
 function pedirPesosSoul() {
   const m = montagem(), teclas = teclasDe(), espec = especs(), k = JSON.stringify([m, teclas, espec]); if (pesosSoul.k == k) return pesosSoul;
   const P = pesosSoul = {k, pronto: false, campo: {}, mais: {}, menos: {}}, medir = porLotes(m, teclas, 'chefe', espec), nasPecas = [...new Set(D.itens.filter(c => c.slot < 40).flatMap(c => c.skills.map(s => s.n)))];
-  const fila = [...Object.entries(PASSO_PESO).flatMap(([c, v]) => medir({f: {[c]: m.f[c] + v}}, g => { P.campo[c] = g / v })),
+  const fila = [...Object.entries(PASSO_PESO).flatMap(([c, v]) => medir({f: {[c]: m.f[c] + v}}, g => { P.campo[c] = g / v })), ...medir({f: {crit: m.f.crit - PASSO_CRIT}}, g => { P.critMenos = Math.min(0, g) }),
     ...(SORTEIO.skills[classe()] || []).filter(n => m.nivel[n] > 0 && m.nivel[n] < MAX_NIVEL).flatMap(n => medir({nivel: {[n]: m.nivel[n] + 1}}, g => { P.mais[n] = Math.max(0, g) })),
     ...nasPecas.filter(n => m.nivel[n] > 1).flatMap(n => medir({nivel: {[n]: m.nivel[n] - 1}}, g => { P.menos[n] = Math.min(0, g) }))];
   const passo = () => { if (pesosSoul != P) return; const t0 = performance.now(); while (fila.length && performance.now() - t0 < 40) fila.shift()(); if (fila.length) return setTimeout(passo, 25); P.pronto = true; desenhar() };

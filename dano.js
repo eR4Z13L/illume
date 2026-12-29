@@ -9,7 +9,7 @@ const DPS = (() => {
     livre: {k: .84, t: .775, def: 1492, dobro: 4.5, costas: 1, baixa: null, parado: 0, grupo: {}},
     boneco: {k: 1.266, t: .455, def: 0, dobro: .7, costas: 1, baixa: 1, parado: 0, grupo: {}},
   };
-  const CRITICO = {ponto: .00031, teto: .5, costas: .04}; // chance por ponto de Critical Hit; passa do teto só o Back Attack Critical
+  const CRITICO = {ponto: .00031, teto: .5, costas: .04, lado: .00018}; // chance por ponto de Critical Hit; passa do teto só o Back Attack Critical, que com 218 pontos dava 4%. lado: cada ponto a mais dele, ou do de frente
   const PISO = .28;                     // por mais que a defesa corte, sobra isto do valor da tabela
   const FORA = {flat: 221, db: 13.5, pve: 5.5, bossAtk: 50, pveAtk: 62, costasAtk: 52, pen: 300, crit: 390, multi: 2.1}; // títulos, asas e coleções: a página oficial não mostra
   /* segundos até a próxima skill, com 0% de Combat Speed; o Quick Slice sai de graça logo depois de um passo do Savage Roar ("emenda") */
@@ -34,7 +34,7 @@ const DPS = (() => {
     'Weapon Damage Boost%': 'arma', 'Combat Speed%': 'vel', 'Multi-Hit Chance%': 'multi', 'Double Chance%': 'dobro', 'Perfect Chance%': 'perf', 'PvE Attack': 'pveAtk', 'Boss Attack': 'bossAtk', 'Back Attack': 'costasAtk', 'Back Attack Damage Boost%': 'costas', 'Front Attack': 'frenteAtk', 'Front Attack Damage Boost%': 'frente', 'Penetration': 'pen',
     'Cooldown Reduction%': 'recarga', 'Cooldown%': 'recarga'};
   function ficha(D, {nos, conjunto = [], extra = {}} = {}) {
-    const f = {flat: 0, atk: 0, crit: 0, critP: 0, cdb: 0, db: 0, pve: 0, boss: 0, arma: 0, vel: 0, multi: 0, dobro: 0, perf: 0, pveAtk: 0, bossAtk: 0, costasAtk: 0, costas: 0, frenteAtk: 0, frente: 0, pen: 0, recarga: 0, pedras: []};
+    const f = {flat: 0, atk: 0, crit: 0, critP: 0, cdb: 0, db: 0, pve: 0, boss: 0, arma: 0, vel: 0, multi: 0, dobro: 0, perf: 0, pveAtk: 0, bossAtk: 0, costasAtk: 0, costas: 0, frenteAtk: 0, frente: 0, pen: 0, recarga: 0, costasCrit: 0, frenteCrit: 0, pedras: []};
     const soma = (n, v) => { const m = /^([+-]?[\d.,]+)(%?)$/.exec(String(v).trim()); if (!m) return; const c = CAMPO[n + m[2]]; if (c) f[c] += Math.abs(parseFloat(m[1].replace(/,/g, ''))) };
     const texto = t => { for (const m of t.matchAll(/([A-Z][A-Za-z -]*?) ([+-][\d.,]+%?)/g)) soma(m[1].trim(), m[2]) };
     for (const i of D.itens) {
@@ -76,7 +76,7 @@ const DPS = (() => {
       const vale = cs => Math.max(m * (fixo + coef / 100 * (f.flat * arma * atk + (seco ? 0 : f.pveAtk + (opc.alvo == 'boneco' ? 0 : f.bossAtk) + cs * f.costasAtk))) - Math.max(0, A.def - f.pen / 10), m * (fixo + coef / 100 * f.flat) * PISO);
       const costas = COSTAS + (f.costas + rsC * (swift && est('Swift Contract', 10) ? 1.5 : 1)) / 100, golpe = pct => pct * vale(1) * costas * atras + (1 - pct) * vale(0);
       const rating = f.crit + exCrit * (clone && est('Illusive Clone', 15) ? 1.5 : 1);
-      const p = certo ? 1 : Math.min(CRITICO.teto, rating * (1 + f.critP / 100) * CRITICO.ponto + critico) + CRITICO.costas * pctCostas;
+      const p = certo ? 1 : Math.min(CRITICO.teto, rating * (1 + f.critP / 100) * CRITICO.ponto + critico) + (CRITICO.costas + CRITICO.lado * (f.costasCrit || 0)) * pctCostas;
       const cd = .5 + (f.cdb + as * (swift && est('Swift Contract', 15) ? 1.5 : 1) + (up('ss') ? 20 : 0) + (clone && est('Illusive Clone', 10) ? 20 : 0)) / 100;
       blood = blood.filter(x => x > t);
       const dob = Math.max(0, Math.min(1, (f.dobro + ih + 2 * blood.length - A.dobro) / 100)), mu = semMulti.includes(nome) ? 0 : multiCerto ? 1 : Math.min(1, (f.multi + MULTI.base + multi) / 100);
@@ -201,7 +201,7 @@ const DPS = (() => {
   function golpes(G, f0, nivel, costas) {
     const f = comBonus(G, f0, nivel), A = ALVOS.chefe, pc = costas ?? G.costas, pf = Math.min(G.frente, 1 - pc), soma = f.flat * (1 + f.arma / 100) * (1 + f.atk / 100) + f.pveAtk + f.bossAtk, corte = Math.max(0, A.def - f.pen / 10);
     const amp = Math.max(.05, 1 + (f.db + f.pve + GRUPO.pve + f.boss) / 100 - A.t), rating = f.crit * (1 + f.critP / 100), cd = .5 + f.cdb / 100;
-    const p = [-1, -.5, 0, .5, 1].reduce((s, k) => s + entre(CURVA.ponto * (rating + k * CURVA.folga - CURVA.base), 0, CURVA.teto), 0) / 5 + CRITICO.costas * pc, dob = 1 + entre((f.dobro - A.dobro) / 100, 0, 1), per = 1 + entre((f.perf + GRUPO.perf) / 100, 0, 1) * .094;
+    const p = [-1, -.5, 0, .5, 1].reduce((s, k) => s + entre(CURVA.ponto * (rating + k * CURVA.folga - CURVA.base), 0, CURVA.teto), 0) / 5 + (CRITICO.costas + CRITICO.lado * (f.costasCrit || 0)) * pc + CRITICO.lado * (f.frenteCrit || 0) * pf, dob = 1 + entre((f.dobro - A.dobro) / 100, 0, 1), per = 1 + entre((f.perf + GRUPO.perf) / 100, 0, 1) * .094;
     const l = {}; for (const [n, q] of Object.entries(G.skills)) {
       const lv = nivel[n] || 0; if (!lv) continue; const fx = noNivel(q.f, lv), c = noNivel(q.c, lv) / 100;
       const vale = x => Math.max(q.m * (fx + c * (soma + x)) - corte, q.m * (fx + c * f.flat) * PISO), v = pc * vale(f.costasAtk) * (COSTAS + f.costas / 100) + pf * vale(f.frenteAtk) * (1 + f.frente / 100) + (1 - pc - pf) * vale(0);

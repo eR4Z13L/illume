@@ -77,6 +77,13 @@ def titulos(nome, servidor):
     return {"usa": [x["id"] for x in sorted(c.get("equippedTitles") or [], key=lambda x: x["slot"]) if x.get("id")], "tem": tem} if tem else None
 
 
+def genus(nome, servidor):
+    """Os quadros do Genus Insight, com as linhas de cada preset: [vaga, cor de 1 a 5, codigo do atributo, valor]."""
+    g = (do_jogo(nome, servidor, "genus") or {}).get("genus") or {}
+    quadros = [{"k": q["key"], "nivel": q["level"], "exp": q.get("exp") or 0, "presets": [[[x["slot"], x["grade"], x["stat"], x["value"]] for x in p if x["grade"]] for p in q["presets"]]} for q in g.get("boards") or [] if q.get("presets")]
+    return {"ativo": g["activePreset"], "quadros": quadros} if quadros and g.get("activePreset") else None
+
+
 def barra(nome, servidor, de):
     c = do_jogo(nome, servidor, "quickSlots")
     if not c:
@@ -217,7 +224,7 @@ def urllib_path(p):
 
 def ler(nome, servidor, classe):
     de, r = nomes(), {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
         except (OSError, ValueError, KeyError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele
