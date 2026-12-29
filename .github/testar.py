@@ -94,7 +94,7 @@ print("lutas por chefe ok")
 # a ficha pelo jogo: desmonta a ficha da demonstracao nos numeros que o medidor grava, e ela tem de voltar igual
 certa = json.loads((pathlib.Path(__file__).resolve().parent.parent / "demo/dados.json").read_text(encoding="utf-8"))["pessoas"][0]["lido"]
 for i in certa["itens"]:
-    i.update(id=100 + i["slot"], maxAmpl=5, fixa=[])  # a foto da demonstracao e de antes destes campos
+    i.update(id=100 + i["slot"], maxAmpl=5, fixa=[i["sub"][-1][0]] if i["slot"] < 3 else [])  # a foto da demonstracao e de antes destes campos
 tabela, codigo = dojogo._tabela(), {n: i for i, n in oficial.nomes()["skills"].items()}
 linha = {n: int(i) for i, n in tabela["linhas"].items()}
 numero_de = lambda n: linha.setdefault(n, 9000 + len(linha))  # um atributo que a tabela nao tem: o Illume aprende comparando
@@ -110,7 +110,7 @@ do_jogo = {"name": "Eu", "serverId": 1, "level": certa["perfil"]["nivel"], "capt
            "stats": {"values": {i: a[1] for i, (n, _) in tabela["atributos"].items() for a in certa["atributos"] if a[0] == n}},
            "daevanion": {"boards": [{"id": 40 + int(k), "nodes": [x["id"] for x in nos if x["o"]]} for k, nos in certa["dae"].items()]}, "daevanionPoints": {"accounts": [{"id": 1, "value": 416}, {"id": 3, "value": 84}, {"id": 5, "value": 0}]},
            "skillLevels": [{"id": int(codigo[s["n"]]), "level": s["v"]} for s in certa["skills"] if s["v"]],
-           "equipment": {"items": [{"id": i["id"], "slot": i["slot"], "enchant": i["mais"] + i["ampl"], "theostone": 1000 + i["slot"] if i["god"] else 0, "skills": skills_de(i), "extraSkills": [],
+           "equipment": {"items": [{"id": i["id"], "slot": i["slot"], "enchant": 0 if i["slot"] == 1 else i["mais"] + i["ampl"], "itemLevel": 100, "theostone": 1000 + i["slot"] if i["god"] else 0, "skills": skills_de(i), "extraSkills": [],
                                     "stones": [pedra(m) for m in i["mg"]],
                                     "lines": [em_numero(*s) for s in i["sub"] if s[0] not in i["fixa"]], "extraLines": [em_numero(*s) for s in i["sub"] if s[0] in i["fixa"]]} for i in certa["itens"] if i["slot"] < 40]},
            "arcanas": [{"id": i["id"], "slot": i["slot"], "where": "equipped", "enchant": i["mais"], "skills": skills_de(i)} for i in certa["itens"] if i["slot"] > 40]}
@@ -129,6 +129,9 @@ with tempfile.TemporaryDirectory() as t:
         for i in certa["itens"]:
             assert por(d["itens"])[i["slot"]] == i, {k: (v, por(d["itens"])[i["slot"]].get(k)) for k, v in i.items() if v != por(d["itens"])[i["slot"]].get(k)}
         assert (d["perfil"], d["dae"], d["skills"]) == (certa["perfil"], certa["dae"], certa["skills"]) and sorted(d["atributos"]) == sorted(certa["atributos"]) and d["cristais"] == {"": 416, "6": 84}
+    arma = do_jogo["equipment"]["items"][0]; assert arma["slot"] == 1 and arma["enchant"] == 0  # o medidor grava a arma sem o +N: vale o do site enquanto o item level dela for o mesmo
+    arma["itemLevel"] = 101; grava(); d = servidor.personagem(eu); assert d["faltam"] == [1] and len(pedidos) == 2 and por(d["itens"])[1]["mais"] == por(certa["itens"])[1]["mais"]  # mudou: pergunta ao site
+    arma["itemLevel"] = 100; grava(); assert servidor.personagem(eu)["faltam"] == [] and len(pedidos) == 2
     do_jogo["combatPower"]["value"] += 500; peca = do_jogo["equipment"]["items"][0]; peca["id"] = 1; grava()  # uma peca que ninguem viu, com o site bloqueado: fica a antiga, e o resto anda
     d = servidor.personagem(eu); assert d["perfil"]["cp"] == certa["perfil"]["cp"] + 500 and d["faltam"] == [peca["slot"]] and por(d["itens"])[peca["slot"]] == por(certa["itens"])[peca["slot"]]
     do_jogo["equipment"] = {"items": [{}]}; grava(); servidor.oficial.atual = lambda *a: (certa, 0)  # um formato que o Illume nao conhece: volta para a pagina oficial

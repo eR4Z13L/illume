@@ -52,6 +52,27 @@ def _valor(nome, v, pct):
     return f"{int(v / 10 + .5) / 10:g}%" if nome in pct else str(v)
 
 
+def _bate(linha, texto):
+    return texto == (f"{int(linha['value'] / 10 + .5) / 10:g}%" if "%" in texto else str(linha["value"]))
+
+
+def _nivel(x, i):
+    """O +N da peca, com a amplificacao. O medidor ainda grava a arma com 0: ai vale o da pagina oficial, se for a mesma peca."""
+    return x["enchant"] or (i["mais"] + i["ampl"] if i and i["id"] == x["id"] else 0)
+
+
+def _item_level(c, sites, antes, tudo):
+    """O item level de cada peca que chegou sem o +N. Enquanto ele for o mesmo, o +N do site continua valendo.
+    Mudou e o site ainda mostra o +N antigo: guarda o anterior, para perguntar de novo quando a pessoa apertar Atualizar."""
+    r, velhas = {}, {i["slot"]: i for i in (antes or {"d": {"itens": []}})["d"]["itens"]}
+    for x in c["equipment"]["items"]:
+        i, v, s = sites.get(x["slot"]), velhas.get(x["slot"]), str(x["slot"])
+        if not x["enchant"] and i and i["id"] == x["id"]:
+            parado = not tudo and s in (antes or {}).get("il", {}) and v and (v["id"], _nivel(x, v)) == (i["id"], _nivel(x, i))
+            r[s] = antes["il"][s] if parado else x.get("itemLevel")
+    return r
+
+
 def pecas(c):
     """As pecas e as Arcanas equipadas, na mesma forma."""
     cartas = [{"id": x["id"], "slot": x["slot"], "enchant": x["enchant"], "skills": x["skills"]} for x in c.get("arcanas") or [] if x["where"] == "equipped"]
@@ -66,25 +87,24 @@ def aprender(g, itens, c, t):
         fixo.update({k: i[k] for k in FIXO})
         fixo["base"][str(i["mais"] + i["ampl"])] = i["base"]
         x = jogo.get((i["slot"], i["id"]))
-        if not x or x["enchant"] != i["mais"] + i["ampl"]:
+        sorteio, linhas = [s for s in i["sub"] if s[0] not in i["fixa"]], (x or {}).get("lines") or []
+        if not x or _nivel(x, i) != i["mais"] + i["ampl"] or not x["enchant"] and i["mais"] and not (len(sorteio) == len(linhas) > 0 and all(_bate(l, s[1]) for l, s in zip(linhas, sorteio))):
             continue
         if x.get("theostone"):
             g["teos"][str(x["theostone"])] = [i["god"], i["godInfo"]]
-        sorteio, linhas = [s for s in i["sub"] if s[0] not in i["fixa"]], x.get("lines") or []
         if not linhas:
             fixo["sub"] = i["sub"]
-        nomes = {**t["linhas"], **g["linhas"]}
-        if len(sorteio) == len(linhas) and all(nomes.get(str(l["stat"]), s[0]) == s[0] for l, s in zip(linhas, sorteio)):
-            for l, (n, v) in zip(linhas, sorteio):
-                if v == (f"{int(l['value'] / 10 + .5) / 10:g}%" if "%" in v else str(l["value"])):
-                    g["linhas"][str(l["stat"])] = n
+        for l_, s_ in ((linhas, sorteio), (x.get("extraLines") or [], [s for s in i["sub"] if s[0] in i["fixa"]])):
+            nomes = {**t["linhas"], **g["linhas"]}
+            if len(s_) == len(l_) and all(nomes.get(str(l["stat"]), s[0]) == s[0] for l, s in zip(l_, s_)):
+                g["linhas"].update({str(l["stat"]): s[0] for l, s in zip(l_, s_) if _bate(l, s[1])})
         nomes, pedras = {**t["linhas"], **g["linhas"]}, x.get("stones") or []
         if len(pedras) == len(i["mg"]) and all(GRAU.get(p["grade"]) == m[3] and nomes.get(str(p["stat"]), m[0]) == m[0] for p, m in zip(pedras, i["mg"])):
             for p, m in zip(pedras, i["mg"]):
                 g["pedras"][f"{p['item']}:{p['stat']}:{p['grade']}"] = m
 
 
-def montar(base, c, g, t):
+def montar(base, c, g, t, il):
     """A ficha, e as pecas de que ainda falta saber alguma coisa. Peca desconhecida: fica a que estava na vaga."""
     de, desenho = oficial.nomes()["skills"], {s["n"]: s["i"] for s in base["skills"]}
     nomes, antes, faltam, itens = {**t["linhas"], **g["linhas"]}, {i["slot"]: i for i in base["itens"]}, [], []
@@ -100,13 +120,14 @@ def montar(base, c, g, t):
             if x["slot"] in antes:
                 itens.append(antes[x["slot"]])
             continue
-        base_ = fixo["base"].get(str(x["enchant"]))
-        if not base_:  # a peca e conhecida, mas nao neste nivel: vale o mais perto ate o site responder
+        n = _nivel(x, antes.get(x["slot"]))
+        base_ = fixo["base"].get(str(n))
+        if not base_ or n != x["enchant"] and il.get(str(x["slot"])) != x.get("itemLevel"):  # a peca e conhecida, mas nao neste nivel: vale o mais perto ate o site responder
             faltam.append(x["slot"])
-            base_ = fixo["base"][min(fixo["base"], key=lambda n: abs(int(n) - x["enchant"]))]
-        mais = min(x["enchant"], fixo["max"] or x["enchant"])
+            base_ = base_ or fixo["base"][min(fixo["base"], key=lambda k: abs(int(k) - n))]
+        mais = min(n, fixo["max"] or n)
         linha = lambda l: [nomes[str(l["stat"])], _valor(nomes[str(l["stat"])], l["value"], t["pct"])]
-        itens.append({"slot": x["slot"], "id": x["id"], **{k: fixo[k] for k in FIXO}, "mais": mais, "ampl": x["enchant"] - mais, "base": base_,
+        itens.append({"slot": x["slot"], "id": x["id"], **{k: fixo[k] for k in FIXO}, "mais": mais, "ampl": n - mais, "base": base_,
                       "sub": [linha(l) for l in linhas + extras] or fixo.get("sub") or [], "fixa": [nomes[str(l["stat"])] for l in extras],
                       "mg": pedras, "god": teo[0], "godInfo": teo[1], "skills": [skill(s) for s in todas]})
     nivel = {de[str(s["id"])]: s["level"] for s in c["skillLevels"] if str(s["id"]) in de}
@@ -135,9 +156,9 @@ def ler(char, servidor, regiao, nome, tudo=False):
     with _trava:
         t, g = _tabela(), _guardado()
         minha, d, faltam = g["fichas"].get(char), None, None
-        cara = json.dumps([[x["slot"], x["id"], x["enchant"]] for x in pecas(c)])
+        cara = json.dumps([[x["slot"], x["id"], x["enchant"] or f"item level {x.get('itemLevel')}"] for x in pecas(c)])
         if minha:
-            d, faltam = montar(minha["d"], c, g, t)
+            d, faltam = montar(minha["d"], c, g, t, minha.get("il", {}))
         if not minha or faltam and (tudo or minha["cara"] != cara):
             try:
                 lido, _ = oficial.atual(char, servidor, regiao, bool(minha))
@@ -146,7 +167,8 @@ def ler(char, servidor, regiao, nome, tudo=False):
                     raise
             else:
                 aprender(g, lido["itens"], c, t)
-                g["fichas"][char] = {"d": lido, "cara": cara}
+                il = _item_level(c, {i["slot"]: i for i in lido["itens"]}, minha, tudo)
+                g["fichas"][char] = {"d": lido, "cara": cara, "il": il}
                 _guardar(g)
-                d, faltam = montar(lido, c, g, t)
+                d, faltam = montar(lido, c, g, t, il)
     return {**d, "fonte": "jogo", "faltam": faltam}, max(0, time.time() - quando(c))
