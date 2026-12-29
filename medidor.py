@@ -54,7 +54,7 @@ def arcanas(nome, servidor, de):
               "deus": {DEUS[s["id"]]: s["value"] for s in x["stats"] if s["id"] in DEUS},
               "skills": [{"n": de[s["id"]], "v": s["level"]} for s in x["skills"] if s["id"] in de]}
              for x in c["arcanas"] if 810100000 <= x["id"] < 810700000]
-    return {"lista": lista, "quando": c.get("capturedUtc")} if lista else None
+    return {"lista": lista, "quando": lida_em(c, "arcanas")} if lista else None
 
 
 # no pacote, o jogo conta cada tipo de peca a parte: quadro a partir de 1, estatua de 1000 e colosso de 5000
@@ -84,6 +84,11 @@ def genus(nome, servidor):
     return {"ativo": g["activePreset"], "quadros": quadros} if quadros and g.get("activePreset") else None
 
 
+def lida_em(c, *partes):
+    """A hora em que estas partes chegaram do jogo; com mais de uma, a mais antiga. A geral muda com qualquer parte da ficha, e so o medidor novo grava a de cada uma."""
+    return min((c.get(p + "CapturedUtc") or c.get("capturedUtc") or "" for p in partes if c.get(p)), default="") or None
+
+
 def barra(nome, servidor, de):
     c = do_jogo(nome, servidor, "quickSlots")
     if not c:
@@ -101,7 +106,7 @@ def barra(nome, servidor, de):
     if gatilho and not teclas[-1]:  # a macro fica no botao direito, e a coluna dele perde a tecla propria
         teclas[-1] = gatilho
     return {"barra": b, "fora": fora, "teclas": teclas, "gatilho": gatilho, "fila": bool(macro.get("skillQueue")),
-            "macro": [{"c": COLUNAS.index(m["slot"]), "ms": m.get("delayMs") or 0} for m in macro.get("slots") or [] if m["slot"] in COLUNAS], "quando": c.get("capturedUtc")}
+            "macro": [{"c": COLUNAS.index(m["slot"]), "ms": m.get("delayMs") or 0} for m in macro.get("slots") or [] if m["slot"] in COLUNAS], "quando": lida_em(c, "quickSlots", "macro")}
 
 
 def lutas(nome, classe, de):

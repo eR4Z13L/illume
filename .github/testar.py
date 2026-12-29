@@ -77,6 +77,13 @@ nomes_gen = {x[1] for l in gen["listas"] for x in l}
 assert set(gen["ids"].values()) <= nomes_gen and set(gen["pct"]) <= nomes_gen and len(set(gen["ids"].values())) == len(gen["ids"])
 do_jogo, medidor.do_jogo = medidor.do_jogo, lambda *a: {"genus": {"activePreset": 1, "boards": [{"key": 3, "name": "Fera", "level": 10, "exp": 0, "presets": [[{"slot": 4, "grade": 5, "stat": 485, "value": 260}, {"slot": 5, "grade": 0, "stat": 0, "value": 0}], []]}, {"key": 4, "level": 1, "presets": []}]}}
 assert medidor.genus("x", 1) == {"ativo": 1, "quadros": [{"k": 3, "nivel": 10, "exp": 0, "presets": [[[4, 5, 485, 260]], []]}]}
+carta = {"id": 810130001, "enchant": 5, "enchantExp": 10, "level": 1, "where": "bag", "stats": [{"id": 7, "value": 3}], "skills": []}
+for hora, certa in (({}, "geral"), ({"arcanasCapturedUtc": None}, "geral"), ({"arcanasCapturedUtc": "da lista"}, "da lista")):  # a hora da lista e a dela, nao a da ultima mudanca em qualquer parte
+    medidor.do_jogo = lambda *a: {"arcanas": [carta], "capturedUtc": "geral", **hora}
+    r = medidor.arcanas("x", 1, {}); assert r["quando"] == certa and r["lista"][0]["slot"] == 41 and r["lista"][0]["conj"] == "Vigor", r
+for horas, certa in (({}, "5"), ({"quickSlotsCapturedUtc": "3"}, "3"), ({"quickSlotsCapturedUtc": "3", "macroCapturedUtc": "2"}, "2"), ({"quickSlotsCapturedUtc": "3", "macroCapturedUtc": "2", "macro": None}, "3")):  # a barra e a macro: vale a mais antiga das que existem
+    medidor.do_jogo = lambda *a: {"quickSlots": [{"slot": medidor.COLUNAS[0], "stack": [1]}], "macro": {"slots": [], "keys": []}, "capturedUtc": "5", **horas}
+    r = medidor.barra("x", 1, {1: "Heart Gore"}); assert r["quando"] == certa and r["barra"] == {"0-0": "Heart Gore"}, r
 medidor.do_jogo = lambda *a: {"genus": {"boards": []}}; assert medidor.genus("x", 1) is None
 medidor.do_jogo = lambda *a: None; assert medidor.genus("x", 1) is None
 medidor.do_jogo = do_jogo
@@ -351,12 +358,23 @@ onload = async () => {
   j.eval("ACOES.genSel('6'); desenhar()"); gen(quantos('.gen-runa.fechada') == 6, 'nivel 3 tem de ter seis vagas fechadas'); gen(j.document.querySelectorAll('.gen-plano li').length == 2, 'plano curto');
   gen(j.eval("missoes().L.some(x => x.id.startsWith('gen:'))"), 'nao virou missao');
   j.eval("medidor.r = {...medidor.r, genus: null}; desenhar()"); gen(!quantos('.gen-tenho') && quantos('.gen-tipo') == 5 && quantos('.gen-melhor img') > 3, 'sem o medidor faltou a lista');
-  // cada um dos sete tabuleiros, em cada foco e nos dois jeitos de mostrar: os tres ultimos tem conta propria
+  // os eventos: um cartao com desenho para cada um, e no menu os que estao para comecar
+  const ev = (certo, o) => { if (!certo) ruins.push('eventos: ' + o) }, vez = (id, ...q) => { const r = j.eval(`proximaVez(EVENTOS.find(e => e.id == '${id}'), ${Date.UTC(2026, 11, ...q)})`); return [r.t, r.fecha].map(t => t ? new Date(t).toISOString().slice(8, 16) : '').join(' ') };
+  j.eval("irPara('Início'); desenhar()"); ev(quantos('#hoje li') == j.eval('EVENTOS.length') && quantos('#hoje li img') == 8, 'faltou cartao'); ev(quantos('#logo .ev-logo') && quantos('#logo img'), 'nada no menu');
+  await Promise.all([...j.document.querySelectorAll('#hoje img')].map(i => i.decode().catch(() => ev(false, 'sem desenho: ' + i.src))));
+  ev(vez('shugo', 30, 1, 2) == '30T01:00 30T01:03' && vez('shugo', 30, 1, 3) == '30T02:00 ' && vez('fenda', 29, 22, 11) == '30T00:00 ' && vez('kaira', 29, 22, 11) == '30T01:00 ' && vez('arena', 30, 3) == '30T02:00 30T05:00' && vez('nahma', 29, 22) == '01T12:00 ', 'hora errada');
+  j.eval("irPara('Mapa'); ACOES.verHoje()"); ev(j.eval('aba') == 'Início', 'o menu nao abriu o Inicio');
+  // cada um dos sete tabuleiros, em cada foco e com cada camada (os da pessoa, os da meta, os dois): os tres ultimos tem conta propria
   const dae = j.eval('Object.keys(D.tabuleiros)'); if (dae.length != 7) ruins.push('tabuleiros: ' + dae);
-  for (const f of ['dano', 'danocp', 'cp']) for (const so of [false, true]) for (const b of dae) {
-    j.eval(`gravar('focoSoul', '${f}'); gravar('soMeta', ${so}); irPara('Daevanion'); tabu = '${b}'; desenhar()`);
+  for (const f of ['dano', 'danocp', 'cp']) for (const so of ['', 'meus', 'meta']) for (const b of dae) {
+    j.eval(`gravar('focoSoul', '${f}'); gravar('verDae', '${so}'); irPara('Daevanion'); tabu = '${b}'; desenhar()`);
     if (!j.document.querySelector('.dae-corpo') || /undefined|NaN/.test(j.document.querySelector('#tela').innerText)) ruins.push(`tabuleiro ${b}, foco ${f}: nao abriu`);
+    const n = s => quantos('.tabuleiro .no.' + s), tem = j.eval(`D.dae['${b}'].filter(x => x.o && x.t != 'Start').length`), pronta = j.eval(`mudancas('${b}')`);
+    if (so == 'meus' && (n('on:not(.ini)') != tem || n('add') + n('rem') + n('alvo')) || so == 'meta' && (n('add') + n('rem') || pronta && n('alvo') != tem + pronta.abre.length - pronta.fecha.length) || !so && pronta && (n('add') != pronta.abre.length || n('rem') != pronta.fecha.length)) ruins.push(`tabuleiro ${b}, foco ${f}: camada "${so}" errada`);
   }
+  // desligar um dos dois botoes deixa o outro; desligar o que sobrou troca de lado, e os dois nunca somem
+  const apertar = v => { j.document.querySelector(`.ver-dae [data-v=${v}]`).click(); return [...j.document.querySelectorAll('.ver-dae .sel')].map(b => b.dataset.v).join('+') };
+  j.eval("gravar('verDae', ''); desenhar()"); const passos = ['meus', 'meta', 'meta', 'meta', 'meus'].map(apertar).join(' '); if (passos != 'meta meus meus+meta meus meta') ruins.push('botoes do tabuleiro: ' + passos); j.eval("gravar('verDae', '')");
   // a primeira leitura pode falhar com o site oficial fora do ar: sem ficha, o plano nao pode dar erro, senao a pagina fica presa em "lendo"
   const semFicha = await j.eval("(async () => { const f = D; D = null; try { const p = pedirPlano(); D = f; await p; return '' } catch (e) { return String(e) } finally { D = f; pedirPlano() } })()"); if (semFicha) ruins.push('sem ficha: ' + semFicha);
   document.querySelector('pre').textContent = 'FIM ' + abas.length + ' [' + ruins.join(' | ') + ']';

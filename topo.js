@@ -90,7 +90,7 @@ function contarNovidades(manual, mudou) {
 const GRUPOS = [['', ['Início', 'Objetivos', 'Mapa']], ['Evolução', ['Personagem', 'Equipamento', 'Arcanas', 'Skills', 'Daevanion', 'Pantheon', 'Títulos', 'Genus']], ['Combate', ['Calculadora', 'Lutas']], ['Comparar', ['Builds', 'Classes']]], NOME_ABA = {Personagem: 'Visão geral', Genus: 'Genus Insight', Classes: 'Outras classes'};
 const NO_CELULAR = ['Início', 'Objetivos', 'Equipamento', 'Mapa', 'Builds']; // as quatro primeiras que existirem
 const itemMenu = t => bt('aba', t, `${icone(t)}<span>${NOME_ABA[t] || t}</span>`);
-const telaAbas = () => GRUPOS.map(([g, l]) => [g == 'Evolução' && visita() ? 'Perfil aberto' : g, l.filter(t => abasVisiveis().includes(t))]).filter(x => x[1].length).map(([g, l]) => `<div class="grupo" role="group" aria-label="${g || 'Principal'}">${g ? `<small>${g}</small>` : ''}${l.map(itemMenu).join('')}</div>`).join('');
+const telaAbas = () => GRUPOS.map(([g, l]) => [g == 'Evolução' && visita() ? 'Perfil aberto' : g, l.filter(t => abasVisiveis().includes(t))]).filter(x => x[1].length).map(([g, l]) => `<div class="grupo" role="group" aria-label="${g || 'Principal'}">${g ? `<small>${g}</small>` : ''}${l.map(t => itemMenu(t) + (t == 'Mapa' ? LOGO : '')).join('')}</div>`).join('');
 const telaBaixo = () => NO_CELULAR.filter(t => abasVisiveis().includes(t)).slice(0, 4).map(itemMenu).join('') + bt('gaveta', '', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span>', '', 'aria-controls="lado" aria-expanded="false"');
 /* a página aberta é marcada sem refazer o menu: o foco do teclado e o rolar da lista continuam onde estavam */
 function marcarAba() {
@@ -102,7 +102,7 @@ const ACOES_MENU = {
   menuFino: () => { const l = $('lado'); gravar('menu', document.documentElement.classList.toggle('menu-fino') ? 'fino' : 'aberto'); l.classList.add('agora'); for (const e of ['mouseleave', 'focusout']) l.addEventListener(e, () => l.classList.remove('agora'), {once: true}); marcarAba(); return false }, // recolhe na hora, mesmo com o mouse em cima
   gaveta: () => { gaveta(!document.body.classList.contains('gaveta')); return false },
 };
-document.addEventListener('click', e => { if (document.body.classList.contains('gaveta') && (!e.target.closest('#lado,#baixo') || e.target.closest('[data-a=aba]'))) gaveta(false) }, true);
+document.addEventListener('click', e => { if (document.body.classList.contains('gaveta') && (!e.target.closest('#lado,#baixo') || e.target.closest('[data-a=aba],.ev-logo'))) gaveta(false) }, true);
 document.addEventListener('keydown', e => { if (e.key == 'Escape') gaveta(false) });
 
 /* ---------- a barra do alto: quem está aberto, a meta e a leitura ---------- */

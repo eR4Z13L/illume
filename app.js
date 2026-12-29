@@ -662,28 +662,28 @@ function fontes() {
 }
 
 function telaDaevanion() {
-  const F = focoCp(), nos = D.dae[tabu] || [], nomes = D.tabuleiros || {}, comum = tabu <= 4, todos = trocasDae(), T = comum ? todos : trocaPropria(tabu) || {}, temMeta = !semComparar(), so = temMeta && !!ler('soMeta', false), // so: esconde os nós da pessoa e mostra só os da meta, em todos os tabuleiros
-    m = mudancas(tabu), abertos = l => l.filter(x => x.o && x.t != 'Start'), cpNo = x => { const r = faixaCp() && x.t != 'Start' ? cpDosNos([x]) : null; return !r ? '' : r.fora.length && !r.v ? semMedida(x) ? ' · CP não medido' : ' · não mexe no CP' : ` · ${cpSolto(r.v)}` };
+  const F = focoCp(), nos = D.dae[tabu] || [], nomes = D.tabuleiros || {}, comum = tabu <= 4, todos = trocasDae(), T = comum ? todos : trocaPropria(tabu) || {}, compara = !semComparar(), ver = compara ? ler('verDae', '') : 'meus', temMeta = ver != 'meus', so = ver == 'meta', // ver: a camada que ficou sozinha (os nós da pessoa ou os da meta); vazio, as duas, uma por cima da outra
+    m = temMeta ? mudancas(tabu) : null, abertos = l => l.filter(x => x.o && x.t != 'Start'), cpNo = x => { const r = faixaCp() && x.t != 'Start' ? cpDosNos([x]) : null; return !r ? '' : r.fora.length && !r.v ? semMedida(x) ? ' · CP não medido' : ' · não mexe no CP' : ` · ${cpSolto(r.v)}` };
   const livre = temMeta && comum ? daeLivre() : undefined;
   const mudam = b => { const t = b > 4 ? mudancas(b) : todos.l.find(t => t.b == b), n = t ? t.fecha.length + t.abre.length : 0; return n ? ` <small class="a-mudar">${n} a mudar</small>` : '' };
   let h = '<p class="fila">' + Object.entries(nomes).map(([b, n]) => bt('tabu', b, esc(n) + (F == 'cp' ? ` <small>${num(arredonda(cpDosNos(abertos(D.dae[b] || [])).v))}</small>` : '') + mudam(b), 'op ' + (b == tabu ? 'sel' : ''))).join('') + '</p>'; if (!nos.length) return h + '<p>Tabuleiro sem dados.</p>';
-  const abrir = new Set(m ? m.abre.map(x => x.id) : []), tirar = new Set(m ? m.fecha.map(x => x.id) : []), naMeta = x => abrir.has(x.id) || x.o && !tirar.has(x.id), aceso = so ? naMeta : x => x.o;
-  /* uma cor para cada situação, a mesma no tabuleiro, na legenda e no texto: verde (a pessoa tem e a meta também), amarelo (falta abrir), vermelho (tem e a meta não) e apagado */
-  const estado = x => x.t == 'Start' ? '' : abrir.has(x.id) ? 'add' : tirar.has(x.id) ? so ? 'fora' : 'rem' : x.o ? '' : 'fora', quantosNos = l => `${l.length} ${l.length > 1 ? 'nós' : 'nó'}`;
-  const sou = visita() ? esc(D.perfil.nome) : 'você', diz = {'': m ? `${sou} tem, e a meta também` : 'aberto', add: `a meta tem e ${sou} não: falta abrir`, rem: `${sou} tem e a meta não: tire`, fora: m ? `nem ${sou} nem a meta usam` : 'fechado'};
-  const legenda = [['on', m ? `${sou} e a meta têm` : 'aberto', abertos(nos).length - tirar.size], ...(m ? [['add', 'falta abrir', abrir.size], ...(so ? [] : [['rem', 'tirar: a meta não tem', tirar.size]])] : []), ['fora', m ? 'ninguém usa' : 'fechado']];
+  const abrir = new Set(m ? m.abre.map(x => x.id) : []), tirar = new Set(m ? m.fecha.map(x => x.id) : []), naMeta = x => !!m && (abrir.has(x.id) || x.o && !tirar.has(x.id)), aceso = so ? naMeta : x => x.o;
+  /* uma cor para cada situação, a mesma no tabuleiro, na legenda e no texto. Uma camada só: verde (os da pessoa) ou dourado (os da meta). As duas: verde (a pessoa tem e a meta também), amarelo (falta abrir), vermelho (tem e a meta não) e apagado */
+  const estado = x => x.t == 'Start' ? '' : so ? naMeta(x) ? 'alvo' : 'fora' : abrir.has(x.id) ? 'add' : tirar.has(x.id) ? 'rem' : x.o ? '' : 'fora', quantosNos = l => `${l.length} ${l.length > 1 ? 'nós' : 'nó'}`;
+  const sou = visita() ? esc(D.perfil.nome) : 'você', diz = {'': m ? `${sou} tem, e a meta também` : 'aberto', add: `a meta tem e ${sou} não: falta abrir`, rem: `${sou} tem e a meta não: tire`, alvo: 'a meta usa', fora: so ? 'a meta não usa' : m ? `nem ${sou} nem a meta usam` : 'fechado'};
+  const legenda = so ? m ? [['alvo', 'a meta usa', nos.filter(x => x.t != 'Start' && naMeta(x)).length], ['fora', 'a meta não usa']] : [] : [['on', m ? `${sou} e a meta têm` : 'aberto', abertos(nos).length - tirar.size], ...(m ? [['add', 'falta abrir', abrir.size], ['rem', 'tirar: a meta não tem', tirar.size]] : []), ['fora', m ? 'ninguém usa' : 'fechado']];
   const procura = !m && temMeta && (comum ? F == 'cp' || livre === null || !plano : cristaisEm(tabu).total > 0); // a conta ainda está rodando
-  const fazer = !m ? procura ? erroPlano && comum ? contaFalhou() : `<span role="status">${F == 'cp' ? 'Procurando a montagem que mais soma Combat Power…' : `Procurando a melhor montagem com os seus ${num(comum ? cristais().total : cristaisEm(tabu).total)} cristais. Leva alguns segundos…`}</span>` : '' : !abrir.size && !tirar.size ? '<b class="bom">✔ Nada para mudar neste tabuleiro.</b>'
+  const fazer = !m ? procura ? erroPlano && comum ? contaFalhou() : `<span role="status">${F == 'cp' ? 'Procurando a montagem que mais soma Combat Power…' : `Procurando a melhor montagem com os seus ${num(comum ? cristais().total : cristaisEm(tabu).total)} cristais. Leva alguns segundos…`}</span>` : '' : so ? '' : !abrir.size && !tirar.size ? '<b class="bom">✔ Nada para mudar neste tabuleiro.</b>'
     : `${tirar.size ? `<span><b class="tira-no">Tire ${quantosNos(m.fecha)}:</b> ${esc(resumoNos(m.fecha))}</span>` : ''}${abrir.size ? `<span><b class="abre-no">Abra ${quantosNos(m.abre)}:</b> ${esc(resumoNos(m.abre))}</span>` : ''}`;
   const custo = l => soma(l.map(x => CUSTO_NO[x.g] || 0)), semCristal = comum && m && !so && abrir.size ? custo(m.abre) - custo(m.fecha) - cristais().livres : 0, tiraDe = semCristal > 0 ? todos.l.filter(t => t.b != tabu && custo(t.fecha) > custo(t.abre)).map(t => esc(nomes[t.b])) : [];
-  h += `<div class="dae-corpo"><div class="painel">${temMeta ? `<p class="so-meta"><span class="troca" role="group" aria-label="O que mostrar no tabuleiro">${[['', 'Os meus e a meta'], ['1', 'Só a meta']].map(([v, n]) => bt('soMeta', v, n, !!v == so ? 'sel' : '', `aria-pressed="${!!v == so}"`)).join('')}</span></p>` : ''}${fazer ? `<p class="fazer-dae">${fazer}${tiraDe.length ? `<small>Os cristais vêm de ${tiraDe.join(' e ')}: tire os nós de lá primeiro.</small>` : ''}${T.perde ? `<small class="perde-dae">Mudar ${comum ? 'os quatro tabuleiros' : 'este tabuleiro'} assim baixaria o Combat Power em ${num(Math.abs(arredonda(comum ? T.cp : T.cp.v)))}. Com esta meta, isso fica fora dos Objetivos.</small>` : ''}</p>` : ''}<p class="legenda-dae">${legenda.map(([c, t, n]) => `<span><i class="no ${c}"></i>${t}${n == null ? '' : ` <b>${n}</b>`}</span>`).join('')}</p>
+  h += `<div class="dae-corpo"><div class="painel">${compara ? `<p class="ver-dae" role="group" aria-label="O que mostrar no tabuleiro">${[['meus', visita() ? 'Os de ' + sou : 'Os meus'], ['meta', 'A meta']].map(([v, n]) => bt('verDae', v, n, `${v} ${!ver || ver == v ? 'sel' : ''}`, `aria-pressed="${!ver || ver == v}"`)).join('')}</p>` : ''}${fazer ? `<p class="fazer-dae">${fazer}${tiraDe.length ? `<small>Os cristais vêm de ${tiraDe.join(' e ')}: tire os nós de lá primeiro.</small>` : ''}${T.perde ? `<small class="perde-dae">Mudar ${comum ? 'os quatro tabuleiros' : 'este tabuleiro'} assim baixaria o Combat Power em ${num(Math.abs(arredonda(comum ? T.cp : T.cp.v)))}. Com esta meta, isso fica fora dos Objetivos.</small>` : ''}</p>` : ''}<p class="legenda-dae">${legenda.map(([c, t, n]) => `<span><i class="no ${c}"></i>${t}${n == null ? '' : ` <b>${n}</b>`}</span>`).join('')}</p>
     ${grade(nos, {cl: classe(), aberto: aceso, marca: estado, dica: x => (x.ef.join(', ') || x.nome) + cpNo(x) + (x.t == 'Start' ? '' : ' · ' + diz[estado(x)])})}`;
   const x = nos.find(y => y.id == no);
   h += `<p style="text-align:center">${x ? `<b>${esc(x.ef.join(', ') || x.nome)}</b>${cpNo(x)}${x.t == 'Start' ? '' : ' · ' + diz[estado(x)]}` : '<small>Clique num nó para ver o que ele dá.</small>'}</p>`;
   if (B) h += campoCristais(comum ? 0 : tabu) + `<p style="text-align:center">${bt('verTabuleiro', doPadrao() ? 'padrao' : B.id, `Ver este tabuleiro em ${esc(doPadrao() ? 'Padrão de ' + classe() : B.nome)}`, 'mini fraco')}</p>`;
-  if (faixaCp()) { const r = tiraSem(cpDosNos(so ? nos.filter(x => x.t != 'Start' && naMeta(x)) : abertos(nos))); h += `<p style="text-align:center">${so ? `A meta deste tabuleiro usa ${num(soma(nos.filter(x => x.t != 'Start' && naMeta(x)).map(x => CUSTO_NO[x.g] || 0)))} cristais e soma` : 'Os nós abertos aqui somam'} <b title="${esc(dicaCp(r))}">${cpSolto(r.v)}</b>${r.fora.length ? ` <small title="${esc(r.fora.join(', '))}">fora os que não têm CP medido</small>` : ''}</p>` }
+  if (faixaCp() && (m || !so)) { const r = tiraSem(cpDosNos(so ? nos.filter(x => x.t != 'Start' && naMeta(x)) : abertos(nos))); h += `<p style="text-align:center">${so ? `A meta deste tabuleiro usa ${num(soma(nos.filter(x => x.t != 'Start' && naMeta(x)).map(x => CUSTO_NO[x.g] || 0)))} cristais e soma` : 'Os nós abertos aqui somam'} <b title="${esc(dicaCp(r))}">${cpSolto(r.v)}</b>${r.fora.length ? ` <small title="${esc(r.fora.join(', '))}">fora os que não têm CP medido</small>` : ''}</p>` }
   const aqui = comum && (T.l.find(x => x.b == tabu) || {}).cp, total = comum && T.l.length && faixaCp() ? `<p>Neste tabuleiro: ${seloCp(aqui) || 'nada muda'} <small>·</small> nos quatro: ${seloCp({v: T.cp, fora: [], det: 'Os quatro tabuleiros dividem os cristais'})}</p>${aqui && aqui.v < 0 && T.cp >= 0 ? '<p class="nota">Este perde um pouco de CP, mas faz parte da troca dos quatro tabuleiros, que no total não perde.</p>' : ''}` : '';
-  if (!comum) h += `${m && T.n ? `<p>Com a troca: ${faixaCp() ? seloCp(T.cp) || 'mesmo CP' : ''}${Math.abs(T.dano) >= .05 ? ` <small>·</small> ${pct(T.dano)} de dano` : ''}</p>` : ''}<p class="nota">${PARA_QUE[tabu]} Ele tem cristais próprios: mexer aqui não tira dos outros tabuleiros.${!m && !semComparar() ? cristaisEm(tabu).total ? '' : ' Escreva acima quantos cristais dele você tem, e a montagem aparece.' : ''}${m && T.n && B && !doPadrao() ? ` Em cima, o mais perto de ${esc(B.nome)} com os seus cristais.` : m && T.n && tabu == 6 && F != 'cp' ? ' A sugestão segue o que os melhores da sua classe mais abrem.' : ''}</p>`;
+  if (!comum) h += `${m && T.n ? `<p>Com a troca: ${faixaCp() ? seloCp(T.cp) || 'mesmo CP' : ''}${Math.abs(T.dano) >= .05 ? ` <small>·</small> ${pct(T.dano)} de dano` : ''}</p>` : ''}<p class="nota">${PARA_QUE[tabu]} Ele tem cristais próprios: mexer aqui não tira dos outros tabuleiros.${!m && temMeta ? cristaisEm(tabu).total ? '' : ' Escreva acima quantos cristais dele você tem, e a montagem aparece.' : ''}${m && T.n && B && !doPadrao() ? ` Em cima, o mais perto de ${esc(B.nome)} com os seus cristais.` : m && T.n && tabu == 6 && F != 'cp' ? ' A sugestão segue o que os melhores da sua classe mais abrem.' : ''}</p>`;
   else if (m && m.fecha.length + m.abre.length) h += `${total}<small>Os quatro primeiros tabuleiros dividem os mesmos cristais.${F == 'cp' ? ' A montagem é a que mais soma CP com os cristais que você tem, e o dano pode cair. O que não tem CP medido só sai se o ganho compensar.' : livre ? ` Esta é a montagem que mais rende dano na sua ficha com ${num(cristais().total)} cristais${F == 'danocp' && (ler(guardaLivre(), null) || {}).tinha ? ', sem ficar com menos Combat Power do que você tinha' : ''}. Comece pelo centro: cada nó precisa encostar em um já aberto.` : ''}</small>${T.rende || T.perde ? '' : `<p class="nota">Estas trocas ${doPadrao() ? 'deixam as metas em dia' : `aproximam os tabuleiros de ${esc(B ? B.nome : '')}`}, mas não aumentam o dano. Por isso ficam fora dos Objetivos.</p>`}`;
   return h + `</div><div class="lado-dae">${comum ? '' : rendeNos(tabu)}<div class="painel">${filtroNos(nos, aceso, classe(), so ? 'o que os nós da meta dão' : undefined)}</div></div></div>`;
 }
@@ -713,35 +713,6 @@ function telaHeroi() {
   return `<section class="heroi"><span class="aro">${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}</span><div class="heroi-cp"><h1>${esc(p.nome)}</h1><small>${esc(`${p.classe} nível ${p.nivel}, de ${p.servidor}${p.legiao ? `, legião ${p.legiao}` : ''}`)}</small>
     <p><b class="cp">${p.cp ? num(p.cp) : '—'}</b> <span>Combat Power${desde ? `<small class="${desde > 0 ? 'bom' : ''}">${desde > 0 ? '+' : ''}${num(desde)} desde ${dia(cps[0].d)}</small>` : ''}</span>${p.nivelItem ? `<span class="heroi-item"><b>${num(p.nivelItem)}</b><small>Item level</small></span>` : ''}</p>${trilha}</div><div class="heroi-lado">${novas.length ? `<small>O que mudou por último</small>${novas.map(m => umaMudanca(m)).join('')}${bt('janela', 'historico', 'ver tudo', 'link')}` : ''}${abasVisiveis().includes('Personagem') ? bt('aba', 'Personagem', 'Abrir a Visão geral') : ''}</div></section>`;
 }
-
-/* ---------- os horários do jogo ---------- */
-/* em minutos do dia no horário universal: a hora certa de cada pessoa sai do relógio do computador dela. A NC não publica esta tabela; ela vem dos guias (metabot de 23/12/2026 e timesaver de 01/12/2026) e, segundo o metabot, vale igual em todas as regiões.
-   cada: repete a cada tantos minutos; dias: 0 é domingo. Os Spacetime Rifts ficaram de fora porque os guias discordam da hora */
-const TODO_DIA = [0, 1, 2, 3, 4, 5, 6], VIRADAS = {dia: {dias: TODO_DIA, horas: [420]}, semana: {dias: [3], horas: [420]}};
-const EVENTOS = [
-  {nome: 'Shugo Festival', cada: 60, de: 0, diz: 'Toda hora cheia'}, {nome: 'Dimensional Invasion', cada: 60, de: 30, diz: 'Toda meia hora'},
-  {nome: 'Watcher Kaira', cada: 180, de: 60, diz: 'A cada 3 horas'}, {nome: 'Argo, the Spirit King', cada: 720, de: 90, diz: 'Duas vezes por dia'},
-  {nome: 'Arena of Tactics', dias: TODO_DIA, horas: [120, 600], dura: [180, 120], diz: 'Abre duas vezes por dia'},
-  {nome: 'Artifact Siege', dias: [4, 6], horas: [720], diz: 'Quinta e sábado; os chefes vêm meia hora depois'}, {nome: 'Guardian Lord Nahma', dias: [0, 5], horas: [720], diz: 'Sexta e domingo'},
-];
-const MINUTO = 60000, DIA = 1440 * MINUTO;
-/* quando começa a próxima vez. Se está aberto agora, volta também a hora em que fecha */
-function proximaVez(e, agora) {
-  if (e.cada) { const c = e.cada * MINUTO, de = e.de * MINUTO; return {t: (Math.floor((agora - de) / c) + 1) * c + de} }
-  const hoje = Math.floor(agora / DIA) * DIA, l = [];
-  for (let d = -1; d <= 7; d++) if (e.dias.includes(new Date(hoje + d * DIA).getUTCDay())) e.horas.forEach((h, i) => l.push([hoje + d * DIA + h * MINUTO, (e.dura || [])[i] || 0]));
-  const aberto = l.find(([t, dura]) => t <= agora && agora < t + dura * MINUTO); return aberto ? {t: aberto[0], fecha: aberto[0] + aberto[1] * MINUTO} : {t: l.find(([t]) => t > agora)[0]};
-}
-const emQuanto = ms => { const m = Math.ceil(ms / MINUTO), h = Math.floor(m / 60); return m < 60 ? `${m} min` : h < 24 ? `${h}h${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 1440)} dia${Math.round(m / 1440) > 1 ? 's' : ''}` };
-const horaLocal = (t, agora) => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}); return d.toDateString() == new Date(agora).toDateString() ? `às ${h}` : `${d.toLocaleDateString('pt-BR', {weekday: 'long'}).replace('-feira', '')}, ${h}` };
-function htmlHoje(agora) {
-  const vira = k => { const {t} = proximaVez(VIRADAS[k], agora); return `<b>${emQuanto(t - agora)}</b> <small>${horaLocal(t, agora)}</small>` };
-  const l = EVENTOS.map(e => ({e, ...proximaVez(e, agora)})).sort((a, b) => a.t - b.t);
-  return `<div class="viradas"><h2>Hoje no jogo</h2><p><span>O dia vira em</span> ${vira('dia')}</p><p><span>A semana vira em</span> ${vira('semana')}</p></div><ol>${l.map(({e, t, fecha}) => `<li class="${fecha ? 'aberto' : t - agora <= 10 * MINUTO ? 'perto' : ''}" title="${esc(e.diz)}. Horário dos guias de jogadores, já no seu relógio"><b>${fecha ? 'aberta' : emQuanto(t - agora)}</b><span>${esc(e.nome)}</span><small>${fecha ? 'até ' + horaLocal(fecha, agora).replace('às ', '') : horaLocal(t, agora)}</small></li>`).join('')}</ol>`;
-}
-/* o quadro chega vazio e o relógio do site preenche: assim o minuto que passa não refaz a página inteira */
-const telaHoje = '<section class="painel hoje" id="hoje" aria-label="Horários do jogo"></section>';
-function pintarHoje() { const el = $('hoje'); if (!el) return; const h = htmlHoje(Date.now()); if (el.pintado !== h) el.innerHTML = el.pintado = h }
 
 /* ---------- a apresentação do site ---------- */
 /* um losango por parada, na linha dourada da trilha do Combat Power: dourado cheio, está em dia; dourado vazado, tem o que fazer. A estrela desce com a página */
@@ -797,6 +768,7 @@ function telaGuia(lista) {
 /* enquanto alguma conta roda, "em dia" ainda não é resposta */
 const calculando = () => lendo || !!pedindoPlano || (temDano() && focoCp() != 'cp' && !pesosProntos()) || !!(D.dae || {})[1] && !erroPlano && !mudancas('1');
 const ACOES_INICIO = {
+  verHoje: () => { irPara('Início'); desenhar(); $('hoje').scrollIntoView({block: 'center'}) },
   mapaDoInicio: k => { irPara('Mapa'); desenhar(); MAPA.ACOES.mapaIr(k) }, verBuildDoInicio: v => { irPara('Builds'); ACOES.verBuild(v) },
 };
 
@@ -893,7 +865,7 @@ async function pedirPlano() {
 /* ---------- ações ---------- */
 const ACOES = {
   recarregar: () => { location.reload(); return false }, dePlano: () => { pedirPlano() },
-  aba: v => { if (v == 'Builds') { voltaBuild = ''; if (aba == v) vendoBuild = null } irPara(v) }, ver: verMissao, soMeta: v => { gravar('soMeta', !!v) }, melhores: v => { melhores = v; gravar('melhores', v) },
+  aba: v => { if (v == 'Builds') { voltaBuild = ''; if (aba == v) vendoBuild = null } irPara(v) }, ver: verMissao, verDae: v => { const outra = v == 'meus' ? 'meta' : 'meus'; gravar('verDae', ler('verDae', '') == outra ? '' : outra) }, /* desligar a única ligada acende a outra: o tabuleiro nunca fica vazio */ melhores: v => { melhores = v; gravar('melhores', v) },
   visitaMeta: () => { const c = perfil; abrir(ler('principal', null)); usarAlvo(c); return false },
   cat: v => { cat = v || null; todas = false }, todas: () => { todas = !todas }, tabu: v => { tabu = v; no = null }, no: v => { no = v }, verNo: v => { verNos.delete(v) || verNos.add(v) }, verNoLimpa: () => { verNos.clear() }, rendeTudo: () => { todosRende = !todosRende }, skill: v => { skill = v; aviso = '' },
   peca: v => { v > 40 ? carta = +v : peca = +v }, pecaVer: v => { peca = +v; desenhar(); document.querySelector('.peca-det').scrollIntoView({block: 'center', behavior: 'smooth'}); return false },
