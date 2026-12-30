@@ -5,7 +5,6 @@
 const MAPA = (() => {
 const SITE = 'https://er4z13l.github.io/guia-aion2/assets/', LADO = 256;
 const MAPAS = [['Elyos', [['verteron', 'Verteron'], ['poeta', 'Poeta']]], ['Asmodianos', [['altgard', 'Altgard'], ['ishalgen', 'Ishalgen']]], ['Reshanta', [['lower-reshanta', 'Lower Reshanta'], ['middle-reshanta', 'Middle Reshanta']]]];
-const FORA_DO_GLOBAL = {'middle-reshanta': 'Em 16/12/2026 este mapa ainda não estava no jogo Global, segundo o AION2 Hub.'};
 const CORES = ['#ff5ca8', '#5cd1ff', '#ffd25c', '#8cff5c', '#c08cff', '#ff8c5c', '#5cffc0', '#ff5c5c'];
 /* tipo do pet: a cor e o que cada um deles dá no nível 3 (é igual para todos do tipo) */
 const TIPOS = {Fera: ['#ff8c5c', 'velocidade montado +3, Accuracy +2 e Dexterity +1'], Cogni: ['#5cd1ff', 'HP +30, Critical Hit +2 e Might +1'], Natura: ['#8cff5c', 'Stamina +9, Critical Hit Resist +2 e Precision +1'], Varian: ['#c08cff', 'corrida montado gasta 0,3% menos, Evasion +2 e Constitution +1']};
@@ -293,7 +292,7 @@ function telaCamadas() {
   const grupos = [...new Set(M.camadas.map(c => c.grupo))], achou = Object.keys(ACHAVEL).filter(k => camada(k) && achadosDe(k).size), pegou = Object.keys(colhidos()).length, espera = esperando().length;
   const pe = n => n == 'Exploração' && camada('cubos') ? `<small class="mapa-dica">Clique num cubo, numa pena ou numa masmorra selada para marcar o que já achou.${achou.map(k => ` ${bt('mapaLimpar', k, `Desmarcar ${ACHAVEL[k]}`, 'link')}`).join('')}</small>`
     : n == COLHEITA[0] ? `<small class="mapa-dica">Nestes pontos a planta ou o minério pode nascer, mas nem todos têm ao mesmo tempo. Clique num para marcar “peguei”.${pegou ? ` <b>${pegou} ${pegou == 1 ? 'colhido' : 'colhidos'}${espera ? `, ${espera} contando o tempo` : ''}.</b> ${bt('mapaLimpar', 'colhidos', 'Desmarcar', 'link')}` : ''}</small>` : '';
-  return `${FORA_DO_GLOBAL[id] ? `<p class="mapa-fora">${FORA_DO_GLOBAL[id]}</p>` : ''}<div class="fila mapa-atalhos">${bt('mapaPadrao', '', 'Mostrar o padrão', 'link')}${bt('mapaNada', '', 'Esconder tudo', 'link')}</div>`
+  return `<div class="fila mapa-atalhos">${bt('mapaPadrao', '', 'Mostrar o padrão', 'link')}${bt('mapaNada', '', 'Esconder tudo', 'link')}</div>`
     + grupos.map(n => { const l = M.camadas.filter(c => c.grupo == n), todas = l.every(c => ligadas.has(c.id)); return `<div class="mapa-grupo"><h4>${n}</h4>${l.length > 1 ? bt('mapaGrupo', n, todas ? 'Esconder' : 'Mostrar tudo', 'link', `aria-label="${todas ? 'Esconder' : 'Mostrar tudo de'} ${n}"`) : ''}</div><div class="camadas duas">${l.map(chave).join('')}</div>${pe(n)}` }).join('')
     + (M.camadas.some(COLETA) ? `<div class="mapa-grupo"><h4>Ao marcar</h4></div>${caixa('esconder', 'Esconder do mapa o que já marquei')}${caixa('toque', 'Marcar com um clique só, sem abrir a ficha')}` : '')
     + '<small class="mapa-creditos">Pontos: allthings.how, aion2pets.app, MetaBot.gg e AION2 Hub. Arte: NCSOFT.</small>';
@@ -341,7 +340,7 @@ function telaFicha(f) {
 const PARTES = {camadas: ['Mostrar', telaCamadas], pets: ['Pets', telaPets, listaPets], monstros: ['Monstros', telaMonstros, listaMonstros], rota: ['Rota', telaRota]};
 function telaBusca() { const l = achar($('mapaBusca').value); return !l ? '' : l.length ? l.map(x => bt('mapaPega', x[3], `<b>${esc(x[1])}</b><small>${esc(x[2])}</small>`, 'mapa-achado')).join('') : '<p class="nota">Nada com esse nome neste mapa.</p>' }
 const capa = k => `style="--capa:url(${SITE}maps/${k}-thumb.jpg)"`, desenhoBt = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const telaMapas = () => MAPAS.map(([n, l]) => `<section><h4>${n}</h4>${l.map(([k, t]) => bt('mapaIr', k, `<b>${t}</b>${k == id ? '<small>aberto agora</small>' : FORA_DO_GLOBAL[k] ? '<small>ainda não no Global</small>' : ''}`, 'mapa-capa', `${capa(k)} ${k == id ? 'aria-current="true"' : ''}`)).join('')}</section>`).join('');
+const telaMapas = () => MAPAS.map(([n, l]) => `<section><h4>${n}</h4>${l.map(([k, t]) => bt('mapaIr', k, `<b>${t}</b>${k == id ? '<small>aberto agora</small>' : ''}`, 'mapa-capa', `${capa(k)} ${k == id ? 'aria-current="true"' : ''}`)).join('')}</section>`).join('');
 
 /* a moldura não muda: assim o canvas continua o mesmo entre um desenho e outro */
 const moldura = () => `<section class="atlas" aria-label="Mapa de Atreia"><div class="mapa-barra" id="mapaBarra"><button type="button" class="mapa-capa" id="mapaQual" data-a="mapaEscolher" aria-controls="mapaMapas"></button><button type="button" class="fraco" id="mapaAbre" data-a="mapaPainel" aria-controls="mapaPainel"></button></div>
@@ -410,6 +409,6 @@ document.addEventListener('keydown', e => {
 addEventListener('storage', () => { marcas = {} }); // outra aba do Illume marcou alguma coisa
 document.addEventListener('pointerdown', e => { if (escolhendo && !e.target.closest('#mapaMapas,#mapaQual')) { escolhendo = false; montar() } });
 /* as capas dos mapas que já estão no Global, para o Início */
-const vitrine = acao => MAPAS.flatMap(x => x[1]).filter(([k]) => !FORA_DO_GLOBAL[k]).map(([k, t]) => bt(acao, k, `<b>${t}</b>`, 'mapa-capa', capa(k))).join('');
+const vitrine = acao => MAPAS.flatMap(x => x[1]).map(([k, t]) => bt(acao, k, `<b>${t}</b>`, 'mapa-capa', capa(k))).join('');
 return {tela: moldura, montar, vitrine, ACOES};
 })();
