@@ -726,6 +726,7 @@ const PARADAS = [
   ['Títulos', 'Os três títulos que você usa, qual dos seus rende mais em cada vaga e quais valem ir buscar.'],
   ['Genus', 'As linhas que os seus pets dão: quais travar, quais sortear de novo e quantos cristais isso custa em média.'],
   ['Calculadora', 'De onde vem o seu dano e o que muda nele se você mexer em um atributo ou em uma skill.'],
+  ['Bosses', 'O que cada boss faz e como passar, dungeon por dungeon, na ordem da vida dele.'],
   ['Lutas', 'O que o Aion2Dps gravou, chefe por chefe: o seu DPS, o tempo parado e onde dá para ganhar mais.'],
   ['Mapa', 'Os mapas de Atreia com o que existe em cada canto. Dá para marcar pontos seus e montar rotas de farm.'],
   ['Season', 'As missões da semana e da temporada, com o que elas pagam e se dá tempo de chegar no prêmio que você quer.'],
@@ -777,7 +778,7 @@ const ACOES_INICIO = {
   mapaDoInicio: k => { irPara('Mapa'); desenhar(); MAPA.ACOES.mapaIr(k) }, verBuildDoInicio: v => { irPara('Builds'); ACOES.verBuild(v) },
 };
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth()};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Bosses: () => telaBosses(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth()};
 const DA_SEMANA = ['Season', 'Abismo', 'Arena', 'Nightmare', 'Growth'];
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
@@ -785,7 +786,7 @@ const DESENHOS = {
   Classes: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', Skills: 'M13 2L4 14h7l-1 8 9-12h-7z', Arcanas: 'M5 6h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 3h11a2 2 0 0 1 2 2v12',
   Equipamento: 'M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z', Daevanion: 'M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4z',
   Calculadora: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8.5 7h7M8.5 12h.01M12 12h.01M15.500 12h.01M8.500 16.500h.01M12 16.500h.01M15.500 16.500h.01',
-  Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4',
+  Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4', Bosses: 'M5 3c0 4 1 6 3 7M19 3c0 4-1 6-3 7M12 8c-4 0-6.500 2.800-6.500 6.300 0 2 1 3.400 2.500 4.200V21h8v-2.500c1.500-.8 2.500-2.200 2.500-4.200C18.500 10.800 16 8 12 8zM9.300 14h.01M14.700 14h.01',
   Season: 'M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500L12 17.300l-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.900z', Abismo: 'M12 2l7 8-7 12-7-12zM5 10h14M12 2l-3 8 3 12 3-12z',
   Arena: 'M4 4l12 12M20 4L8 16M4 4v3.500l9.500 9.500M20 4v3.500L10.500 17M5 15l4 4M19 15l-4 4M6 18l-2.500 2.500M18 18l2.500 2.500', Nightmare: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM16 4v4M14 6h4', Growth: 'M4 21V10a8 8 0 0 1 16 0v11M4 21h16M12 17v-7M9 12.500l3-3 3 3',
   Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
@@ -795,11 +796,12 @@ const DESENHOS = {
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
 /* sem personagem dá para montar build e ver o mapa; num perfil da Coreia, as peças no lugar das builds */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa', ...(BOSSES.grupos ? ['Bosses'] : [])] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (t != 'Bosses' || BOSSES.grupos) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
 const doEndereco = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } };
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
   if (v != 'Builds') voltaBuild = '';
+  if (v == 'Bosses' && aba == v) lugarBos = ''; // tocar de novo no menu volta para os cards
   aba = v; cat = null; todas = false; aviso = ''; no = null; if (v == 'Builds' && !vendoBuild) parte = 'Skills'; fecharBalao(); scrollTo(0, 0);
   if (historico && doEndereco() != v) history.pushState(null, '', '#' + encodeURIComponent(v));
 }
@@ -817,7 +819,7 @@ function desenhar() {
   abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
   pintar('faixa', telaFaixa());
   pintar('abas', telaAbas()); pintar('baixo', telaBaixo()); marcarAba(); pintar('quem', telaQuem()); pintar('acoes', telaAcoes()); pintar('suaMeta', barraDaMeta());
-  pintar('tela', ['Início', 'Builds', 'Classes', 'Mapa'].includes(aba) || D ? telaDe(aba) : erro ? telaInicio() : ESQUELETO);
+  pintar('tela', ['Início', 'Builds', 'Classes', 'Mapa', 'Bosses'].includes(aba) || D ? telaDe(aba) : erro ? telaInicio() : ESQUELETO);
   textos.forEach(([id, v]) => { if ($(id)) $(id).value = v });
   if (!mudou) document.querySelectorAll('details').forEach(d => d.open = abertos.has(titulo(d)));
   if (escrito != null && $(foco)) $(foco).value = escrito;
@@ -882,7 +884,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...MAPA.ACOES,
+  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...ACOES_BOS, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || ACOES[el.dataset.a](el.dataset.v, el) === false) return; anotarBuild(); desenhar() });
 /* a build aberta entra no histórico: o Voltar do navegador fecha a build antes de sair da página */
@@ -943,7 +945,7 @@ async function migrar() {
   json('dados/espec.json').then(x => { ESPEC = x; if (pronto) desenhar() }).catch(() => {}); // o programa aberto antes da atualização ainda não entrega este arquivo
   json('dados/cp.json').then(x => { CP = x; if (pronto) { desenhar(); pedirNiveis() } }).catch(() => {});
   let DANO;
-  try { [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON, TITULOS, GENUS, SEMANA] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon', 'titulos', 'genus'].map(n => json(`dados/${n}.json`)).concat(json('dados/semana.json').catch(() => ({})))) /* sem a semana, só as páginas dela somem: o programa aberto antes da atualização ainda não a entrega */ }
+  try { [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON, TITULOS, GENUS, SEMANA, BOSSES] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon', 'titulos', 'genus'].map(n => json(`dados/${n}.json`)).concat(['semana', 'bosses'].map(n => json(`dados/${n}.json`).catch(() => ({}))))) /* sem um destes dois, só as páginas dele somem: o programa aberto antes da atualização ainda não os entrega */ }
   catch (e) { $('tela').innerHTML = `<div class="painel falta" role="alert">${esc(e.message)} ${bt('recarregar', '', 'Tentar de novo', 'mini')}</div>`; document.documentElement.classList.remove('volta'); return fecharPalco() }
   abrirDae(DAE); DPS.carregar(DANO);
   try { await migrar() } catch (e) { erro = e.message }

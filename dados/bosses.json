@@ -1,0 +1,1957 @@
+{
+ "atualizado": "2026-12-31",
+ "grupos": [
+  {
+   "id": "dungeons",
+   "nome": "Dungeons",
+   "lugares": [
+    {
+     "id": "krao-cave",
+     "nome": "Krao Cave",
+     "nota": "Harcon e Gadioton são opcionais, mas cada um morto melhora a recompensa do Berk.",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "neglected-gadioton",
+       "nome": "Neglected Gadioton",
+       "ordem": 1,
+       "resumo": "O puxão é o golpe que derruba o grupo. Guarde energia para um dash.",
+       "mecanicas": [
+        {
+         "nome": "Puxão com explosão",
+         "sinal": "Ele carrega por cerca de 1,5 segundo e arrasta quem está perto",
+         "faca": "Dê dash para longe na hora em que for puxado. A explosão em volta dele vem logo depois.",
+         "certeza": 2
+        },
+        {
+         "nome": "Monstros ajudantes",
+         "quando": "De tempos em tempos",
+         "sinal": "Krao Mutants e Test Subjects entram na sala",
+         "faca": "Mate os ajudantes antes de voltar ao boss.",
+         "certeza": 1
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Jato e marcas de fogo",
+         "faca": "Não fique na frente dele nem em cima das marcas."
+        }
+       ]
+      },
+      {
+       "id": "enhanced-harcon",
+       "nome": "Enhanced Harcon",
+       "ordem": 2,
+       "resumo": "Luta simples. O único cuidado é a segunda leva das linhas em estrela.",
+       "mecanicas": [
+        {
+         "nome": "Linhas em estrela",
+         "sinal": "Linhas cruzadas no chão",
+         "faca": "Saia da primeira leva e pare. Olhe as marcas novas antes de andar: a segunda pega o lugar que estava livre.",
+         "certeza": 1
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Jato de fogo para a frente",
+         "faca": "O tank vira o boss para longe do grupo."
+        },
+        {
+         "nome": "Marcas que pegam fogo",
+         "faca": "Saia de cima delas."
+        }
+       ]
+      },
+      {
+       "id": "ultimate-berk",
+       "nome": "Ultimate Berk",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Esconda-se atrás da pedra que brilha. Aos 50%, todos quebram a barra de stagger.",
+       "mecanicas": [
+        {
+         "nome": "Wave of Fury",
+         "vida": [
+          80,
+          30
+         ],
+         "sinal": "Ele pula, bate no chão e grita \"Disappear from my sight!\"",
+         "faca": "Esconda-se atrás da pedra que brilha, em 5 segundos. No difícil só uma das quatro brilha; as outras quebram.",
+         "certeza": 2
+        },
+        {
+         "nome": "Extinction for Eternity",
+         "vida": [
+          50
+         ],
+         "sinal": "Fala \"Life will shatter, and merge with me!\"",
+         "faca": "Todos usam as skills de stagger até zerar a barra. Depois ele fica atordoado por cerca de 8 segundos: solte o dano.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Pedras que saem do chão",
+         "quando": "Depois dos 50%",
+         "sinal": "Marcas no chão",
+         "faca": "Elas atordoam. Continue andando e bata por trás.",
+         "certeza": 2
+        },
+        {
+         "nome": "Atiradores",
+         "sinal": "Linhas vermelhas apontam para você",
+         "faca": "Saia da linha e mate os Sniping Croka.",
+         "certeza": 1,
+         "modo": "difícil"
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Giro que persegue",
+         "faca": "Se o anel vermelho está em você, corra pela borda, longe do grupo."
+        },
+        {
+         "nome": "Golpes largos na frente",
+         "faca": "Fique atrás dele: é o único lado seguro."
+        },
+        {
+         "nome": "Investida dupla",
+         "faca": "Ele vai e volta. Não retorne ao lugar logo depois da primeira."
+        },
+        {
+         "nome": "Cruz no chão",
+         "faca": "Vem outra cruz girada em seguida. Espere a segunda para se mexer."
+        }
+       ],
+       "duvidas": [
+        "A mecânica da pedra é confirmada; as porcentagens 80 e 30 vêm de um guia só."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "urugugu-canyon",
+     "nome": "Urugugu Canyon",
+     "nota": "Raur e Urahum são opcionais. Matar os dois aumenta a recompensa.",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "guardian-captain-raur",
+       "nome": "Guardian Captain Raur",
+       "ordem": 1,
+       "resumo": "Quando ele finca o escudo, pare de bater.",
+       "mecanicas": [
+        {
+         "nome": "Counterstrike Stance",
+         "vida": [
+          70
+         ],
+         "sinal": "Finca o escudo no chão e fala \"Feel your strength turned against you! Strike me!\"",
+         "faca": "Pare de atacar por uns 4 segundos: ele devolve o dano.",
+         "certeza": 2
+        },
+        {
+         "nome": "Explosão do escudo",
+         "quando": "Logo depois da postura",
+         "sinal": "A postura termina",
+         "faca": "Se ninguém bateu, não acontece nada. Se bateram, afaste-se ou bloqueie.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Investida",
+         "faca": "Pega quem está mais perto e não mostra marca no chão."
+        },
+        {
+         "nome": "Pulo em um jogador",
+         "faca": "Saia da área marcada."
+        },
+        {
+         "nome": "Puxão no tank",
+         "faca": "Acontece quando o tank se afasta. O tank fica colado nele."
+        }
+       ],
+       "duvidas": [
+        "Um guia coreano fala em duas posturas, a 66% e a 33% de vida."
+       ]
+      },
+      {
+       "id": "judge-urahum",
+       "nome": "Judge Urahum",
+       "ordem": 2,
+       "resumo": "Leve o veneno para a borda e não tome as três batidas seguidas.",
+       "mecanicas": [
+        {
+         "nome": "Veneno e poças",
+         "sinal": "Você fica envenenado por 3 segundos",
+         "faca": "Vá para a borda antes de acabar: onde o veneno termina nasce uma poça que dura uns 40 segundos.",
+         "certeza": 2
+        },
+        {
+         "nome": "Três batidas seguidas",
+         "sinal": "Cada área é maior que a anterior",
+         "faca": "Saia de perto na primeira. Tomar as três mata.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Fica mais rápido",
+         "vida": [
+          65
+         ],
+         "sinal": "Um efeito aparece nele",
+         "faca": "Continue igual, com mais folga para sair dos golpes.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Doze linhas finas em volta",
+         "faca": "Fique parado entre duas linhas."
+        },
+        {
+         "nome": "Rugido",
+         "faca": "Atordoa quem está perto."
+        }
+       ]
+      },
+      {
+       "id": "divine-auldor",
+       "nome": "Divine Auldor",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Quando ele marcar alguém, todos entram no círculo. Sozinho, o marcado morre.",
+       "mecanicas": [
+        {
+         "nome": "Tempest Strike",
+         "vida": [
+          75,
+          30
+         ],
+         "sinal": "Ele vai ao centro, voa e marca um jogador com um círculo vermelho",
+         "faca": "Todos entram no círculo para dividir o dano. Desvie dos tornados no caminho.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Borda de tempestade",
+         "quando": "Depois do segundo Tempest Strike",
+         "sinal": "A borda da arena vira um anel de vento",
+         "faca": "Fique no meio até o fim da luta.",
+         "certeza": 2
+        },
+        {
+         "nome": "Agarrão e anéis",
+         "sinal": "Ele levanta um jogador e joga no chão",
+         "faca": "Saia de perto: vêm 2 ou 3 anéis depois. No difícil, junte no marcador que aparece em seguida.",
+         "certeza": 2
+        },
+        {
+         "nome": "Preso no tornado",
+         "sinal": "Um tornado pega você",
+         "faca": "Aperte Espaço na hora para se soltar.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Vento em leque",
+         "faca": "Vai na direção de um jogador qualquer. Saia de lado."
+        },
+        {
+         "nome": "Investida",
+         "faca": "Deixa fogo no chão."
+        }
+       ],
+       "duvidas": [
+        "A segunda marca vem entre 35% e 30% de vida, conforme o guia."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "fire-temple",
+     "nome": "Fire Temple",
+     "nota": "Silver Blade Rotan é opcional e não dá baú extra. Muitos grupos passam direto.",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "silver-blade-rotan",
+       "nome": "Silver Blade Rotan",
+       "ordem": 1,
+       "opcional": true,
+       "resumo": "Elite do caminho. Não achamos nenhuma mecânica especial nele.",
+       "mecanicas": [],
+       "ataques": [
+        {
+         "nome": "Golpe de serra, golpe para trás e derrubada",
+         "faca": "Lute de lado e guarde o dash para a derrubada."
+        }
+       ]
+      },
+      {
+       "id": "red-spark-ignus",
+       "nome": "Red Spark Ignus",
+       "ordem": 1,
+       "resumo": "Na explosão dos 65%, o lugar seguro é colado nele.",
+       "mecanicas": [
+        {
+         "nome": "Flame Bomb",
+         "vida": [
+          75
+         ],
+         "quando": "75% e depois se repete",
+         "sinal": "Fala \"It's the Flame Curse!\" ou \"I'll burn you to ash!\". A barra de vida de quem foi marcado fica verde",
+         "faca": "Se for você, vá para a borda: em 3 segundos nasce uma poça que fica até o fim da luta.",
+         "certeza": 2
+        },
+        {
+         "nome": "Explosão em anel",
+         "vida": [
+          65
+         ],
+         "sinal": "Ele pula para o meio da sala",
+         "faca": "Corra e cole nele. O resto da sala queima. Depois espalhem: ele avança em um por vez.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Três explosões embaixo de cada um",
+         "faca": "Continue andando até a terceira."
+        },
+        {
+         "nome": "Estrela de cinco linhas",
+         "faca": "Atordoa. Fique entre as linhas."
+        },
+        {
+         "nome": "Queimadura",
+         "faca": "Limpe com cura ou poção."
+        }
+       ]
+      },
+      {
+       "id": "black-smoke-murute",
+       "nome": "Black Smoke Murute",
+       "ordem": 2,
+       "resumo": "Braços para cima é o sinal de desviar.",
+       "mecanicas": [
+        {
+         "nome": "Braços para cima",
+         "sinal": "Ele levanta os dois braços",
+         "faca": "Prepare o desvio. A área em volta dele bate primeiro; o círculo embaixo de você explode um pouco depois.",
+         "certeza": 2
+        },
+        {
+         "nome": "Pisão que cresce",
+         "sinal": "Ele levanta o pé",
+         "faca": "A área aumenta 3 ou 4 vezes. Saia para longe ou desvie no tempo certo.",
+         "certeza": 2
+        },
+        {
+         "nome": "Ondas que crescem",
+         "vida": [
+          50
+         ],
+         "faca": "Afaste-se e passe entre as ondas.",
+         "certeza": 1
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Pedra no mais distante",
+         "faca": "Quem está longe sai do lugar."
+        },
+        {
+         "nome": "Minas de fogo",
+         "faca": "Explodem quando você chega perto."
+        },
+        {
+         "nome": "Golpe grande carregado",
+         "faca": "Quebrar a barra de stagger enquanto ele carrega cancela o golpe."
+        }
+       ]
+      },
+      {
+       "id": "kromedes-desire",
+       "nome": "Kromede's Desire",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Passe pelas aberturas das paredes de fogo e se espalhe nos clones.",
+       "mecanicas": [
+        {
+         "nome": "Paredes de fogo",
+         "vida": [
+          70,
+          35
+         ],
+         "sinal": "Ela sobe no ar e fica imune",
+         "faca": "Vêm cerca de 7 ondas, com a abertura trocando de lado. Passe pela abertura e não gaste toda a energia. Na segunda vez também vêm flechas dos lados.",
+         "certeza": 2
+        },
+        {
+         "nome": "Clones",
+         "vida": [
+          50
+         ],
+         "sinal": "Ela vai ao centro da sala",
+         "faca": "Espalhem: vem um clone para cada um. Saia da linha dele e corra para trás do clone no golpe em leque.",
+         "certeza": 2
+        },
+        {
+         "nome": "Arco para baixo",
+         "quando": "Com pouca vida vem duas vezes",
+         "sinal": "Ela aponta o arco para o chão",
+         "faca": "Sai uma linha de fogo para cada jogador. Afaste-se: de perto pode matar.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Arco para cima",
+         "sinal": "Ela aponta o arco para o céu",
+         "faca": "Saia dos círculos, que atordoam. Às vezes ela finge e não atira.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Golpes largos de espada",
+         "faca": "Fique atrás dela e fora da linha dos outros."
+        },
+        {
+         "nome": "Pulo no mais distante",
+         "faca": "Solta anéis que crescem."
+        }
+       ],
+       "duvidas": [
+        "Um guia coloca as paredes a 75% e a 25% de vida."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "draupnir",
+     "nome": "Draupnir",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "predator-saraswati",
+       "nome": "Predator Saraswati",
+       "ordem": 1,
+       "resumo": "Alguém ficou preso: saia da frente dela.",
+       "mecanicas": [
+        {
+         "nome": "Prisão e cone de veneno",
+         "sinal": "Um círculo no chão prende um jogador",
+         "faca": "Saia do cone que vem em seguida. Ele pode transformar você em larva.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Poças azuis de veneno",
+         "faca": "Não fique em cima."
+        }
+       ],
+       "duvidas": [
+        "Os guias não dizem com quanto de vida cada golpe vem."
+       ]
+      },
+      {
+       "id": "phantasmal-lakshmi",
+       "nome": "Phantasmal Lakshmi",
+       "ordem": 2,
+       "resumo": "Pare de bater no escudo e mate a serva primeiro.",
+       "mecanicas": [
+        {
+         "nome": "Reflect",
+         "quando": "Cerca de uma vez a cada 40 segundos",
+         "sinal": "Um escudo aparece nela",
+         "faca": "Pare de bater até o escudo sumir. Ele devolve o dano em você.",
+         "certeza": 2
+        },
+        {
+         "nome": "Lakshmi's Handmaiden",
+         "vida": [
+          50
+         ],
+         "sinal": "Uma serva entra na sala",
+         "faca": "Mate a serva antes de tudo: ela cura a chefe.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Teleporte com áreas no chão",
+         "faca": "Olhe para onde ela foi e saia das marcas."
+        }
+       ]
+      },
+      {
+       "id": "transcendent-bakarma",
+       "nome": "Transcendent Bakarma",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Pule as ondas, chegue nele e quebre a barra a tempo.",
+       "mecanicas": [
+        {
+         "nome": "Wave of Death",
+         "vida": [
+          66,
+          33
+         ],
+         "sinal": "A tela escurece",
+         "faca": "Pule cada onda um pouco antes de ela chegar. Encoste nele e zere a barra de stagger em 18 segundos.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Redemoinhos nas ondas",
+         "vida": [
+          33
+         ],
+         "quando": "Na segunda vez",
+         "sinal": "Redemoinhos no chão antes de escurecer",
+         "faca": "Guarde onde eles estão antes de a tela apagar. Eles prendem quem passa.",
+         "certeza": 2
+        },
+        {
+         "nome": "Explosões embaixo de cada um",
+         "quando": "Depois das ondas",
+         "sinal": "Ele está submerso",
+         "faca": "Espalhem e continuem andando.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Sopro na frente",
+         "faca": "Duas ou três varridas. Só o tank fica na frente."
+        },
+        {
+         "nome": "Chuva de orbes",
+         "faca": "Fique atrás dele ou entre os orbes."
+        },
+        {
+         "nome": "Varrida com o corpo",
+         "faca": "Vem sem aviso e deixa tonto. Evite a frente."
+        }
+       ],
+       "duvidas": [
+        "Outros guias dizem 75% e 35%, ou 70% e 30% de vida."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "dying-dramatas-nest",
+     "nome": "Dying Dramata's Nest",
+     "nota": "No difícil: uma pessoa por pedra e três ressurreições por pessoa na luta final.",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "broodkeeper-nayatman",
+       "nome": "Broodkeeper Nayatman",
+       "ordem": 1,
+       "resumo": "Os dois com o laço correm para longe e depois se juntam.",
+       "mecanicas": [
+        {
+         "nome": "Laço vermelho e azul",
+         "quando": "Várias vezes",
+         "sinal": "Dois jogadores ficam ligados, um de cada cor",
+         "faca": "Corram para lados opostos até quebrar. Depois juntem-se em até 3 segundos, ou os dois são atordoados.",
+         "certeza": 2
+        },
+        {
+         "nome": "Lança com anéis",
+         "vida": [
+          50
+         ],
+         "quando": "Desde o começo; abaixo de 50% vêm 2 ou 3",
+         "sinal": "Ele flutua antes de jogar",
+         "faca": "Fique bem longe, ou entre no meio depois do primeiro anel.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Bolas brancas",
+         "faca": "Perseguem você e explodem. Leve para longe do grupo."
+        },
+        {
+         "nome": "Linha elétrica no chão",
+         "faca": "Dura uns 30 segundos. Não pise."
+        },
+        {
+         "nome": "Pulo com explosão",
+         "faca": "Quase sem aviso. Deixa você lento."
+        }
+       ]
+      },
+      {
+       "id": "manager-nasium",
+       "nome": "Manager Nasium",
+       "ordem": 2,
+       "resumo": "Use os dois pilares para parar as lâminas.",
+       "mecanicas": [
+        {
+         "nome": "Lâminas que perseguem",
+         "vida": [
+          30
+         ],
+         "quando": "Cerca de uma vez por minuto; abaixo de 30% vêm duas levas",
+         "sinal": "Fala \"My blade will cut you clean through\"",
+         "faca": "Vá até um dos 2 pilares e deixe o pilar entre você e a lâmina. Se ela der a volta, troque de pilar. Guarde energia para isso.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Lança fincada",
+         "faca": "Dá dano enquanto está no chão. Saia de perto."
+        },
+        {
+         "nome": "Ondas em anel",
+         "faca": "Saem do centro. Passe entre elas."
+        },
+        {
+         "nome": "Vento na borda",
+         "faca": "Lute no meio da arena."
+        }
+       ]
+      },
+      {
+       "id": "decaying-durvati",
+       "nome": "Decaying Durvati",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Suba na pedra no pântano de veneno e quebre os ovos pequenos antes dos 30%.",
+       "mecanicas": [
+        {
+         "nome": "Chuva de veneno",
+         "quando": "Várias vezes",
+         "sinal": "Ela manda o veneno e 4 gotas caem em cada um",
+         "faca": "Solte as gotas nos ovos: 1 quebra um pequeno, 3 quebram um grande. Nunca nas pedras. Depois da quarta, cole nela para não levar medo.",
+         "certeza": 2
+        },
+        {
+         "nome": "Pântano de veneno",
+         "vida": [
+          65
+         ],
+         "sinal": "Contagem de 4 segundos",
+         "faca": "Suba em uma pedra de 2 degraus ou mais. Uma pessoa por pedra no difícil.",
+         "certeza": 2
+        },
+        {
+         "nome": "Ovos chocam",
+         "vida": [
+          30
+         ],
+         "sinal": "Ela chama os filhos",
+         "faca": "Mate primeiro os bichos dos ovos pequenos: eles destroem as pedras.",
+         "certeza": 2
+        },
+        {
+         "nome": "Pântano que sobe",
+         "vida": [
+          25
+         ],
+         "sinal": "Contagem de 4 segundos",
+         "faca": "Suba até o topo de uma das pedras mais altas. As baixas não salvam.",
+         "certeza": 2,
+         "mata": true
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Batida de patas",
+         "faca": "Ela levanta o corpo. Pule a onda; planar não funciona."
+        },
+        {
+         "nome": "Investida",
+         "faca": "Quebra as pedras. Puxe a luta para longe delas."
+        },
+        {
+         "nome": "Garra direita e rabada",
+         "faca": "Fique do lado esquerdo dela."
+        },
+        {
+         "nome": "Pisões",
+         "faca": "Círculos embaixo de quem está longe."
+        }
+       ],
+       "duvidas": [
+        "As porcentagens do pântano vêm de um guia só. Outro diz que o último vem a 10%."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "vakron-sky-island",
+     "nome": "Vakron Sky Island",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "tiere",
+       "nome": "Tiere",
+       "ordem": 1,
+       "resumo": "Quebre a flor na hora e ande junto com o grupo, em passos curtos.",
+       "mecanicas": [
+        {
+         "nome": "Veneno verde",
+         "quando": "No começo da luta",
+         "sinal": "Todos ficam verdes",
+         "faca": "Espalhem. Quem encosta em outro perde vida muito rápido.",
+         "certeza": 2
+        },
+        {
+         "nome": "Flor",
+         "vida": [
+          70
+         ],
+         "sinal": "Ela pula para o centro e fala \"Don't touch those flowers, unless you wish to be poisoned!\"",
+         "faca": "Quebrem a flor logo e juntem no círculo verde que ela deixa. O veneno cobre a sala.",
+         "certeza": 2
+        },
+        {
+         "nome": "Quatro tiros roxos",
+         "quando": "Depois da flor",
+         "sinal": "Um tiro atrás do outro em cada um",
+         "faca": "O grupo junto anda em passos curtos, no sentido do relógio. Assim as poças ficam uma em cima da outra.",
+         "certeza": 2
+        },
+        {
+         "nome": "Pulo e investida",
+         "quando": "Depois dos tiros",
+         "sinal": "Ela pula de novo",
+         "faca": "Bloqueie ou desvie. Ser derrubado no veneno mata.",
+         "certeza": 2,
+         "mata": true
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Cortes para os lados",
+         "faca": "Atordoam. Bata por trás."
+        }
+       ],
+       "duvidas": [
+        "Um guia diz que a flor vem a 50% de vida."
+       ]
+      },
+      {
+       "id": "thamon",
+       "nome": "Thamon",
+       "ordem": 2,
+       "resumo": "Assassin para de bater no vermelho. Bata no amigo que virou pedra.",
+       "mecanicas": [
+        {
+         "nome": "Cry of Life e Mysterious Roar",
+         "quando": "Cerca de uma vez por minuto",
+         "sinal": "O corpo muda de cor. Vermelho: \"Burn! Burn!!\". Roxo: \"Surging violet!\"",
+         "faca": "Vermelho: param Assassin, Chanter, Gladiator, Ranger e Templar. Roxo: param Cleric, Sorcerer e Spiritmaster. Bater na cor errada cura o boss.",
+         "certeza": 2
+        },
+        {
+         "nome": "Petrification of Death",
+         "quando": "Várias vezes",
+         "sinal": "Círculos no chão",
+         "faca": "Saia dos círculos. Se um amigo virar pedra, bata nele para soltar antes da pancada grande, que quase mata.",
+         "certeza": 2
+        },
+        {
+         "nome": "Golpe na arena toda",
+         "sinal": "Ele bate no chão",
+         "faca": "Pule na hora.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Agarrão",
+         "faca": "Ele abre os braços e avança. Saia para o lado."
+        }
+       ]
+      },
+      {
+       "id": "vakron",
+       "nome": "Vakron",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Pule os anéis e quebre a pedra que brilha em vermelho.",
+       "mecanicas": [
+        {
+         "nome": "Prisão de espinhos",
+         "quando": "Cerca de uma vez a cada 45 segundos",
+         "sinal": "Fala \"Accursed ones, these thorns shall imprison you!\". Um jogador fica marcado",
+         "faca": "O marcado sai de perto do grupo, sem correr para longe. Depois todos batem na prisão para soltar.",
+         "certeza": 2
+        },
+        {
+         "nome": "Anéis",
+         "vida": [
+          65,
+          35
+         ],
+         "sinal": "Fala \"The fury of the earth shall punish all who tread upon it with arrogance!\"",
+         "faca": "Pule os três anéis, um por um. Pule de novo depois do terceiro: vem uma explosão sem marca que pode matar.",
+         "certeza": 1,
+         "mata": true
+        },
+        {
+         "nome": "Prisão de pedra",
+         "vida": [
+          60,
+          30
+         ],
+         "sinal": "Todos são puxados para o centro e pedras sobem",
+         "faca": "Quebrem a pedra que brilha em vermelho antes de a barra encher. Só ela solta o grupo.",
+         "certeza": 1,
+         "mata": true
+        }
+       ],
+       "duvidas": [
+        "O guia da prisão de pedra não concorda com os dados do jogo: neles, ela só aparece na Exploration."
+       ]
+      }
+     ],
+     "geral": [
+      "Fora das arenas um efeito vai somando. Com 3 marcas você fica preso: limpe nas pedras de névoa."
+     ]
+    },
+    {
+     "id": "ferocious-horn-den",
+     "nome": "Ferocious Horn Den",
+     "furia": "5:00 (4:00 no difícil)",
+     "bosses": [
+      {
+       "id": "watchdog-kwapo",
+       "nome": "Watchdog Kwapo",
+       "ordem": 1,
+       "resumo": "Limpe as bolinhas elétricas e pule o anel roxo.",
+       "mecanicas": [
+        {
+         "nome": "Thunder Cry",
+         "vida": [
+          75,
+          25
+         ],
+         "sinal": "Grita \"Krau T'shz!\", fica imune e espalha bolinhas elétricas",
+         "faca": "Peguem as bolinhas, ou limpem um lado da sala e fiquem nele. As que sobram explodem numa área enorme. Pegar deixa você lento.",
+         "certeza": 2
+        },
+        {
+         "nome": "Anel roxo",
+         "vida": [
+          75,
+          25
+         ],
+         "quando": "Logo depois das bolinhas",
+         "sinal": "Ele vai ao centro e ruge pela segunda vez",
+         "faca": "Pule quando o anel chegar em você.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Bolas roxas",
+         "faca": "Perseguem um jogador e explodem. Leve para longe."
+        }
+       ],
+       "duvidas": [
+        "Marca grande no tank: um guia manda sair de perto, outro diz que o dano é dividido."
+       ]
+      },
+      {
+       "id": "shining-mau-totem",
+       "nome": "Shining Mau Totem",
+       "ordem": 2,
+       "opcional": true,
+       "resumo": "É uma etapa com ondas de inimigos. Espere o grupo todo: a sala tranca.",
+       "mecanicas": [
+        {
+         "nome": "Ondas de inimigos",
+         "quando": "Desde que o totem é ativado",
+         "sinal": "A sala fecha",
+         "faca": "Mate todos os inimigos primeiro. Até lá o totem não toma dano. As caixas-bomba dos lados ajudam.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Tiros que perseguem",
+         "faca": "Vêm de tempos em tempos em todo o grupo."
+        }
+       ]
+      },
+      {
+       "id": "necromancer-duanka",
+       "nome": "Necromancer Duanka",
+       "ordem": 2,
+       "resumo": "Um jogador pega o orbe e mata as almas. No puxão, corra para a borda.",
+       "mecanicas": [
+        {
+         "nome": "Quatro almas",
+         "vida": [
+          75,
+          50,
+          15
+         ],
+         "sinal": "Fala \"Souls trapped within the alter—awaken!\"",
+         "faca": "Uma pessoa pega o orbe branco ao norte, sob o altar. Só ela consegue bater nas almas. São uns 14 segundos para matar as quatro. Combinem um reserva.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Soul Caller",
+         "vida": [
+          65,
+          30
+         ],
+         "sinal": "Fala \"Flee the oncoming storm, if you can!\" e puxa todos para o centro",
+         "faca": "Corra para a borda, desviando das bolas de raio. De perto a explosão mata. São uns 8 segundos.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Círculo em cada um",
+         "sinal": "Ele gira o cajado",
+         "faca": "Espalhem. Dois círculos juntos podem matar.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Jogador preso",
+         "sinal": "Um jogador fica parado dentro de uma área",
+         "faca": "Os outros entram na área para dividir o dano.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Linha no tank",
+         "faca": "Deixa uma poça. O tank leva para a borda."
+        }
+       ],
+       "duvidas": [
+        "Um guia diz que o orbe é verde."
+       ]
+      },
+      {
+       "id": "ferocious-horn-nuakum",
+       "nome": "Ferocious Horn Nuakum",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Combinem quem entra na frente do clone e quem fica atrás do orbe azul.",
+       "mecanicas": [
+        {
+         "nome": "Sangramento",
+         "sinal": "Um efeito vermelho em você; na terceira carga ele estoura",
+         "faca": "Solte a poça na borda, ou em cima de outra poça. Não dá para limpar o sangramento.",
+         "certeza": 2
+        },
+        {
+         "nome": "Clones",
+         "vida": [
+          80,
+          60
+         ],
+         "quando": "Entre 80% e 75%; de novo entre 60% e 55%",
+         "sinal": "Fala \"My dear prey! Will you fight together, or go it alone?\" e sobe num lugar alto",
+         "faca": "Um jogador fica preso e outro entra na frente do clone. São 2 investidas, depois 3. Troquem quem entra.",
+         "certeza": 2
+        },
+        {
+         "nome": "Salto no jogador preso",
+         "vida": [
+          80,
+          60
+         ],
+         "quando": "Logo depois dos clones",
+         "sinal": "O tamanho do círculo no preso",
+         "faca": "Círculo pequeno: todos juntos. Círculo grande: o preso fica sozinho.",
+         "certeza": 2
+        },
+        {
+         "nome": "Luz azul",
+         "vida": [
+          30
+         ],
+         "sinal": "Um orbe nasce no centro e as poças somem",
+         "faca": "O marcado fica atrás do orbe, em linha com o boss, para a bola acertar o orbe. Precisa acertar 3 vezes.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Duas bolas vermelhas",
+         "vida": [
+          10
+         ],
+         "sinal": "Um jogador preso",
+         "faca": "Um segundo jogador entra na linha e toma a primeira. Um terceiro toma a segunda.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Arranhões",
+         "faca": "A mão direita brilha azul. Nunca fique na frente: mata rápido."
+        },
+        {
+         "nome": "Puxão",
+         "faca": "Ele estende a mão, puxa e atordoa. Os arranhões vêm em seguida."
+        },
+        {
+         "nome": "Marca de caça",
+         "faca": "Vêm dois golpes fortes. Revezem quem bloqueia."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cradle-of-nihility",
+     "nome": "Cradle of Nihility",
+     "furia": "5:00",
+     "bosses": [
+      {
+       "id": "multiverse-veltiras",
+       "nome": "Multiverse Veltiras",
+       "ordem": 1,
+       "resumo": "Entre na cúpula da cor que está em cima da sua cabeça.",
+       "mecanicas": [
+        {
+         "nome": "Colapso da nebulosa",
+         "vida": [
+          80,
+          25
+         ],
+         "quando": "Entre 80% e 75%; de novo entre 25% e 20%",
+         "sinal": "Orbes azuis em volta da sala e círculos em você",
+         "faca": "Leve o seu círculo até um orbe para quebrar, uns 2 por pessoa. Dividam a sala antes. Orbe que sobra explode no grupo todo.",
+         "certeza": 2
+        },
+        {
+         "nome": "Supernova",
+         "vida": [
+          50
+         ],
+         "quando": "Entre 50% e 40%",
+         "sinal": "Uma cor aparece em cima da sua cabeça",
+         "faca": "Corra para a cúpula da mesma cor em 7 segundos. Cor errada mata.",
+         "certeza": 2,
+         "mata": true
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Pulo com onda",
+         "faca": "O chão pisca. Pule a onda."
+        },
+        {
+         "nome": "Raio para a frente",
+         "faca": "Vem sem marca no chão. Fique atrás."
+        }
+       ],
+       "duvidas": [
+        "Um guia conta 8 orbes; outro conta 6, em três vezes."
+       ]
+      },
+      {
+       "id": "solemn-valkan",
+       "nome": "Solemn Valkan",
+       "ordem": 2,
+       "resumo": "Leve a investida até a pedra da mesma cor do boss.",
+       "mecanicas": [
+        {
+         "nome": "Investida nas pedras",
+         "vida": [
+          80,
+          25
+         ],
+         "quando": "Entre 80% e 70%; de novo entre 25% e 20%",
+         "sinal": "O boss ganha uma barreira azul ou vermelha",
+         "faca": "O marcado fica com a pedra da mesma cor entre ele e o boss. São 3 investidas seguidas. Na primeira, evite a pedra do meio. Errar a cor machuca o grupo; não quebrar nenhuma é pior.",
+         "certeza": 2
+        },
+        {
+         "nome": "Três círculos",
+         "sinal": "Ele puxa todos e deixa lentos",
+         "faca": "Saia de perto dele e continue andando: são 3 círculos em cada um. O terceiro vem junto com a explosão em volta do boss.",
+         "certeza": 1
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Arma gigante no chão",
+         "faca": "A área dela fica. Não encoste."
+        },
+        {
+         "nome": "Borda da arena",
+         "faca": "Dá dano. Não fique encostado nela."
+        }
+       ]
+      },
+      {
+       "id": "afflicted-bakarma",
+       "nome": "Afflicted Bakarma",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Olhe o tank: às vezes todos entram com ele, às vezes todos saem.",
+       "mecanicas": [
+        {
+         "nome": "Dor partilhada",
+         "sinal": "Uma linha reta aponta para o tank",
+         "faca": "Todos entram na linha para dividir o dano.",
+         "certeza": 2
+        },
+        {
+         "nome": "Tank sozinho",
+         "sinal": "Uma área vermelha em volta do tank",
+         "faca": "Todos saem de perto dele. Com 3 ou mais dentro, morrem.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Zona escura",
+         "sinal": "A sala escurece e só há um círculo seguro, no tank",
+         "faca": "Ande junto com o tank, dentro do círculo. O tank anda devagar, sem dash.",
+         "certeza": 2
+        },
+        {
+         "nome": "Giro das lâminas",
+         "quando": "Perto do começo e perto do fim",
+         "sinal": "Ele vai ao centro com 4 lâminas em volta",
+         "faca": "Veja para que lado as lâminas giram e ande no mesmo sentido, dentro do espaço livre.",
+         "certeza": 2
+        },
+        {
+         "nome": "Berço desabado",
+         "sinal": "Ele some e volta com um círculo verde embaixo",
+         "faca": "Corra para o círculo verde em uns 5 segundos.",
+         "certeza": 2,
+         "modo": "difícil"
+        },
+        {
+         "nome": "Espalhar ou juntar",
+         "quando": "Várias vezes",
+         "sinal": "Aviso \"Everyone scatter!\" ou a lança dele",
+         "faca": "Com o aviso, espalhem. Com a lança, juntem.",
+         "certeza": 1
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Armas dele",
+         "faca": "Lança bate na frente. Espada de uma mão bate em volta. Espadão bate em linha reta."
+        },
+        {
+         "nome": "Flechas em 8 direções",
+         "faca": "A segunda onda cai onde a primeira não caiu."
+        },
+        {
+         "nome": "Buracos no chão",
+         "faca": "Ficam até o fim e diminuem o espaço."
+        }
+       ],
+       "duvidas": [
+        "Os guias não dizem com quanto de vida cada golpe vem. Nas lutas gravadas, um golpe forte vem perto de 51%."
+       ]
+      }
+     ]
+    }
+   ],
+   "fechadas": [
+    {
+     "nome": "Hall of Illusion",
+     "bosses": "Nazarak, Glassvein e Nathara"
+    },
+    {
+     "nome": "Azure Breath Island",
+     "bosses": "Wise Baumnute, Expanding Xyrepe e Awakened Alturadon"
+    },
+    {
+     "nome": "Citadel of the Fallen Daeva",
+     "bosses": "Willful Turgen, Forbidden Hexbeast Griosa e Basilus the False"
+    }
+   ]
+  },
+  {
+   "id": "transcendence",
+   "nome": "Transcendence",
+   "lugares": [
+    {
+     "id": "deus-research-base",
+     "nome": "Deus Research Base",
+     "furia": "5:00",
+     "bosses": [
+      {
+       "id": "gelcos",
+       "nome": "Gelcos",
+       "ordem": 1,
+       "resumo": "Deixe o chão elétrico na borda e saia da frente depois do puxão.",
+       "mecanicas": [
+        {
+         "nome": "Investida dupla",
+         "sinal": "Ele olha para o jogador mais longe",
+         "faca": "Quem está mais longe fica na borda: a investida deixa o chão elétrico, e vem duas vezes.",
+         "certeza": 2
+        },
+        {
+         "nome": "Puxão e chicote",
+         "sinal": "Ele puxa o grupo",
+         "faca": "Corra para as costas dele ou para longe. O chicote pega um arco grande na frente.",
+         "certeza": 2
+        },
+        {
+         "nome": "Sequência no centro",
+         "vida": [
+          50
+         ],
+         "quando": "Abaixo de 50%",
+         "sinal": "Ele vai ao centro e puxa para dentro",
+         "faca": "Primeiro explode perto, depois em anel, depois em linhas de estrela. Saia, volte e fique entre as linhas, perto dele.",
+         "certeza": 2
+        },
+        {
+         "nome": "Chão elétrico cresce",
+         "vida": [
+          25
+         ],
+         "quando": "Abaixo de 25%",
+         "sinal": "As áreas do chão aumentam",
+         "faca": "Fique com folga das áreas.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Golpe no mapa todo",
+         "faca": "O mapa fica azul antes. Quem está perto bloqueia; quem está longe vai para a borda."
+        },
+        {
+         "nome": "Atordoamento",
+         "faca": "Fala \"I'll let you feel the thrill.\" antes do golpe."
+        }
+       ]
+      },
+      {
+       "id": "nazmun",
+       "nome": "Nazmun",
+       "ordem": 2,
+       "resumo": "Fique fora dos círculos e pule os lasers.",
+       "mecanicas": [
+        {
+         "nome": "Lasers que giram",
+         "sinal": "Fala \"Run, and dance! Haha!\"",
+         "faca": "Pule os lasers. O tank segura o boss na borda, porque eles se juntam no meio.",
+         "certeza": 2
+        },
+        {
+         "nome": "Quatro círculos em volta dele",
+         "sinal": "Círculos ao redor do boss",
+         "faca": "Saia: eles explodem e atordoam. Sempre sobra um canto livre.",
+         "certeza": 2
+        },
+        {
+         "nome": "Círculo que segue",
+         "quando": "Abaixo de 35% de vida são dois",
+         "sinal": "Um círculo anda com você",
+         "faca": "Leve para longe do grupo antes de explodir.",
+         "certeza": 2
+        },
+        {
+         "nome": "Bomba no tank",
+         "vida": [
+          75
+         ],
+         "quando": "Depois de 75%",
+         "sinal": "Um anel em volta do tank",
+         "faca": "O tank se afasta do grupo e fica no miolo, que é seguro.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Feixe na frente",
+         "faca": "Vem 1, depois 2, depois 3 vezes. Fique do lado ou atrás."
+        },
+        {
+         "nome": "Ponte da entrada",
+         "faca": "Não leve o boss para lá: a luta volta ao começo."
+        }
+       ]
+      },
+      {
+       "id": "atiel",
+       "nome": "Atiel",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Fique no meio quando o chão cair e guarde o stagger para o fim da luta.",
+       "mecanicas": [
+        {
+         "nome": "Chão que cai",
+         "vida": [
+          75,
+          35
+         ],
+         "sinal": "Ele vai ao meio e empurra com vento. Fala \"Frail world, crumble!\"",
+         "faca": "Fique perto do centro. A borda cai, e quem cai morre sem poder reviver.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Morphic World",
+         "vida": [
+          25
+         ],
+         "quando": "Entre 30% e 15%",
+         "sinal": "Fala \"All will collapse and perish!\"",
+         "faca": "Todos usam stagger em 10 segundos. Ande junto com os 4 cones, perto do boss, enquanto bate.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Corrente entre jogadores",
+         "sinal": "Fala \"You cannot escape from me!\"",
+         "faca": "Os dois ligados correm para longe um do outro até quebrar.",
+         "certeza": 2
+        },
+        {
+         "nome": "Corrente presa ao boss",
+         "vida": [
+          50
+         ],
+         "sinal": "Fala \"Be shackled by chains, insignificant creatures!\"",
+         "faca": "Fique perto do boss. Se a corrente fica vermelha, você está longe demais. A partir do Stage 3.",
+         "certeza": 2
+        },
+        {
+         "nome": "Jogador preso",
+         "sinal": "Fala \"Break! Scatter!\"",
+         "faca": "Pelo menos 3 entram com o preso para dividir o dano do salto.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Agarrão e cone",
+         "faca": "Pega o tank. Desvie para o lado ou para trás."
+        },
+        {
+         "nome": "Clones em linha",
+         "faca": "Depois do primeiro chão que cai. Eles empurram você."
+        },
+        {
+         "nome": "Golpe com as duas mãos",
+         "faca": "Pega um leque na frente. Fique atrás."
+        }
+       ],
+       "duvidas": [
+        "O Morphic World aparece com 15%, 20%, 25% ou 30% de vida, conforme o guia."
+       ]
+      }
+     ],
+     "geral": [
+      "Desvie das armadilhas do caminho: elas deixam lento e, com mais de um jogador junto, tiram vida.",
+      "No Stage 4, cada golpe que você toma soma uma marca que vira círculo no chão. Dá para limpar com cleanse."
+     ]
+    },
+    {
+     "id": "shattered-arkanis",
+     "nome": "Shattered Arkanis",
+     "furia": "5:00",
+     "bosses": [
+      {
+       "id": "siliator-of-deceit",
+       "nome": "Siliator of Deceit",
+       "ordem": 1,
+       "resumo": "Os dois com a linha vermelha se cruzam em X.",
+       "mecanicas": [
+        {
+         "nome": "Serras em X",
+         "vida": [
+          75
+         ],
+         "sinal": "Dois jogadores ganham uma linha vermelha",
+         "faca": "Os dois cruzam o caminho em X para uma serra bater na outra. O resto do grupo fica fora.",
+         "certeza": 2
+        },
+        {
+         "nome": "Bumerangues",
+         "vida": [
+          60,
+          30
+         ],
+         "sinal": "Ele vai ao centro",
+         "faca": "Fique parado no vão entre eles, a meia distância. Eles vão e voltam. Dá para pular a volta.",
+         "certeza": 2
+        },
+        {
+         "nome": "Três serras",
+         "quando": "No começo da luta",
+         "sinal": "Ele levanta as mãos no meio da sala",
+         "faca": "Ande de lado.",
+         "certeza": 1
+        }
+       ],
+       "duvidas": [
+        "Ele fala \"Death shall follow you 'til the end!\" antes de um golpe, mas não se sabe qual."
+       ]
+      },
+      {
+       "id": "ruthilis-of-pain",
+       "nome": "Ruthilis of Pain",
+       "ordem": 2,
+       "resumo": "Entrem juntos e desviem do primeiro cone. Ele não avisa os golpes com falas.",
+       "mecanicas": [
+        {
+         "nome": "Cone que eletrifica o chão",
+         "vida": [
+          75,
+          25
+         ],
+         "quando": "No começo; de novo a 75% e a 25%",
+         "sinal": "Ele aponta para um lado da sala",
+         "faca": "Vá para a parte livre. Cada cone fecha mais um quarto da sala, no sentido do relógio.",
+         "certeza": 2
+        },
+        {
+         "nome": "Quatro raios seguidos",
+         "sinal": "Raios caem atrás de você",
+         "faca": "Continue andando. Se um pegar, você ganha um anel branco que explode em 2 segundos: afaste-se do grupo.",
+         "certeza": 2
+        },
+        {
+         "nome": "Salto no mais longe",
+         "vida": [
+          95
+         ],
+         "quando": "A partir de 95%",
+         "sinal": "A arena brilha",
+         "faca": "Só o chão embaixo dele é seguro. Não seja o mais longe.",
+         "certeza": 2
+        },
+        {
+         "nome": "Foices",
+         "vida": [
+          50
+         ],
+         "quando": "Abaixo de 50%",
+         "faca": "Espalhem. Elas empurram e derrubam.",
+         "certeza": 2
+        }
+       ]
+      },
+      {
+       "id": "talisra-of-the-void",
+       "nome": "Talisra of the Void",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Combinem as cores antes: dois jogadores para cada uma.",
+       "mecanicas": [
+        {
+         "nome": "Esferas claras e escuras",
+         "vida": [
+          75,
+          35
+         ],
+         "quando": "Entre 75% e 70%; de novo entre 40% e 30%",
+         "sinal": "Fala \"To me, shattered souls!\"",
+         "faca": "Dois pegam as claras, dois pegam as escuras, e o quinto completa. Cor errada atordoa. Esfera que chega nela a fortalece.",
+         "certeza": 2
+        },
+        {
+         "nome": "Escudos coloridos",
+         "vida": [
+          75,
+          35
+         ],
+         "quando": "Logo depois das esferas",
+         "sinal": "As cores piscam na arma dela",
+         "faca": "Vá de escudo em escudo na ordem em que as cores apareceram. São 2 explosões na primeira vez e 3 na segunda.",
+         "certeza": 2
+        },
+        {
+         "nome": "Quatro lanças",
+         "sinal": "Três lanças escuras e uma branca",
+         "faca": "Quebre só a branca, com golpes rápidos: conta o número de golpes, cerca de 20 em 6 segundos.",
+         "certeza": 2
+        },
+        {
+         "nome": "Pular corda",
+         "sinal": "Um círculo grande no chão",
+         "faca": "Pule a onda azul e pule de novo na volta vermelha, que atordoa.",
+         "certeza": 2
+        },
+        {
+         "nome": "Prisão de cristal",
+         "vida": [
+          50
+         ],
+         "quando": "Abaixo de 50%",
+         "sinal": "Fala \"Descend into stillness, and be silenced for eternity.\"",
+         "faca": "Os outros ficam em linha com o cristal, para a lança acertar nele, e dão dash para o lado. São 3 lanças. Só nos Stages 3 e 4.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Golpe quase em volta toda",
+         "faca": "Só atrás dela é seguro."
+        },
+        {
+         "nome": "Feixe que segue",
+         "faca": "Leve para longe do grupo."
+        }
+       ]
+      }
+     ],
+     "geral": [
+      "Elite morto deixa uma poça que cura inimigos. Lute longe dela.",
+      "Inimigo comum morto fortalece os que estão do lado."
+     ]
+    },
+    {
+     "id": "submerged-life-temple",
+     "nome": "Submerged Life Temple",
+     "furia": "5:00",
+     "bosses": [
+      {
+       "id": "singing-ellyde",
+       "nome": "Singing Ellyde",
+       "ordem": 1,
+       "resumo": "Entre nos três círculos na mesma ordem em que eles explodiram.",
+       "mecanicas": [
+        {
+         "nome": "Três círculos",
+         "sinal": "Ela canta \"lá, lá, lá\"",
+         "faca": "Guarde a ordem das explosões. Entre em cada círculo depois que ele explodir, nessa ordem. Fora deles você é atordoado.",
+         "certeza": 2
+        },
+        {
+         "nome": "Bolha",
+         "sinal": "Círculos embaixo dos jogadores",
+         "faca": "Se um amigo ficar preso, pule na bolha para soltar. Preso não recebe cura.",
+         "certeza": 2
+        },
+        {
+         "nome": "Parede de água",
+         "sinal": "Um canto mais longo",
+         "faca": "Procure o vão na parede e passe por ele.",
+         "certeza": 2
+        },
+        {
+         "nome": "Explosão perto, depois anel",
+         "faca": "Saia de perto e volte logo em seguida.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Investida em linha",
+         "faca": "Vêm ondas dos lados."
+        }
+       ],
+       "duvidas": [
+        "Os guias não dizem com quanto de vida cada golpe vem."
+       ]
+      },
+      {
+       "id": "deep-sea-pydeon",
+       "nome": "Deep Sea Pydeon",
+       "ordem": 2,
+       "resumo": "Vá para a pedra azul e pule as ondas.",
+       "mecanicas": [
+        {
+         "nome": "Pedra azul",
+         "sinal": "Fala \"Feel the might of the Spirits!\". Quatro pedras giram: 3 vermelhas e 1 azul",
+         "faca": "Espere pararem e corra para o lado da azul.",
+         "certeza": 2
+        },
+        {
+         "nome": "Ondas para pular",
+         "sinal": "Fala \"Be swallowed by the tide!\"",
+         "faca": "Fique a uns 10 metros dele, ande de lado e pule cada onda. O gelo no pé atrapalha quem fica parado.",
+         "certeza": 2
+        },
+        {
+         "nome": "Parede que gira",
+         "vida": [
+          50
+         ],
+         "sinal": "Ele vai ao centro",
+         "faca": "Gire junto com a parede, sem encostar. Ela some e volta girando para o outro lado.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Soco que avança 4 vezes",
+         "faca": "As mãos brilham. Continue andando, sem ficar colado atrás dele."
+        },
+        {
+         "nome": "Explosões em varrida",
+         "faca": "Vão da direita para a esquerda dele."
+        }
+       ]
+      },
+      {
+       "id": "submerged-emon",
+       "nome": "Submerged Emon",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Suba na plataforma acesa e plane até ele. Depois pegue todas as almas.",
+       "mecanicas": [
+        {
+         "nome": "Screaming Storm",
+         "vida": [
+          70,
+          30
+         ],
+         "sinal": "Fala \"There's no escape from the storm!\"",
+         "faca": "Suba em uma das 4 plataformas acesas, seja lançado e plane para perto dele. Quem fica no chão morre. Na segunda vez ele se move: ajuste com dash.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Julgamento das almas",
+         "vida": [
+          50
+         ],
+         "sinal": "Fala \"As long as your soul remains, you will not escape judgment!\"",
+         "faca": "Peguem todas as almas: 2 jogadores perto dele, 2 na borda e 1 no que sobrar. Uma parede roxa gira ao mesmo tempo.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Alma separada",
+         "quando": "Desde o começo",
+         "sinal": "Ele puxa quem está na frente e a sua alma fica para trás",
+         "faca": "Volte e toque na sua alma. Você perde vida até tocar. Quem está nas costas dele não é puxado.",
+         "certeza": 2
+        },
+        {
+         "nome": "Martelo nos dois mais longe",
+         "sinal": "Um círculo laranja em você",
+         "faca": "Leve a poça para a borda, entre as plataformas. Nunca no meio.",
+         "certeza": 2
+        },
+        {
+         "nome": "Bolha",
+         "sinal": "Fala \"Without a savior, you will be swallowed by the waters!\"",
+         "faca": "Saia da área vermelha. Se um amigo ficar preso, pule em cima da bolha.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Martelada com onda",
+         "faca": "Pule. Um guia diz: luz azul são 2 pulos, roxa é 1."
+        },
+        {
+         "nome": "Martelo no tank",
+         "faca": "O tank leva para longe das poças."
+        },
+        {
+         "nome": "Queda da arena",
+         "faca": "Quem cai não pode reviver."
+        }
+       ],
+       "duvidas": [
+        "A primeira Storm vem entre 75% e 66%, e a segunda entre 33% e 20%."
+       ]
+      }
+     ],
+     "geral": [
+      "A partir do Stage 2, cada golpe do boss soma uma carga. Com 5 você solta tiros para todos os lados: afaste-se na quarta.",
+      "No Stage 3, elite morto vira um saco de veneno que persegue."
+     ]
+    }
+   ],
+   "fechadas": [
+    {
+     "nome": "Mirror of Scarlet Desire",
+     "bosses": "Rotar, Robstino e Kromede's Desolation",
+     "nota": "chega em 03/02/2027"
+    },
+    {
+     "nome": "Abyssal Horn Den",
+     "bosses": "três bosses"
+    },
+    {
+     "nome": "Noiran's Hidden Legacy",
+     "bosses": "Incomplete Braunt, Mad Klominster e Askran"
+    }
+   ]
+  },
+  {
+   "id": "santuario",
+   "nome": "Santuário",
+   "lugares": [
+    {
+     "id": "ludra",
+     "nome": "Ludra",
+     "nota": "Depois do reator o grupo se divide: uma equipe faz o Rahu e a outra faz o Ketu. Todos se juntam na Ludra.",
+     "furia": "10:00",
+     "bosses": [
+      {
+       "id": "central-abyss-fusion-reactor",
+       "nome": "Central Abyss Fusion Reactor",
+       "ordem": 1,
+       "resumo": "Quando surgirem reatores auxiliares, destrua eles primeiro.",
+       "mecanicas": [
+        {
+         "nome": "Reatores auxiliares",
+         "quando": "De tempos em tempos",
+         "sinal": "Aparece um aviso de novo reator, à esquerda, à direita ou no centro",
+         "faca": "De 1 a 3 pessoas sobem pela corrente de vento e destroem. Enquanto eles existem, o reator central não cai.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Golpe em X",
+         "faca": "Cruza a arena toda."
+        },
+        {
+         "nome": "Área em círculo",
+         "faca": "Vem de tempos em tempos. Saia dela."
+        },
+        {
+         "nome": "Monstros sem parar",
+         "faca": "Alguém limpa enquanto o resto bate no reator."
+        }
+       ]
+      },
+      {
+       "id": "isolation-specialist-rahu",
+       "nome": "Isolation Specialist Rahu",
+       "ordem": 2,
+       "resumo": "Três buracos no chão matam o grupo. Passe a bomba antes de ela estourar.",
+       "mecanicas": [
+        {
+         "nome": "Bomba-relógio",
+         "quando": "Desde o começo",
+         "sinal": "Um relógio e um anel roxo em volta de você, por 20 segundos",
+         "faca": "Encoste em outro jogador para passar a bomba. Se ela estoura sozinha, deixa um buraco. Quem luta de perto passa para quem luta de perto.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Linha com olho",
+         "sinal": "Um ícone de olho no marcado",
+         "faca": "Todos vão para o pedaço livre da sala. O marcado leva a linha para fora e volta. A linha trava quando faltam 2 segundos.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Círculos vermelhos",
+         "sinal": "Um círculo vermelho em cada um",
+         "faca": "Todos ficam no mesmo ponto. Assim sobra um lugar seguro no meio.",
+         "certeza": 2
+        },
+        {
+         "nome": "Roda do Sofrimento",
+         "vida": [
+          50
+         ],
+         "sinal": "O grupo é jogado para os quatro lados da sala",
+         "faca": "Corram para a frente do boss, juntem no marcado e girem no sentido do relógio. São uns 15 segundos.",
+         "certeza": 2
+        },
+        {
+         "nome": "Sala dividida em quatro",
+         "vida": [
+          50
+         ],
+         "quando": "Por volta de 50%; um guia diz 33%",
+         "sinal": "Uma cruz corta a sala",
+         "faca": "Todos escolhem o mesmo quadrado. Não cruze a linha.",
+         "certeza": 2
+        },
+        {
+         "nome": "Hora da caça",
+         "vida": [
+          30
+         ],
+         "quando": "Entre 30% e 25%",
+         "sinal": "Aparecem 3 ou 4 predadores",
+         "faca": "O marcado usa a linha do boss para matar cada predador. O que sobra vivo vira buraco.",
+         "certeza": 2,
+         "mata": true
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Poças de veneno",
+         "faca": "Cada um solta 3. Deixe na borda da sala."
+        }
+       ],
+       "duvidas": [
+        "Um site chama um golpe de 3 segundos de Soul Strike, mas não se sabe qual é."
+       ]
+      },
+      {
+       "id": "abyssal-wings-ketu",
+       "nome": "Abyssal Wings Ketu",
+       "ordem": 2,
+       "resumo": "Olho vermelho: olhe para ele. Olho azul: vire de costas.",
+       "mecanicas": [
+        {
+         "nome": "Pancada no marcado",
+         "sinal": "Uma marca vermelha na cabeça",
+         "faca": "O marcado fica longe do grupo e bloqueia a pancada. Sem bloqueio vem uma onda: pule.",
+         "certeza": 2
+        },
+        {
+         "nome": "Esconde-esconde com o Abismo",
+         "vida": [
+          80
+         ],
+         "sinal": "Ele fala de esconde-esconde. O primeiro laser vem do sul",
+         "faca": "Juntem no sul e desviem do laser. Depois 2 de cada lado matam os espíritos, subindo até o norte. Terminem no centro.",
+         "certeza": 2
+        },
+        {
+         "nome": "Orbes que caem",
+         "sinal": "Orbes descem do céu",
+         "faca": "Duas pessoas pulam e pegam antes de tocarem o chão. Se um tocar, a explosão é enorme.",
+         "certeza": 2
+        },
+        {
+         "nome": "Olhos vermelho e azul",
+         "vida": [
+          50
+         ],
+         "sinal": "Um olho; depois três seguidos",
+         "faca": "Vermelho: vire o personagem para ele. Azul: vire de costas. Vale o corpo do personagem, não a câmera.",
+         "certeza": 2
+        },
+        {
+         "nome": "Pedras da alma",
+         "vida": [
+          30
+         ],
+         "quando": "Na parte final",
+         "sinal": "Leques vermelhos e várias pedras no chão",
+         "faca": "Saia dos leques: eles quebram as pedras. Quando vier o dano na sala toda, quebre uma pedra de perto para ficar imune uns 3 segundos. Deixe uma para o healer.",
+         "certeza": 2,
+         "mata": true
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Foices que seguem",
+         "faca": "São fracas. Dá para destruir."
+        },
+        {
+         "nome": "Pisos que dão medo",
+         "faca": "Não pise."
+        }
+       ]
+      },
+      {
+       "id": "eternal-ludra",
+       "nome": "Eternal Ludra",
+       "ordem": 3,
+       "final": true,
+       "resumo": "Ache a casa certa no bingo e fique do lado da sua cor.",
+       "mecanicas": [
+        {
+         "nome": "Bingo",
+         "vida": [
+          50,
+          25
+         ],
+         "sinal": "Um som próprio. O chão vira um tabuleiro de 6 por 6",
+         "faca": "O grupo testa as casas até achar a única segura, com uma coluna azul, e todos entram. Depois ele fica atordoado: solte o dano.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Cores: vermelho e azul",
+         "vida": [
+          50
+         ],
+         "quando": "Abaixo de 50%",
+         "sinal": "Cada um fica vermelho ou azul",
+         "faca": "O lado não é fixo. Vejam de que lado há mais de cada cor: a cor vai para onde está a maioria dela, e quem sobrou muda de lado. Fique longe da outra cor.",
+         "certeza": 2
+        },
+        {
+         "nome": "Orbes azuis e vermelho",
+         "sinal": "Orbes caem; um é vermelho",
+         "faca": "Pulem e peguem todos. O vermelho é só do tank, bloqueando, ou de quem tem imunidade.",
+         "certeza": 2,
+         "mata": true
+        },
+        {
+         "nome": "Onda da pisada",
+         "sinal": "Ele levanta a mão e pisa",
+         "faca": "Pé direito: 1 pulo. Pé esquerdo: 2 pulos.",
+         "certeza": 1
+        },
+        {
+         "nome": "Lasers em ordem",
+         "vida": [
+          70
+         ],
+         "sinal": "Linhas de luz atravessam a sala",
+         "faca": "A ordem é sul, oeste, leste e norte.",
+         "certeza": 1
+        },
+        {
+         "nome": "Fatia segura",
+         "sinal": "A sala inteira fica marcada, menos uma fatia",
+         "faca": "Vá para a fatia livre. A segunda vez é do lado oposto.",
+         "certeza": 2
+        },
+        {
+         "nome": "Círculos coloridos",
+         "vida": [
+          15
+         ],
+         "quando": "Entre 15% e 10%",
+         "sinal": "Círculos com cores no chão",
+         "faca": "Um jogador em cada círculo da sua cor. Entre quando faltar 1 ou 2 segundos.",
+         "certeza": 2
+        }
+       ],
+       "ataques": [
+        {
+         "nome": "Corte, sopro e cauda",
+         "faca": "Ninguém na frente nem atrás dele, só o tank na frente."
+        },
+        {
+         "nome": "Tornados",
+         "faca": "Seguem quem está mais perto."
+        },
+        {
+         "nome": "Marca na cabeça",
+         "faca": "Área grande em você. Saia do grupo."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fechadas": [
+    {
+     "nome": "Chalice of Muspel",
+     "bosses": "Blazing Guardian Sword, Iscariel e Kaldrix"
+    },
+    {
+     "nome": "Snowfield of Sorrow",
+     "bosses": "Triton the Returned e Deltras"
+    },
+    {
+     "nome": "Corroded Decontamination Facility",
+     "bosses": "evento com 5 bosses",
+     "nota": "acabou em 16/12/2026"
+    }
+   ]
+  }
+ ]
+}

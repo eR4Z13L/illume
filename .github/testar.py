@@ -37,6 +37,17 @@ for p in ("abismo", "arena", "nightmare", "growth"):
     assert all(x["precos"] and min(x["precos"]) > 0 for x in semana[p].get("loja", [])), p
 print("numeros da semana ok")
 
+# os bosses: ids sem repetir, a vida sempre do maior para o menor e toda mecanica diz o que fazer
+bosses = json.loads(pedir("/dados/bosses.json"))["grupos"]; lugares = [l for g in bosses for l in g["lugares"]]
+assert [g["id"] for g in bosses] == ["dungeons", "transcendence", "santuario"] and len({l["id"] for l in lugares}) == len(lugares) >= 12
+for l in lugares:
+    assert len({b["id"] for b in l["bosses"]}) == len(l["bosses"]) and l["bosses"][-1].get("final"), l["nome"]
+    for b in l["bosses"]:
+        assert b["resumo"] and (b["mecanicas"] or b.get("ataques")), b["nome"]
+        for m in b["mecanicas"]:
+            v = m.get("vida", []); assert m["faca"] and m["certeza"] in (0, 1, 2) and v == sorted(set(v), reverse=True) and all(0 < x < 100 for x in v), (b["nome"], m["nome"])
+print("bosses ok")
+
 cp = json.loads(pedir("/dados/cp.json"))
 assert all(0 < f["de"] < f["ate"] and set(cp["nomes"].values()) <= set(f["atributos"]) for f in cp["classes"].values())
 mapas = [json.loads(pedir(c)) for c in servidor.ARQUIVOS if c.startswith("/dados/mapas/")]
