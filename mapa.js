@@ -374,7 +374,7 @@ function montar() {
 }
 /* o relógio das plantas: só trabalha com a aba aberta e alguma contando */
 function contar() { const r = $('mapaResta'); if (r && ficha && ficha.c) r.textContent = emMin(falta(camada(ficha.c), ficha.p) ?? 0) }
-setInterval(() => { if (aba != 'Mapa' || document.hidden || !M || !$('mapaCanvas') || !esperando().length) return; if (renascer()) montar(); else { contar(); pedir() } }, 1000);
+setInterval(() => { if (typeof aba == 'undefined' /* o app.js é o último a chegar */ || aba != 'Mapa' || document.hidden || !M || !$('mapaCanvas') || !esperando().length) return; if (renascer()) montar(); else { contar(); pedir() } }, 1000);
 
 const ACOES = {
   mapaIr: k => { if (escolhendo) { escolhendo = false; $('mapaQual').focus({preventScroll: true}) } if (k != id || erro) abrirMapa(k) }, mapaParte: k => { if (parte != k) filtro = ''; parte = k; if (k != 'rota') desenhando = false; $('mapaCorpo').scrollTop = 0 },

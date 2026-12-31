@@ -39,7 +39,7 @@ const horaLocal = (t, agora) => { const d = new Date(t), h = d.toLocaleTimeStrin
 const ateHora = (t, agora) => 'até ' + horaLocal(t, agora).replace('às ', ''), figuraEvento = e => `<img src="eventos/${e.id}.webp" alt="">`;
 
 function htmlHoje(agora) {
-  const vira = (k, n) => { const {t} = proximaVez(VIRADAS[k], agora); return `<p>${n} vira em <b>${emQuanto(t - agora)}</b> <small>${horaLocal(t, agora)}</small></p>` };
+  const vira = (k, n) => { const {t} = proximaVez(VIRADAS[k], agora); return `<p>${n} vira em <b>${prazo(t, agora)}</b> <small>${horaLocal(t, agora)}</small></p>` };
   return `<div class="hoje-alto"><h2>Hoje no jogo</h2>${vira('dia', 'O dia')}${vira('semana', 'A semana')}</div><ol>${agenda(agora).map(({e, t, fecha}) => `<li class="${fecha ? 'aberto' : t - agora <= 10 * MINUTO ? 'perto' : ''}" title="Horário dos guias de jogadores, já no seu relógio">${figuraEvento(e)}<div><strong>${esc(e.nome)}</strong><span><b>${fecha ? 'agora' : emQuanto(t - agora)}</b> <small>${fecha ? ateHora(fecha, agora) : horaLocal(t, agora)}</small></span></div><p>${esc(e.diz)} <small>${e.vez}.</small></p></li>`).join('')}</ol>`;
 }
 /* no menu: o que está aberto agora e, embaixo, os que começam juntos na próxima vez. Sempre há um a menos de meia hora. O anel em volta do desenho enche conforme a hora chega; com o menu fino, sobra só ele */

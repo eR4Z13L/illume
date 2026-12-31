@@ -30,7 +30,7 @@ async function json(url, args = {}) {
 }
 
 /* ---------- dados guardados no navegador ---------- */
-const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho','menu','fonte']; // o resto é por personagem
+const GERAIS = ['perfil','principal','recentesEu','recentesAlvo','presets','teclas','atalhos','trocas','ordem','melhores','auto','entrou','mapa','cubos','rotas','feitos','colhidos','petsTenho','menu','fonte','semanaServidor']; // o resto é por personagem
 const chave = k => GERAIS.includes(k) ? k : `p:${perfil ? perfil.c : ''}:${k}`;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(chave(k))) ?? padrao } catch { return padrao } };
 const gravar = (k, v) => localStorage.setItem(chave(k), JSON.stringify(v));
@@ -701,7 +701,7 @@ const ESQUELETO = '<div class="painel esqueleto"></div>'.repeat(2);
 function telaInicio() {
   if (!perfil) return `<section class="heroi vago"><div><h1>Deixe seu personagem mais forte</h1><p>Escreva o nome dele e veja o que falta em cada peça, quais skills subir e por onde começar.</p>${formBusca('palco', 'Nome do seu personagem')}</div></section>${telaHoje}${telaGuia([])}`;
   if (!D) return erro ? `<div class="painel falta">${esc(erro)} ${bt('atualizar', '', 'Tentar de novo', 'mini')}</div>` : ESQUELETO;
-  return `${telaHeroi()}${telaHoje}${telaGuia(semComparar() ? [] : variar(ordenar(grupos(missoes().L))))}`;
+  return `${telaHeroi()}${telaSemana()}${telaHoje}${telaGuia(semComparar() ? [] : variar(ordenar(grupos(missoes().L))))}`;
 }
 /* quem é, o Combat Power e o caminho dele: as masmorras que cada valor abre e, no fim, os melhores da classe. À direita, o que mudou por último e a porta para a Visão geral */
 function telaHeroi() {
@@ -728,6 +728,11 @@ const PARADAS = [
   ['Calculadora', 'De onde vem o seu dano e o que muda nele se você mexer em um atributo ou em uma skill.'],
   ['Lutas', 'O que o Aion2Dps gravou, chefe por chefe: o seu DPS, o tempo parado e onde dá para ganhar mais.'],
   ['Mapa', 'Os mapas de Atreia com o que existe em cada canto. Dá para marcar pontos seus e montar rotas de farm.'],
+  ['Season', 'As missões da semana e da temporada, com o que elas pagam e se dá tempo de chegar no prêmio que você quer.'],
+  ['Abismo', 'O que comprar com os Abyss Points, na ordem, e de onde eles vêm.'],
+  ['Arena', 'Quantas partidas ainda pagam nesta semana e o que cada uma rende.'],
+  ['Nightmare', 'Até que nível você venceu cada chefe, o que falta e o que comprar com os fragmentos.'],
+  ['Growth', 'As entradas que somem na quarta e as masmorras que o seu CP já abre.'],
   ['Builds', 'Monte uma build, guarde quantas quiser e use qualquer uma como meta.'],
   ['Classes', 'O que os melhores de cada classe usam: skills, peças, Arcanas e tabuleiros.'],
 ];
@@ -772,7 +777,8 @@ const ACOES_INICIO = {
   mapaDoInicio: k => { irPara('Mapa'); desenhar(); MAPA.ACOES.mapaIr(k) }, verBuildDoInicio: v => { irPara('Builds'); ACOES.verBuild(v) },
 };
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela()};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth()};
+const DA_SEMANA = ['Season', 'Abismo', 'Arena', 'Nightmare', 'Growth'];
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
   Objetivos: 'M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17', Builds: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 12h.01',
@@ -780,6 +786,8 @@ const DESENHOS = {
   Equipamento: 'M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z', Daevanion: 'M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4z',
   Calculadora: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8.5 7h7M8.5 12h.01M12 12h.01M15.500 12h.01M8.500 16.500h.01M12 16.500h.01M15.500 16.500h.01',
   Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4',
+  Season: 'M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500L12 17.300l-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.900z', Abismo: 'M12 2l7 8-7 12-7-12zM5 10h14M12 2l-3 8 3 12 3-12z',
+  Arena: 'M4 4l12 12M20 4L8 16M4 4v3.500l9.500 9.500M20 4v3.500L10.500 17M5 15l4 4M19 15l-4 4M6 18l-2.500 2.500M18 18l2.500 2.500', Nightmare: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM16 4v4M14 6h4', Growth: 'M4 21V10a8 8 0 0 1 16 0v11M4 21h16M12 17v-7M9 12.500l3-3 3 3',
   Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
   Genus: 'M12 12.500c-3 0-5.500 2.600-5.500 5 0 1.500 1.200 2.500 2.700 2.500 1 0 1.800-.500 2.800-.500s1.800.500 2.800.500c1.500 0 2.700-1 2.700-2.500 0-2.400-2.500-5-5.500-5zM5.300 9.500v1.800M9.500 5v2.200M14.500 5v2.200M18.700 9.500v1.800',
   Títulos: 'M3 7h18v7H3zM6.5 14v6l2.500-1.800L11.500 20v-6M8 10.500h8',
@@ -787,7 +795,7 @@ const DESENHOS = {
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
 /* sem personagem dá para montar build e ver o mapa; num perfil da Coreia, as peças no lugar das builds */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (t != 'Genus' || !visita()));
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
 const doEndereco = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } };
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
@@ -805,7 +813,7 @@ const pintar = (id, html) => { if (pintado[id] !== html) $(id).innerHTML = pinta
 let abaPintada = '';
 function desenhar() {
   if (!abasVisiveis().includes(aba)) aba = abasVisiveis()[0];
-  const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla,[data-meta])')].filter(i => i.id != 'cristais' || i == document.activeElement).map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada, meta = document.activeElement && document.activeElement.dataset.meta ? document.activeElement : null, escrito = meta && meta.value != meta.defaultValue ? meta.value : null;
+  const foco = document.activeElement && document.activeElement.id, textos = [...$('tela').querySelectorAll('input[id]:not(.tecla,[data-meta])')].filter(i => i.id != 'cristais' && !i.dataset.tenho || i == document.activeElement).map(i => [i.id, i.value]), titulo = d => d.querySelector('summary').textContent.replace(/[\d.,]+/g, ''), abertos = new Set([...document.querySelectorAll('details[open]')].map(titulo)), mudou = aba != abaPintada, meta = document.activeElement && document.activeElement.dataset.meta ? document.activeElement : null, escrito = meta && meta.value != meta.defaultValue ? meta.value : null;
   abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
   pintar('faixa', telaFaixa());
   pintar('abas', telaAbas()); pintar('baixo', telaBaixo()); marcarAba(); pintar('quem', telaQuem()); pintar('acoes', telaAcoes()); pintar('suaMeta', barraDaMeta());
@@ -874,7 +882,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...MAPA.ACOES,
+  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || ACOES[el.dataset.a](el.dataset.v, el) === false) return; anotarBuild(); desenhar() });
 /* a build aberta entra no histórico: o Voltar do navegador fecha a build antes de sair da página */
@@ -935,7 +943,7 @@ async function migrar() {
   json('dados/espec.json').then(x => { ESPEC = x; if (pronto) desenhar() }).catch(() => {}); // o programa aberto antes da atualização ainda não entrega este arquivo
   json('dados/cp.json').then(x => { CP = x; if (pronto) { desenhar(); pedirNiveis() } }).catch(() => {});
   let DANO;
-  try { [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON, TITULOS, GENUS] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon', 'titulos', 'genus'].map(n => json(`dados/${n}.json`))) }
+  try { [CLASSES, COREIA, SORTEIO, DAE, JOGO, DANO, PANTHEON, TITULOS, GENUS, SEMANA] = await Promise.all(['classes', 'coreia', 'sorteio', 'dae', 'jogo', 'dano', 'pantheon', 'titulos', 'genus'].map(n => json(`dados/${n}.json`)).concat(json('dados/semana.json').catch(() => ({})))) /* sem a semana, só as páginas dela somem: o programa aberto antes da atualização ainda não a entrega */ }
   catch (e) { $('tela').innerHTML = `<div class="painel falta" role="alert">${esc(e.message)} ${bt('recarregar', '', 'Tentar de novo', 'mini')}</div>`; document.documentElement.classList.remove('volta'); return fecharPalco() }
   abrirDae(DAE); DPS.carregar(DANO);
   try { await migrar() } catch (e) { erro = e.message }

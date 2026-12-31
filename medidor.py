@@ -77,6 +77,13 @@ def titulos(nome, servidor):
     return {"usa": [x["id"] for x in sorted(c.get("equippedTitles") or [], key=lambda x: x["slot"]) if x.get("id")], "tem": tem} if tem else None
 
 
+def asas(nome, servidor):
+    """As asas que a pessoa tem, pelo nome em ingles. O primeiro numero do codigo e a faccao."""
+    tem = [str(x["id"])[1:] for x in (do_jogo(nome, servidor, "wings") or {}).get("wings") or []]
+    de = json.loads((pathlib.Path(__file__).parent / "dados/dojogo.json").read_text(encoding="utf-8"))["asas"] if tem else {}
+    return sorted({de[n] for n in tem if n in de}) or None
+
+
 def genus(nome, servidor):
     """Os quadros do Genus Insight, com as linhas de cada preset: [vaga, cor de 1 a 5, codigo do atributo, valor]."""
     g = (do_jogo(nome, servidor, "genus") or {}).get("genus") or {}
@@ -229,7 +236,7 @@ def urllib_path(p):
 
 def ler(nome, servidor, classe):
     de, r = nomes(), {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("asas", lambda: asas(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
         except (OSError, ValueError, KeyError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele

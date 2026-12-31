@@ -28,6 +28,15 @@ for classe, x in json.loads(pedir("/dados/espec.json"))["classes"].items():
     assert x["skills"] and all(len(s["o"]) == 5 for s in x["skills"].values()), classe
 print("especializacoes ok")
 
+# a semana: as missoes da temporada fecham com a soma publicada, e cada numero que a tela usa existe
+semana = json.loads(pedir("/dados/semana.json")); missoes = semana["season"]["missoes"]
+assert len({x["id"] for x in missoes}) == 71 and all(x["faz"] and x["onde"] and x["paga"] > 0 for x in missoes)
+assert [(sum(x["paga"] for x in missoes if x["periodo"] == p), sum(x["paga"] for x in missoes if x["periodo"] == p and not x["pvp"])) for p in ("semana", "temporada")] == [(51450, 29890), (208480, 152360)]
+for p in ("abismo", "arena", "nightmare", "growth"):
+    assert semana[p]["fontes"] and all(x["valor"] > 0 and x["por"] in ("personagem", "servidor") for x in semana[p]["limites"]), p
+    assert all(x["precos"] and min(x["precos"]) > 0 for x in semana[p].get("loja", [])), p
+print("numeros da semana ok")
+
 cp = json.loads(pedir("/dados/cp.json"))
 assert all(0 < f["de"] < f["ate"] and set(cp["nomes"].values()) <= set(f["atributos"]) for f in cp["classes"].values())
 mapas = [json.loads(pedir(c)) for c in servidor.ARQUIVOS if c.startswith("/dados/mapas/")]
@@ -84,6 +93,7 @@ for hora, certa in (({}, "geral"), ({"arcanasCapturedUtc": None}, "geral"), ({"a
 for horas, certa in (({}, "5"), ({"quickSlotsCapturedUtc": "3"}, "3"), ({"quickSlotsCapturedUtc": "3", "macroCapturedUtc": "2"}, "2"), ({"quickSlotsCapturedUtc": "3", "macroCapturedUtc": "2", "macro": None}, "3")):  # a barra e a macro: vale a mais antiga das que existem
     medidor.do_jogo = lambda *a: {"quickSlots": [{"slot": medidor.COLUNAS[0], "stack": [1]}], "macro": {"slots": [], "keys": []}, "capturedUtc": "5", **horas}
     r = medidor.barra("x", 1, {1: "Heart Gore"}); assert r["quando"] == certa and r["barra"] == {"0-0": "Heart Gore"}, r
+medidor.do_jogo = lambda *a: {"wings": [{"id": 40101100}, {"id": 30100500}, {"id": 40999999}]}; assert medidor.asas("x", 1) == ["Nightmare Wings", "Talisra Wings"]
 medidor.do_jogo = lambda *a: {"genus": {"boards": []}}; assert medidor.genus("x", 1) is None
 medidor.do_jogo = lambda *a: None; assert medidor.genus("x", 1) is None
 medidor.do_jogo = do_jogo
@@ -333,6 +343,16 @@ onload = async () => {
     if (t.length < 100 || /undefined|NaN/.test(t)) ruins.push(a + ': vazia ou com conta quebrada');
     for (const i of j.document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth) ruins.push(a + ': falta a imagem ' + i.src);
   }
+  // a semana: a marca vale ate a virada, a do servidor vale para o outro personagem de la, e o quadro do Inicio acompanha
+  const sem = (certo, o) => { if (!certo) ruins.push('semana: ' + o) };
+  // com a temporada acabada as paginas mudam: o teste para o relogio 20 dias antes do fim dela
+  j.eval('agoraDeVerdade = Date.now; parado = Math.min(agoraDeVerdade(), Date.parse(SEMANA.season.fim) - 20 * 864e5); Date.now = () => parado');
+  j.eval("anotar('purify-reshanta', 1); anotar('daily-dungeon-entradas', 5); anotar('oath-coins', 1234, 'sempre')"); sem(j.eval("quanto('purify-reshanta') == 1 && quanto('daily-dungeon-entradas') == 5"), 'nao guardou');
+  j.eval('Date.now = () => parado + 8 * 864e5'); sem(j.eval("quanto('purify-reshanta') == 0 && quanto('daily-dungeon-entradas') == 0 && quanto('oath-coins') == 1234"), 'nao zerou na virada'); j.eval('Date.now = () => parado');
+  j.eval("eraEle = perfil; perfil = {...perfil, c: 'outro'}"); sem(j.eval("quanto('purify-reshanta') == 0 && quanto('daily-dungeon-entradas') == 5"), 'servidor e personagem misturados'); j.eval('perfil = eraEle');
+  j.eval("irPara('Início'); desenhar()"); sem(j.document.querySelectorAll('.roda-sem').length == 5, 'faltou anel no Inicio'); for (const x of j.eval('resumosSem()')) sem(x.parte >= 0 && x.parte <= 1 && x.diz, 'resumo de ' + x.t);
+  j.eval("irPara('Season'); desenhar(); anotar('oath-coins', 42000, 'temporada'); desenhar()"); sem(j.document.getElementById('sem-oath-coins').value == '42.000', 'o campo nao acompanhou o que esta guardado');
+  j.eval("['purify-reshanta', 'daily-dungeon-entradas', 'oath-coins'].forEach(i => anotar(i, 0)); Date.now = agoraDeVerdade");
   // presets da barra: a barra de hoje e o primeiro; mexer na copia nao muda o original, nome repetido ganha numero, e a conta de todos fica pronta
   const erra = (certo, o) => { if (!certo) ruins.push('presets: ' + o) }, coluna = () => j.eval('pilhaDe(11, barra).join()'), faz = t => j.eval(`ACOES.${t}; desenhar()`); j.confirm = () => true;
   j.eval("irPara('Skills'); guardarBarra({'0-11': 'Insignia Explosion', '1-11': 'Heart Gore', '2-11': 'Savage Roar', '0-10': 'Quick Slice'}); desenhar()"); const antes = coluna();
