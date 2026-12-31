@@ -91,6 +91,19 @@ def genus(nome, servidor):
     return {"ativo": g["activePreset"], "quadros": quadros} if quadros and g.get("activePreset") else None
 
 
+def semana(nome, servidor):
+    """O que o jogo ja contou, pelos codigos dele: as missoes da Season [valor, quando mudou], as moedas e os contadores de entrada [ms, vezes, vezes a mais]. Cada parte leva a hora em que foi lida."""
+    r = {}
+    for parte, lista, valor in (("season", "list", lambda x: [x["value"], x.get("dateUtc")]), ("currencies", "list", lambda x: x["amount"]), ("entries", "counters", lambda x: [x.get("ms1"), x.get("count1"), x.get("count2")])):
+        p = (do_jogo(nome, servidor, parte) or {}).get(parte) or {}
+        if p.get("capturedUtc") and p.get(lista):
+            r[parte] = {"quando": p["capturedUtc"], "v": {str(x["id"]): valor(x) for x in p[lista]}}
+    if "entries" in r:  # ha contadores que somam os personagens do servidor: para eles, vale a leitura mais nova de qualquer um
+        p = max((c["entries"] for c in json.loads((PASTA / "character.json").read_text(encoding="utf-8"))["characters"].values() if str(c.get("serverId")) == str(servidor) and (c.get("entries") or {}).get("capturedUtc")), key=lambda e: e["capturedUtc"])
+        r["servidor"] = {"quando": p["capturedUtc"], "v": {str(x["id"]): [x.get("ms1"), x.get("count1"), x.get("count2")] for x in p.get("counters") or []}}
+    return r or None
+
+
 def lida_em(c, *partes):
     """A hora em que estas partes chegaram do jogo; com mais de uma, a mais antiga. A geral muda com qualquer parte da ficha, e so o medidor novo grava a de cada uma."""
     return min((c.get(p + "CapturedUtc") or c.get("capturedUtc") or "" for p in partes if c.get(p)), default="") or None
@@ -236,9 +249,9 @@ def urllib_path(p):
 
 def ler(nome, servidor, classe):
     de, r = nomes(), {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("asas", lambda: asas(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("asas", lambda: asas(nome, servidor)), ("semana", lambda: semana(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
-        except (OSError, ValueError, KeyError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele
             r[k] = None
     return r if any(r.values()) else None

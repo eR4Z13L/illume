@@ -108,6 +108,8 @@ const missoesAbi = () => SEMANA.season.missoes.filter(m => m.onde == 'abismo' &&
 /* o que se marca em outro lugar: aqui só leva até lá e diz quanto paga */
 const levaAbi = (alvo, nome, diz, vale) => `<li>${bt('aba', alvo, `<i aria-hidden="true">→</i><span>${nome}<small>${diz}</small></span>`, 'marca')}<b class="vale">${num(vale)}</b></li>`;
 const pagaAbi = id => (SEMANA.abismo.missoes.find(m => m.id == id) || {paga: 0}).paga;
+/* o jogo grava quanto resta da hora grátis, sem dizer de qual andar */
+function livreAbi() { const l = leituraSem().livre; return l ? `<p>Pelo jogo, ${l.ms ? `restam <b>${num(Math.ceil(l.ms / 6e4))} min</b> da hora grátis` : 'a hora grátis <b>acabou</b>'}. <small>Lido em ${hora(l.t)}.</small></p>` : '' }
 function tempoAbi() {
   const meu = D.perfil.nivelItem, pede = limiteAbi('item-level-abismo-medio');
   const andares = [['Lower', 'abismo-lower-base', 'rift-stone-lower'], ['Middle', 'abismo-middle-base', 'rift-stone-middle'], ['Outer', 'abismo-outer-base', 'rift-stone-outer']].flatMap(([nome, base, pedra]) => {
@@ -115,7 +117,7 @@ function tempoAbi() {
     const portao = nome == 'Middle' && pede ? (!meu ? `<p class="nota">Pede item level ${num(pede.valor)}.</p>` : meu >= pede.valor ? `<p class="nota">Você entra: item level ${num(meu)} de ${num(pede.valor)}.</p>` : `<p class="nota">Ainda não entra. Faltam ${num(pede.valor - meu)} de item level para ${num(pede.valor)}.</p>`) : '';
     return [`<div><b>${nome}</b>${marcas([{id: h.id, nome: `${h.valor} h grátis usada`, max: h.valor}])}${r ? `<p><small>Cabem ${r.valor} Rift Stones por semana.</small></p>` : ''}${portao}</div>`];
   });
-  return `<section class="painel abi-tempo"><h2>Seu tempo nesta semana</h2><div class="tres-sem">${andares.join('')}</div><p class="nota">Marque quando acabar a hora grátis. Cada Rift Stone dá mais 1 hora. Elas são só para quem tem membership, e o limite soma todos os seus personagens do servidor. As fontes não batem sobre o tempo do Middle: confira no painel do jogo.</p></section>`;
+  return `<section class="painel abi-tempo"><h2>Seu tempo nesta semana</h2>${livreAbi()}<div class="tres-sem">${andares.join('')}</div><p class="nota">Marque quando acabar a hora grátis. Cada Rift Stone dá mais 1 hora. Elas são só para quem tem membership, e o limite soma todos os seus personagens do servidor. As fontes não batem sobre o tempo do Middle: confira no painel do jogo.</p></section>`;
 }
 /* os pares de servidor só são conhecidos para Lumiel */
 const servidorAbi = () => String(perfil.s) != '2404' ? '' : `<section class="painel abi-servidor"><h2>Com quem Lumiel joga</h2><div class="barra-sem"><p><span>No Abismo</span><b>Triniel</b></p><p><span>Nas fendas</span><b>Ariel</b></p></div><p class="nota">Muda quando a NC troca os pares.</p></section>`;
@@ -127,7 +129,7 @@ function telaAbismo() {
   const levam = [['Season', 'Missões da Season no Abismo', cercoAbi(), pagaAbi('season-missions-abismo')], ['Season', 'Missões da Season contra jogadores', 'PvP. Na página Season, toque em Todas.', pagaAbi('season-missions-contra-jogadores')], ['Arena', 'Arena e Battlefield', 'PvP. Ver na página Arena', arenaAbi()]].filter(x => x[3]).map(x => levaAbi(...x)).join('');
   const chefes = `<section class="painel abi-chefes"><h2>Hora dos chefes</h2>${eventosSem(['kaira', 'argo', 'cerco', 'chefes', 'nahma'].map(id => [id, '', EVENTOS.find(e => e.id == id).vez]))}</section>`;
   const missoes = missoesAbi(), feitas = missoes.filter(m => quanto(m.id) >= m.max).length;
-  return altoSem('Abismo', 'O que comprar, de onde vêm os pontos e a hora dos chefes', prazo(viraEm('semana')), 'para a loja da semana virar')
+  return altoSem('Abismo', 'O que comprar, de onde vêm os pontos e a hora dos chefes', prazo(viraEm('semana')), 'para a loja da semana virar') + avisoSem('season', leituraSem().L['abyss-points'] ? 'as missões e os seus Abyss Points' : 'as missões', 'O resto você marca.')
     + `<div class="duas-sem abi-duas"><div><section class="painel abi-comprar"><h2>O que comprar primeiro</h2>${tenho('abyss-points', 'Meus Abyss Points', respostaAbi())}${compras(linhasAbi())}${asasAbi()}<p class="nota">Preços em Abyss Points. Vêm quase todos de um guia só, e as fontes não batem na Potential Stone. Confira na loja antes de gastar.</p></section>${outlandAbi()}${tempoAbi()}${chefes}</div>`
     + `<div><section class="painel abi-pontos"><h2>Pontos da semana</h2><small>Abyss Points que cada linha paga na semana.</small><ul class="marcas">${fontesAbi().map(marca).join('')}${levam}</ul><p class="nota">São médias de guias. O valor certo aparece no jogo.</p></section>`
     + `<section class="painel abi-missoes"><h2>Missões da Season no Abismo</h2><small>${feitas} de ${missoes.length} feitas. Pagam Oath Coins.</small>${marcas(missoes)}</section>`

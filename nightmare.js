@@ -65,7 +65,7 @@ function avisoLojaNig() {
 
 function telaNightmare() {
   const chefes = chefesNig();
-  return `<section>${guardadasNig()}
+  return `<section>${guardadasNig()}${avisoSem('season', 'os níveis e as missões', 'As tentativas e os fragmentos você escreve.')}
   <div class="painel nig-passo"><h2>Próximo passo</h2><p>${passoNig(chefes)}</p></div>
   <div class="painel"><h2>Os ${chefes.length} chefes das missões da temporada</h2><ul class="nig-chefes">${chefes.map(cartaoNig).join('')}<li class="nig-legenda"><small><span class="nig-azul">■</span> nível vencido &nbsp; <span class="nig-ouro">■</span> missão feita</small><small>Toque no nível que você já venceu. Toque nele outra vez para tirar.</small></li></ul></div>
   <div class="duas-sem">${semanaNig()}${lojaNig()}</div>${fontesSem('nightmare')}</section>`;
@@ -77,8 +77,8 @@ function resumoNightmare() {
 const ACOES_NIG = {
   nigGuardadas: d => guardaNig((tentativasNig() || 0) + +d),
   nigNivel: v => { const [id, t] = v.split('|'), atual = quanto(id) ? 10 : quanto('nivel-' + id), n = +t == atual ? atual - 1 : +t; anotar('nivel-' + id, n, 'sempre'); if (n < 10) anotar(id, 0, 'temporada') },
-  /* desmarcar devolve o nível que estava antes de marcar */
-  nigFeita: id => { const nivel = 'nivel-' + id, antes = 'antes-' + id; if (quanto(id)) { anotar(id, 0, 'temporada'); return anotar(nivel, quanto(antes), 'sempre') } anotar(antes, quanto(nivel), 'sempre'); anotar(id, 1, 'temporada'); anotar(nivel, 10, 'sempre') },
+  /* desmarcar devolve o nível que estava antes de marcar, ou o que o jogo contou */
+  nigFeita: id => { const nivel = 'nivel-' + id, antes = 'antes-' + id; if (quanto(id)) { anotar(id, 0, 'temporada'); return anotar(nivel, quanto(antes) || (leituraSem().L[nivel] || {n: 0}).n, 'sempre') } anotar(antes, quanto(nivel), 'sempre'); anotar(id, 1, 'temporada'); anotar(nivel, 10, 'sempre') },
 };
 /* quem escreve o número também marca o dia dele, para a conta somar daqui em diante */
 document.addEventListener('change', e => { if ((e.target.dataset || {}).tenho == 'nightmare-guardadas') guardaNig(lerQuanto(e.target.value)) });

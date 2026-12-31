@@ -30,7 +30,9 @@ function diariaGro() {
 function odyleGro() {
   const l = ODYLE_GRO.filter(([id]) => limiteGro(id)), M = SEMANA.growth.morph; if (!l.length || !M) return '';
   const n = somaGro(l, ([id]) => faltaGro(id)), total = somaGro(l, ([id]) => limiteGro(id).valor);
+  const E = leituraSem().odyle;
   return `<section class="painel"><h2>Odyle no Substance Morph</h2>
+    ${E ? `<p>Você tem <b>${num(E.base)}</b> de Odyle Energy${E.extra ? ` e mais <b>${num(E.extra)}</b> de extra` : ''}. <small>Lido em ${hora(E.t)}. Ela sobe com o tempo.</small></p>` : ''}
     <p class="quanto-gro">${n ? `<b>Falta${n > 1 ? 'm' : ''} ${n}</b> de ${total} para fazer` : `<b class="bom">Você já fez os ${total}</b>`}</p>
     ${marcas(l.map(([id, nome]) => marcaGro(id, nome)))}
     ${n ? `<p>Para fazer os ${n > 1 ? n + ' que faltam' : 'que falta'}, junte:</p><ul class="custo-gro">${[[M.odyle, 'Odyle'], [M.fine, 'Fine Odyle'], [M.pure, 'Pure Odyle'], [M.kina, 'Kina']].map(([q, nome]) => `<li><b>${num(q * n)}</b><small>${nome}</small></li>`).join('')}</ul><p class="nota">Você ganha ${num(M.energia * n)} de energia, ${num(M.energia)} em cada Morph.</p>` : ''}
@@ -52,7 +54,7 @@ function portasGro() {
 function telaGrowth() {
   if (!SEMANA.growth) return painel('Growth Dungeon', '<p>Os dados da semana não abriram. Feche o programa e abra de novo.</p>');
   const cp = D.perfil.cp;
-  return altoSem('Growth Dungeon', 'Ascension Trial e Daily Dungeon, que ficam na mesma aba do jogo', cp ? num(cp) : '', 'seu CP') + trialGro() + `<div class="duas-sem iguais">${diariaGro()}${odyleGro()}</div>` + outrosGro() + portasGro() + fontesSem('growth');
+  return altoSem('Growth Dungeon', 'Ascension Trial e Daily Dungeon, que ficam na mesma aba do jogo', cp ? num(cp) : '', 'seu CP') + avisoSem('entries', 'a Odyle Energy e os cubos', 'O resto você marca.') + trialGro() + `<div class="duas-sem iguais">${diariaGro()}${odyleGro()}</div>` + outrosGro() + portasGro() + fontesSem('growth');
 }
 function resumoGrowth() {
   const odyle = ODYLE_GRO.map(x => x[0]), grupos = [['ascension-trial-entradas'], ['daily-dungeon-entradas'], odyle].map(g => g.filter(limiteGro)).filter(g => g.length);

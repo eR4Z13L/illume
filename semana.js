@@ -1,5 +1,6 @@
 /* A semana do jogo: o que a pessoa já fez e as peças que Season, Abismo, Arena, Nightmare e Growth usam juntas.
-   A mesma marca vale em todas as páginas, porque o id é o mesmo. Cada uma guarda até quando vale e some sozinha quando o dia, a semana ou a temporada vira */
+   A mesma marca vale em todas as páginas, porque o id é o mesmo. Cada uma guarda até quando vale e some sozinha quando o dia, a semana ou a temporada vira.
+   O que o Aion2Dps leu do jogo entra no lugar da marca, e entre os dois vale o mais novo */
 let SEMANA = {};
 const COR_SEM = {Season: '#ecc987', Abismo: '#a68bff', Arena: '#ff8f8f', Nightmare: '#cf6bff', Growth: '#3cc8a0'};
 const acabouSem = (agora = Date.now()) => agora >= Date.parse(SEMANA.season.fim);
@@ -8,12 +9,50 @@ const viraEm = (periodo, agora = Date.now()) => VIRADAS[periodo] ? proximaVez(VI
 /* as entradas que o jogo conta por servidor valem para todos os personagens que a pessoa tem lá; o resto é de cada um */
 const porServidor = id => (SEMANA.doServidor ||= new Set(['abismo', 'arena', 'nightmare', 'growth'].flatMap(p => (SEMANA[p].limites || []).filter(x => x.por == 'servidor').map(x => x.id)))).has(id);
 const gavetaSem = id => porServidor(id) ? ['semanaServidor', `${perfil.r}:${perfil.s}:${id}`] : ['semana', id];
-/* só o que ainda vale e está inteiro: [até quando, quantos] */
-const marcasDe = (g, agora = Date.now()) => Object.fromEntries(Object.entries(ler(g, null) || {}).filter(([, v]) => Array.isArray(v) && v[1] > 0 && Number.isFinite(v[1]) && (!v[0] || v[0] > agora)));
-const quanto = id => { const [g, k] = gavetaSem(id); return (marcasDe(g)[k] || [0, 0])[1] };
+/* só o que ainda vale e está inteiro: [até quando, quantos, a hora da marca] */
+const marcasDe = (g, agora = Date.now()) => Object.fromEntries(Object.entries(ler(g, null) || {}).filter(([, v]) => Array.isArray(v) && v[1] >= 0 && Number.isFinite(v[1]) && (!v[0] || v[0] > agora)));
+/* a marca feita depois da leitura vale mais que ela: a pessoa sabe de algo que o jogo ainda não contou */
+const doJogoSem = (id, marca) => { const j = leituraSem().L[id]; return j && !(marca && marca[2] > j.t) ? j : null };
+const quanto = id => { const [g, k] = gavetaSem(id), m = marcasDe(g)[k], j = doJogoSem(id, m); return j ? j.n : m ? m[1] : 0 };
 function anotar(id, n, periodo = 'semana') {
   const agora = Date.now(), [g, k] = gavetaSem(id), l = marcasDe(g, agora); delete l[k];
-  if (n > 0) l[k] = [viraEm(periodo, agora), n]; gravar(g, l);
+  /* o zero só fica guardado quando corrige o que veio do jogo */
+  if (n > 0 || leituraSem().L[id]) l[k] = [viraEm(periodo, agora), n, agora]; gravar(g, l);
+}
+
+/* ---------- o que o jogo já conta ---------- */
+/* os códigos do jogo. Os cubos e a hora grátis do Abismo são o que ainda resta */
+const MOEDAS_SEM = {'oath-coins': 930100029, 'abyss-points': 930100003}, CUBOS_SEM = 60000009, ODYLE_SEM = 60000001, ABISMO_SEM = 3;
+let lidoSem = {};
+/* L: {id: {n: quantas vezes, t: a hora da leitura, fez: o quanto anda uma missão começada}}. O da semana só entra se foi lido depois da virada */
+function leituraSem(agora = Date.now()) {
+  const r = !visita() && medidor.r && medidor.r.semana || null; if (lidoSem.r === r && lidoSem.de === SEMANA && agora < lidoSem.ate) return lidoSem;
+  const vira = viraEm('semana', agora), virou = vira - 7 * DIA, fim = Date.parse(SEMANA.season.fim), acabou = agora >= fim, L = {}, parte = k => r && r[k] ? {t: Date.parse(r[k].quando), v: r[k].v} : null;
+  const S = parte('season'), M = parte('currencies'), E = parte('entries'), daSemana = E && E.t >= virou ? E : null;
+  if (S && !acabou) for (const m of SEMANA.season.missoes) if (S.v[m.cod] && (m.periodo != 'semana' || S.t >= virou)) {
+    /* com o jogo aberto na virada, a missão que não mudou ainda chega com o número da semana passada */
+    const atual = cod => { const [v, em] = S.v[cod] || [0]; return m.periodo == 'semana' && Date.parse(em) < virou ? 0 : v }, v = atual(m.cod);
+    L[m.id] = {t: S.t, ...contaSem(m, v, m.conta ? atual(m.conta) : 0)};
+    /* nos chefes de Nightmare o jogo conta os níveis do 1 ao 10 e, por último, o 10 no tempo; nos mais fáceis, só o 10 duas vezes */
+    if (m.onde == 'nightmare' && m.periodo == 'temporada' && (v || m.alvo > 2)) L['nivel-' + m.id] = {t: S.t, n: m.alvo > 2 ? Math.min(10, v) : 10};
+  }
+  if (M) for (const [id, cod] of Object.entries(MOEDAS_SEM)) if (cod in M.v && !(acabou && id == 'oath-coins')) L[id] = {t: M.t, n: M.v[cod]};
+  /* os cubos somam os personagens do servidor: vale a leitura mais nova entre eles */
+  const C = parte('servidor'), cubos = C && C.t >= virou && C.v[CUBOS_SEM], max = limiteSem('growth', 'conquest-transcendence-cubos'); if (cubos && max) L[max.id] = {t: C.t, n: Math.max(0, max.valor - cubos[1])};
+  const livre = daSemana && daSemana.v[ABISMO_SEM], odyle = E && E.v[ODYLE_SEM];
+  return lidoSem = {r, de: SEMANA, ate: acabou ? vira : Math.min(vira, fim), L, quando: {season: S && !acabou ? S.t : 0, entries: E ? E.t : 0}, virou, livre: livre && {t: E.t, ms: livre[0] || 0}, odyle: odyle && {t: E.t, base: odyle[1] || 0, extra: odyle[2] || 0}};
+}
+/* o jogo conta em minutos, monstros ou etapas; o site, em vezes. conta: nas Arcanas, as extrações ficam num contador à parte, e só a transmutação fecha a missão */
+function contaSem(m, v, conta) {
+  const feita = v >= m.alvo, q = m.quantidade > 1 ? m.quantidade : m.alvo, k = Math.floor(v * q / m.alvo);
+  if (m.conta) return {n: feita ? m.vezes : Math.min(m.vezes - 1, v ? m.vezes : conta), fez: v && !feita ? 'Falta só a transmutação' : ''};
+  return {n: feita ? m.vezes : m.vezes > 1 ? Math.floor(v * m.vezes / m.alvo) : 0, fez: !feita && k && q > m.vezes ? `Fez ${num(k)} de ${num(q)}${m.un ? ' ' + m.un : ''}` : ''};
+}
+/* o aviso de cada página: o que já vem do jogo e o que ainda é com a pessoa. parte: a leitura de que a página depende */
+function avisoSem(parte, vem, resto) {
+  const J = leituraSem(), t = J.quando[parte]; if (!t) return '';
+  return t < J.virou ? '<p class="aviso-jogo aviso-sem"><span>A semana virou depois da última leitura. <small>Entre no jogo com o Aion2Dps aberto para o Illume marcar sozinho.</small></span></p>'
+    : `<p class="aviso-jogo igual aviso-sem"><span><b>✔ Direto do jogo</b> <small>em ${hora(t)}: ${vem}. ${resto}</small></span></p>`;
 }
 /* "6 dias e 13 h", para os prazos. No último dia, as horas e os minutos */
 function prazo(t, agora = Date.now()) {
@@ -45,7 +84,8 @@ function marca({id, nome, diz = '', max = 1, vale = '', periodo = 'semana'}) {
   return `<li class="${feita ? 'feita' : ''}">${bt('semMarca', `${id}|${max}|${periodo}`, `<i class="cx" aria-hidden="true"></i><span>${esc(nome)}${diz ? `<small>${esc(diz)}</small>` : ''}</span>`, 'marca', `role="checkbox" aria-checked="${feita ? 'true' : n ? 'mixed' : 'false'}"`)}${max > 1 ? `<span class="passos">${passo(-1, '−', 'Tirar uma')}<b>${num(n)} de ${num(max)}</b>${passo(1, '+', 'Somar uma')}</span>` : ''}${vale ? `<b class="vale">${vale}</b>` : ''}</li>`;
 }
 /* uma missão da Season, igual em toda página onde ela aparece. Quem vence mais rápido já cumpre os prazos maiores */
-const missaoSem = m => ({id: m.id, nome: m.nome, diz: m.faz, max: m.vezes, vale: num(m.paga), periodo: m.periodo});
+const fezSem = id => { const [g, k] = gavetaSem(id), j = doJogoSem(id, marcasDe(g)[k]); return j && j.fez || '' };
+const missaoSem = m => ({id: m.id, nome: m.nome, diz: [m.faz, fezSem(m.id)].filter(Boolean).join('. '), max: m.vezes, vale: num(m.paga), periodo: m.periodo});
 const JUNTO_SEM = {'eternal-rest': ['nightmare-buster', '3-minutes-of-nightmare'], 'nightmare-buster': ['3-minutes-of-nightmare']};
 const marcas = l => `<ul class="marcas">${l.map(marca).join('')}</ul>`;
 /* a lista de compras, na ordem: {desenho, cor, nome, diz, preco, limite, id}. Com id e max, dá para contar o que já comprou */
@@ -71,7 +111,7 @@ const anelSem = ({t, parte, diz}) => bt('aba', t, `<span class="roda-sem" style=
 function telaSemana() {
   if (!abasVisiveis().includes('Season')) return '';
   const l = resumosSem(), agora = Date.now(), vistos = new Set(), primeiro = l.flatMap(x => x.primeiro || []).filter(([id]) => !vistos.has(id) && vistos.add(id)).map(([id, diz]) => { const v = proximaVez(EVENTOS.find(e => e.id == id), agora); return {id, diz, t: v.fecha ? 0 : v.t} }).sort((a, b) => a.t - b.t).slice(0, 3);
-  return `<section class="painel sua-semana"><div class="titulo"><div><h2>Sua semana</h2><small>Marque nas páginas o que você já fez. Zera sozinho na ${viraSem()}.</small></div><small>faltam <b>${prazo(viraEm('semana'))}</b></small></div><div class="aneis">${l.map(anelSem).join('')}</div>${primeiro.length ? `<h4>Faça primeiro</h4>${eventosSem(primeiro.map(x => [x.id, '', x.diz]))}` : ''}</section>`;
+  return `<section class="painel sua-semana"><div class="titulo"><div><h2>Sua semana</h2><small>${leituraSem().quando.season >= leituraSem().virou ? `As missões vêm do jogo, lidas em ${hora(leituraSem().quando.season)}. O resto você marca nas páginas.` : 'Marque nas páginas o que você já fez.'} Zera sozinho na ${viraSem()}.</small></div><small>faltam <b>${prazo(viraEm('semana'))}</b></small></div><div class="aneis">${l.map(anelSem).join('')}</div>${primeiro.length ? `<h4>Faça primeiro</h4>${eventosSem(primeiro.map(x => [x.id, '', x.diz]))}` : ''}</section>`;
 }
 const ACOES_SEM = {
   semMarca: v => { const [id, max, periodo] = v.split('|'); const feita = quanto(id) >= +max; anotar(id, feita ? 0 : +max, periodo); (JUNTO_SEM[id] || []).forEach(x => anotar(x, feita ? 0 : 1, periodo)) },

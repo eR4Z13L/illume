@@ -53,15 +53,17 @@ function filtroBotoesSea() {
   const f = filtroSea();
   return `<div class="troca filtro-sea">${[['sem', 'Sem PvP'], ['todas', 'Todas']].map(([v, t]) => bt('seaFiltro', v, t, 'mini ' + (f == v ? 'sel' : 'fraco'), `aria-pressed="${f == v}"`)).join('')}<small>Vale para a semana e a temporada.</small></div>`;
 }
+/* os guias só dizem o total de cada missão, e o jogo paga por etapa */
+const parteSea = l => l.some(m => !m.etapas && fezSem(m.id)) ? '<p class="nota">Uma missão começada só sai desta conta quando termina, mesmo que o jogo já tenha pago uma parte.</p>' : '';
 function painelSemanaSea() {
   const l = semanaSea(), total = pagaSea(l);
   return `<section class="painel"><div class="titulo"><h2>Missões da semana</h2><small>vira ${viraSem()}</small></div>${gruposSea(l, 'semana')}
-    <p class="total-sea"><span>Feito nesta semana</span> <b class="vale">${num(total - faltaSea(l))} de ${num(total)}</b></p></section>`;
+    <p class="total-sea"><span>Feito nesta semana</span> <b class="vale">${num(total - faltaSea(l))} de ${num(total)}</b></p>${parteSea(l)}</section>`;
 }
 function painelTemporadaSea() {
   const l = doFiltroSea('temporada');
   return `<section class="painel"><div class="titulo"><h2>Missões da temporada</h2><small>uma vez só, até o fim</small></div>${gruposSea(l, 'temporada')}
-    <p class="total-sea"><span>Ainda dá para ganhar</span> <b class="vale">${num(faltaSea(l))} de ${num(pagaSea(l))}</b></p></section>`;
+    <p class="total-sea"><span>Ainda dá para ganhar</span> <b class="vale">${num(faltaSea(l))} de ${num(pagaSea(l))}</b></p>${parteSea(l)}</section>`;
 }
 function painelDuasSea() {
   const falta = id => { const m = SEMANA.season.missoes.find(x => x.id == id); return m && !feitaSea(m) ? m : null }, l = [];
@@ -87,7 +89,7 @@ function painelLojaSea() {
 function telaSeason() {
   const fim = Date.parse(SEMANA.season.fim), acabou = acabouSem();
   const alto = acabou ? altoSem('Season', '', '', '') + `<section class="painel"><p><b class="falta">A temporada acabou em ${dataFimSea()}.</b> Estas missões e preços são dela. Atualize o Illume para ver a nova.</p></section>`
-    : altoSem('Season', `As Oath Coins valem até ${dataFimSea()}. Depois zeram.`, prazo(fim), 'para gastar as Oath Coins') + painelMetaSea();
+    : altoSem('Season', `As Oath Coins valem até ${dataFimSea()}. Depois zeram.`, prazo(fim), 'para gastar as Oath Coins') + avisoSem('season', leituraSem().L['oath-coins'] ? 'as missões e as Oath Coins' : 'as missões', 'Os pontos da semana você escreve.') + painelMetaSea();
   return alto + `<div class="duas-sem"><div>${filtroBotoesSea()}${painelSemanaSea()}${painelTemporadaSea()}</div><div>${painelDuasSea()}${painelPremioSea()}${painelLojaSea()}</div></div>` + fontesSem('season');
 }
 /* o que falta num evento, para o Início, que já mostra o nome dele ao lado */

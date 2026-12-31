@@ -36,8 +36,8 @@ function grauAre() {
 }
 function telaArena() {
   const l = modosAre(), {max, feito} = totalAre(l);
-  return `${altoSem('Arena', 'Quantas partidas ainda pagam nesta semana', num(max), 'Abyss Points por semana, no máximo')}
-    <section class="painel"><h2>O que jogar agora</h2><p>${jogarAre(l)}</p>${barraSem('Abyss Points que você já fez', feito, max, null, 'var(--ouro)')}<p class="nota">Venceu? Toque só no + de vitória. Ele já conta a partida e a missão da semana.</p></section>
+  return `${altoSem('Arena', 'Quantas partidas ainda pagam nesta semana', num(max), 'Abyss Points por semana, no máximo')}${avisoSem('season', 'as missões desta página', 'As partidas e as vitórias pagas você marca.')}
+    <section class="painel"><h2>O que jogar agora</h2><p>${jogarAre(l)}</p>${barraSem('Abyss Points que você já fez', feito, max, null, 'var(--ouro)')}<p class="nota">Venceu? Toque só no + de vitória. Ele já conta a partida${leituraSem().L['steady-efforts'] ? '. As missões vêm do jogo' : ' e a missão da semana'}.</p></section>
     <div class="tres-sem">${l.map(cartaoAre).join('')}</div>
     <div class="duas-sem iguais">${missoesTelaAre()}${grauAre()}</div>${fontesSem('arena')}`;
 }
@@ -55,7 +55,8 @@ const ACOES_ARE = {
     anotar(lim.id, Math.max(0, Math.min(lim.valor, quanto(lim.id) + +d)));
     if (tipo == 'v' && +d > 0 && m.faltaP) anotar(m.p.id, m.n + 1);
     // quem marcou a missão à mão, com mais do que o contador diz, não perde a marca
-    contamAre().forEach(([x, n], i) => { const max = SEMANA.season.missoes.find(y => y.id == x).vezes, tem = quanto(x), era = Math.min(max, antes[i][1]); if (tem <= era || n > tem) anotar(x, Math.min(max, n)) });
+    // e a contagem do jogo já inclui as partidas de antes: ela só sobe quando os contadores passam dela
+    contamAre().forEach(([x, n], i) => { if (n == antes[i][1]) return; const max = SEMANA.season.missoes.find(y => y.id == x).vezes, tem = quanto(x), era = Math.min(max, antes[i][1]), piso = (leituraSem().L[x] || {n: 0}).n; if (tem <= era || n > tem) anotar(x, Math.min(max, Math.max(n, piso))) });
   },
   areGrau: k => anotar('grau-arena', quanto('grau-arena') == +k ? 0 : +k, 'temporada'),
   areBuild: id => { ACOES_PRESETS.preUsa(id); irPara('Skills') },
