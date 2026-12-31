@@ -127,6 +127,29 @@ assert json.loads(pedir("/api/medidor", n="Ninguem", s=1, classe="Assassin")) is
 assert json.loads(pedir("/api/lutas", n="Ninguem", classe="Assassin")) in (None, {"lutas": [], "falta": 0})
 print("sem o medidor instalado: ok")
 
+# a pasta do Aion2Dps: so a pagina do Illume troca, a errada e recusada com o motivo e a certa vale na hora e na proxima vez
+so_meu = http.server.ThreadingHTTPServer(("127.0.0.1", 0), servidor.Pedido); threading.Thread(target=so_meu.serve_forever, daemon=True).start()  # o programa aberto continua lendo da pasta dele
+def mandar(corpo, **cabecalho):
+    p = urllib.request.Request(f"http://127.0.0.1:{so_meu.server_port}/api/aion2dps", json.dumps(corpo).encode(), cabecalho, method="POST")
+    try:
+        return json.loads(urllib.request.urlopen(p).read())
+    except urllib.error.HTTPError as e:
+        return e.code
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    t = pathlib.Path(t).resolve(); antes = medidor.PASTA, medidor.PADRAO, medidor.AJUSTE; medidor.PASTA = medidor.PADRAO = t / "nada"; medidor.AJUSTE = t / "cache" / "aion2dps.json"
+    certa, instalada = t / "de cima" / "Aion2Dps", t / "programa"; certa.mkdir(parents=True); instalada.mkdir(); (certa / "character.json").write_text('{"characters": {}}'); (instalada / "Aion2Dps.exe").write_text("")
+    assert mandar({"acao": "ver"}) == 403 and mandar({"acao": "usar", "pasta": str(certa)}, **{"X-Illume": "1", "Host": "outro.site"}) == 403 and medidor.PASTA == medidor.PADRAO
+    usar = lambda pasta: mandar({"acao": "usar", "pasta": pasta}, **{"X-Illume": "1"})
+    r = mandar({"acao": "ver"}, **{"X-Illume": "1"}); assert not r["achou"] and not r["escolhida"] and r["lutas"] == 0, r
+    assert "n\u00e3o existe" in usar("xyz")["erro"] and "instalado" in usar(str(instalada))["erro"] and "history.db" in usar(str(t))["erro"] and medidor.PASTA == medidor.PADRAO and not medidor.AJUSTE.exists()
+    os.environ["ILLUME_TESTE"] = str(t)
+    for jeito in (str(certa), f'"{certa}"', str(certa / "character.json"), str(certa.parent), "%ILLUME_TESTE%\\de cima\\Aion2Dps"):
+        medidor.escolher(""); r = usar(jeito); assert r["achou"] and r["escolhida"] and r["gravou"] and medidor.PASTA == certa == medidor.pasta_escolhida(), (jeito, r)
+    assert [x["usa"] for x in mandar({"acao": "procurar"}, **{"X-Illume": "1"})["achei"] if x["pasta"] == str(certa)] == [True]
+    assert not usar("")["escolhida"] and medidor.PASTA == medidor.PADRAO and medidor.pasta_escolhida() is None
+    medidor.PASTA, medidor.PADRAO, medidor.AJUSTE = antes; so_meu.shutdown()
+print("pasta do Aion2Dps ok")
+
 # lutas inventadas, gravadas como o medidor grava: uma normal, uma que ele so viu em parte e uma estragada
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
     alguem = lambda dano, parado, mortes, **k: {"name": "Fulano", "kind": "Player", "damage": dano, "idleSeconds": parado, "deaths": mortes, **k}

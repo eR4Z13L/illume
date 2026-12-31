@@ -3,10 +3,93 @@ Nada e enviado para fora. Sem o medidor instalado, devolve None e o site usa a b
 import collections, gzip, json, os, pathlib, sqlite3, threading, time
 
 AQUI = pathlib.Path(__file__).parent
-PASTA = pathlib.Path(os.environ.get("APPDATA", "")) / "Aion2Dps"
+PADRAO = pathlib.Path(os.environ.get("APPDATA", "")) / "Aion2Dps"
+AJUSTE = AQUI / "dados/cache/aion2dps.json"  # a pasta que a pessoa escolheu, quando nao e a de sempre
+DELE = ("history.db", "character.json")
 LUTAS, MINIMO = 10, 60  # quantas lutas entram na media; segundos da luta mais curta que conta
 CORRENTE = {13030000: "Quick Slice", 13040000: "Quick Slice", 13110000: "Savage Roar"}  # golpes seguintes contam na skill que abre
 guardado = {}
+
+
+class NaoServe(Exception):
+    """A pasta escolhida nao e a do Aion2Dps. O texto vai para a tela."""
+
+
+def tem_arquivos(pasta):
+    try:
+        return any((pasta / a).is_file() for a in DELE)
+    except OSError:
+        return False
+
+
+def pasta_escolhida():
+    try:
+        return pathlib.Path(json.loads(AJUSTE.read_text(encoding="utf-8"))["pasta"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+PASTA = pasta_escolhida() or PADRAO
+
+
+def escolher(texto):
+    """Passa a ler desta pasta. Aceita o caminho entre aspas, com %APPDATA% ou de um arquivo de dentro dela. Vazio volta para a de sempre."""
+    global PASTA
+    texto = os.path.expandvars(texto.strip().strip('"').strip())
+    pasta = pathlib.Path(texto) if texto else PADRAO
+    if texto:
+        if pasta.name.lower() in DELE:
+            pasta = pasta.parent
+        if not pasta.is_absolute() or not pasta.is_dir():
+            raise NaoServe("Essa pasta n\u00e3o existe neste PC. Confira se copiou o caminho inteiro.")
+        if not tem_arquivos(pasta) and tem_arquivos(pasta / "Aion2Dps"):  # colou a pasta de cima
+            pasta = pasta / "Aion2Dps"
+        if not tem_arquivos(pasta):
+            raise NaoServe("Essa \u00e9 a pasta onde o programa foi instalado. A que serve \u00e9 a outra, onde ele guarda o que l\u00ea do jogo: siga os passos acima." if (pasta / "Aion2Dps.exe").is_file()
+                           else "N\u00e3o achei o history.db nem o character.json dentro dessa pasta.")
+    if pasta == PADRAO:
+        AJUSTE.unlink(missing_ok=True)
+    else:
+        AJUSTE.parent.mkdir(parents=True, exist_ok=True)
+        AJUSTE.write_text(json.dumps({"pasta": str(pasta)}), encoding="utf-8")
+    PASTA = pasta
+
+
+def retrato(pasta):
+    """O que ha numa pasta do Aion2Dps: quando ele gravou, quantas lutas e a hora da ultima (em milissegundos)."""
+    r = {"pasta": str(pasta), "gravou": None, "lutas": 0, "luta": None}
+    try:
+        r["gravou"] = round(1000 * max((pasta / a).stat().st_mtime for a in DELE if (pasta / a).is_file()))
+    except (OSError, ValueError):
+        pass
+    try:
+        if (pasta / "history.db").is_file():
+            con = sqlite3.connect("file:" + urllib_path(pasta / "history.db") + "?mode=ro", uri=True, timeout=3)
+            try:
+                r["lutas"], ultima = con.execute("select count(*), max(start_utc) from fights").fetchone()
+                r["luta"] = ultima and (ultima - 621355968000000000) // 10000
+            finally:
+                con.close()
+    except sqlite3.Error:  # banco em uso ou de outra versao
+        pass
+    return r
+
+
+def conexao():
+    return {**retrato(PASTA), "achou": tem_arquivos(PASTA), "escolhida": PASTA != PADRAO}
+
+
+def procurar():
+    """As pastas do Aion2Dps nos lugares de costume, a que gravou por ultimo primeiro."""
+    casa, programa = pathlib.Path.home(), NOMES.parents[1]
+    lugares = [PASTA, PADRAO, programa, programa / "data", pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Aion2Dps", *(casa / p / "Aion2Dps" for p in ("Documents", "Desktop", "Downloads", "OneDrive/Documents")),
+               *(pathlib.Path(d, "/", *p, "Aion2Dps") for d in {casa.drive, AQUI.drive} for p in ((), ("Games",), ("Jogos",), ("Program Files",)))]
+    try:
+        lugares += [u / "AppData/Roaming/Aion2Dps" for u in casa.parent.iterdir()]  # outro usuario do Windows
+    except OSError:
+        pass
+    achei = {os.path.normcase(p): p for p in lugares if p.is_absolute() and tem_arquivos(p)}
+    return sorted(({**retrato(p), "usa": p == PASTA} for p in achei.values()), key=lambda x: -(x["gravou"] or 0))
 
 
 # a barra do jogo tem 12 colunas, em 3 grupos de 4: skills, vagas de estigma e, no fim, Q, E e os botoes do mouse.

@@ -10,7 +10,7 @@ import oficial
 
 PORTA = 8777
 AQUI = pathlib.Path(__file__).parent
-ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "presets", "dps", "pantheon", "titulos", "genus", "eventos", "arcanas", "cp", "mapa", "sorteio", "lutas", "semana", "abismo", "arena", "nightmare", "growth", "season", "bosses", "app")},
+ARQUIVOS = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("topo", "builds", "dano", "barra", "presets", "dps", "pantheon", "titulos", "genus", "eventos", "arcanas", "cp", "mapa", "sorteio", "lutas", "semana", "abismo", "arena", "nightmare", "growth", "season", "bosses", "conexao", "app")},
             **{f"/dados/{n}.json": (f"dados/{n}.json", "application/json") for n in ("classes", "coreia", "sorteio", "dae", "jogo", "dano", "pantheon", "titulos", "genus", "espec", "cp", "semana", "bosses")},
             **{f"/dados/mapas/{p.name}": (f"dados/mapas/{p.name}", "application/json") for p in (AQUI / "dados/mapas").glob("*.json")},
             **{f"/pantheon/{p.name}": (f"pantheon/{p.name}", "image/webp") for p in (AQUI / "pantheon").glob("*.webp")},
@@ -62,6 +62,16 @@ API = {"/api/personagem": personagem, "/api/plano": plano, "/api/niveis": lambda
        "/api/versao": lambda a: atualizar.nova()}
 
 
+def aion2dps(servidor, a):
+    """Mostra de que pasta o Illume le o Aion2Dps, procura outras e troca."""
+    if a.get("acao") == "usar":
+        medidor.escolher(str(a.get("pasta") or ""))
+    return {**medidor.conexao(), **({"achei": medidor.procurar()} if a.get("acao") == "procurar" else {})}
+
+
+MUDAM = {"/api/atualizar": lambda servidor, a: atualizar.instalar(servidor), "/api/aion2dps": aion2dps}
+
+
 class Pedido(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
@@ -83,13 +93,13 @@ class Pedido(BaseHTTPRequestHandler):
         self.responder(status, tipo, corpo)
 
     def do_POST(self):
-        """Instalar a versao nova. So a pagina do Illume consegue pedir: outro site nao pode mandar este cabecalho, nem chegar aqui por outro nome."""
-        if self.path != "/api/atualizar" or self.headers.get("X-Illume") != "1" or self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+        """O que muda alguma coisa neste PC. So a pagina do Illume consegue pedir: outro site nao pode mandar este cabecalho, nem chegar aqui por outro nome."""
+        if self.path not in MUDAM or self.headers.get("X-Illume") != "1" or self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
             return self.responder(403, "text/plain", b"nao permitido")
         try:
-            r = atualizar.instalar(self.server)
+            r = MUDAM[self.path](self.server, json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 5000)) or b"{}"))
         except Exception as e:
-            r = {"erro": str(e)} if isinstance(e, atualizar.NaoDeu) else {"erro": DEU_ERRADO, "detalhe": f"{type(e).__name__}: {e}"[:200]}
+            r = {"erro": str(e)} if isinstance(e, (atualizar.NaoDeu, medidor.NaoServe)) else {"erro": DEU_ERRADO, "detalhe": f"{type(e).__name__}: {e}"[:200]}
         self.responder(200, "application/json", json.dumps(r).encode())
 
     def responder(self, status, tipo, corpo):

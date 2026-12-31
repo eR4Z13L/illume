@@ -736,6 +736,7 @@ const PARADAS = [
   ['Growth', 'As entradas que somem na quarta e as masmorras que o seu CP já abre.'],
   ['Builds', 'Monte uma build, guarde quantas quiser e use qualquer uma como meta.'],
   ['Classes', 'O que os melhores de cada classe usam: skills, peças, Arcanas e tabuleiros.'],
+  ['Aion2Dps', 'A conexão com o programa que grava as suas lutas: de que pasta o Illume lê e o que já chegou.'],
 ];
 const barraDe = (nome, parte, diz) => `<div class="medida"><span>${esc(nome)}</span><div class="barra"><i style="width:${Math.min(100, 100 * parte)}%"></i></div><b>${diz}</b></div>`;
 const AMOSTRAS = {
@@ -778,7 +779,7 @@ const ACOES_INICIO = {
   mapaDoInicio: k => { irPara('Mapa'); desenhar(); MAPA.ACOES.mapaIr(k) }, verBuildDoInicio: v => { irPara('Builds'); ACOES.verBuild(v) },
 };
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Bosses: () => telaBosses(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth()};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Bosses: () => telaBosses(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth(), Aion2Dps: () => telaConexao()};
 const DA_SEMANA = ['Season', 'Abismo', 'Arena', 'Nightmare', 'Growth'];
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
@@ -789,6 +790,7 @@ const DESENHOS = {
   Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4', Bosses: 'M5 3c0 4 1 6 3 7M19 3c0 4-1 6-3 7M12 8c-4 0-6.500 2.800-6.500 6.300 0 2 1 3.400 2.500 4.200V21h8v-2.500c1.500-.8 2.500-2.200 2.500-4.200C18.500 10.800 16 8 12 8zM9.300 14h.01M14.700 14h.01',
   Season: 'M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500L12 17.300l-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.900z', Abismo: 'M12 2l7 8-7 12-7-12zM5 10h14M12 2l-3 8 3 12 3-12z',
   Arena: 'M4 4l12 12M20 4L8 16M4 4v3.500l9.500 9.500M20 4v3.500L10.500 17M5 15l4 4M19 15l-4 4M6 18l-2.500 2.500M18 18l2.500 2.500', Nightmare: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM16 4v4M14 6h4', Growth: 'M4 21V10a8 8 0 0 1 16 0v11M4 21h16M12 17v-7M9 12.500l3-3 3 3',
+  Aion2Dps: 'M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4',
   Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
   Genus: 'M12 12.500c-3 0-5.500 2.600-5.500 5 0 1.500 1.200 2.500 2.700 2.500 1 0 1.800-.500 2.800-.500s1.800.500 2.800.500c1.500 0 2.700-1 2.700-2.500 0-2.400-2.500-5-5.500-5zM5.300 9.500v1.800M9.500 5v2.200M14.500 5v2.200M18.700 9.500v1.800',
   Títulos: 'M3 7h18v7H3zM6.5 14v6l2.500-1.800L11.500 20v-6M8 10.500h8',
@@ -796,7 +798,7 @@ const DESENHOS = {
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
 /* sem personagem dá para montar build e ver o mapa; num perfil da Coreia, as peças no lugar das builds */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa', ...(BOSSES.grupos ? ['Bosses'] : [])] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (t != 'Bosses' || BOSSES.grupos) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa', ...(BOSSES.grupos ? ['Bosses'] : []), 'Aion2Dps'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (t != 'Bosses' || BOSSES.grupos) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
 const doEndereco = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } };
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
@@ -819,7 +821,7 @@ function desenhar() {
   abaPintada = aba; document.title = `${NOME_ABA[aba] || aba} · Illume`; $('tela').classList.toggle('entra', mudou); document.body.classList.toggle('no-mapa', aba == 'Mapa');
   pintar('faixa', telaFaixa());
   pintar('abas', telaAbas()); pintar('baixo', telaBaixo()); marcarAba(); pintar('quem', telaQuem()); pintar('acoes', telaAcoes()); pintar('suaMeta', barraDaMeta());
-  pintar('tela', ['Início', 'Builds', 'Classes', 'Mapa', 'Bosses'].includes(aba) || D ? telaDe(aba) : erro ? telaInicio() : ESQUELETO);
+  pintar('tela', ['Início', 'Builds', 'Classes', 'Mapa', 'Bosses', 'Aion2Dps'].includes(aba) || D ? telaDe(aba) : erro ? telaInicio() : ESQUELETO);
   textos.forEach(([id, v]) => { if ($(id)) $(id).value = v });
   if (!mudou) document.querySelectorAll('details').forEach(d => d.open = abertos.has(titulo(d)));
   if (escrito != null && $(foco)) $(foco).value = escrito;
@@ -884,7 +886,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...ACOES_BOS, ...MAPA.ACOES,
+  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...ACOES_BOS, ...ACOES_CON, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || ACOES[el.dataset.a](el.dataset.v, el) === false) return; anotarBuild(); desenhar() });
 /* a build aberta entra no histórico: o Voltar do navegador fecha a build antes de sair da página */
@@ -896,7 +898,7 @@ document.addEventListener('mouseover', e => { if (balao.fixo) return; const s = 
 document.addEventListener('click', e => { const s = pecaDe(e); if (s) balao.fixo && balao.slot == s ? fecharBalao() : abrirBalao(s, true); else if (balao.slot && !e.target.closest('#balao')) fecharBalao() });
 document.addEventListener('keydown', e => { if (e.key == 'Escape') fecharBalao() });
 document.addEventListener('scroll', () => { if (balao.slot) abrirBalao(balao.slot) }, {passive: true});
-document.addEventListener('submit', e => { e.preventDefault(); procurar(e.target) });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id != 'formPasta') return procurar(e.target); const v = $('conPasta').value.trim(); if (v) pedirConexao({acao: 'usar', pasta: v}) });
 addEventListener('popstate', e => { const v = doEndereco(); if (abasVisiveis().includes(v)) { vendoBuild = v == 'Builds' && e.state ? e.state.build : null; irPara(v, false); desenhar() } });
 document.addEventListener('change', e => { const n = e.target.dataset.meta, v = parseInt(e.target.value, 10); if (!n) return; e.target.defaultValue = e.target.value; if (v > 0) mudarMeta(n, v - (metas[n] || sk(n).v)); e.target.value = e.target.defaultValue = metas[n] });
 document.addEventListener('change', e => { if (e.target.id == 'cristais') { const v = Math.round(+e.target.value), b = tabu > 4 ? tabu : ''; const min = b ? cristaisEm(b).usados : usados(); if (v > 0) { gravar('cristais' + b, {v: Math.min(999, Math.max(v, min)), de: 'meu'}); if (v < min) avisar(`Você já usa ${min} cristais aqui, então o total não pode ser menor.`) } else avisar('Escreva quantos cristais você tem, em número.'); desenhar(); if (!b) pedirPlano() } });
@@ -924,7 +926,7 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('visibilitychange', relogio);
 const longe = () => document.body.classList.toggle('longe', !document.hasFocus()); addEventListener('focus', longe); addEventListener('blur', longe); longe(); // com a pessoa no jogo, o fundo para de mexer
-addEventListener('focus', () => { if (D && medidor.leu) { medidor.vez = 0; lutas.vez = -1; pedirMedidor() } }); // voltou do jogo: a barra, as Arcanas ou as lutas podem ter mudado
+addEventListener('focus', () => { if (D && medidor.leu) { medidor.vez = 0; lutas.vez = -1; pedirMedidor() } if (aba == 'Aion2Dps' && !conexao.lendo && conexao.r) pedirConexao({acao: 'ver'}, true) }); // voltou do jogo: a barra, as Arcanas ou as lutas podem ter mudado
 
 /* ---------- início ---------- */
 /* recarregar a página volta para o mesmo lugar: a aba vem do endereço; o que estava aberto nela, daqui */
