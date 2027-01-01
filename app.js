@@ -120,10 +120,13 @@ function gastarCp(de, verba) {
   const r = {}; for (let i = nomes.length - 1, g = verba; i >= 0; i--) { const n = nomes[i]; r[n] = volta[i][g]; g -= custoPontos(r[n]) - custoPontos(de[n]) }
   return r;
 }
-/* a divisão que mais soma CP, começando do zero. l: [skill, nível dos pontos hoje, nível novo] */
-function divisaoCp() {
-  const hoje = Object.fromEntries(comPontos().filter(s => pontosDe(s.n)).map(s => [s.n, pontosDe(s.n)])), nomes = Object.keys(hoje), v = gastarCp(Object.fromEntries(nomes.map(n => [n, 1])), Math.max(0, orcamento().total - nomes.length));
-  return {l: nomes.map(n => [n, hoje[n], v[n]]), cp: cpSeMudar(Object.fromEntries(nomes.map(n => [n, v[n] - hoje[n]])))};
+/* a divisão que mais soma CP com esse total de pontos. l: [skill, nível dos pontos hoje, nível novo]. No empate, fica a que não precisa zerar nada e, antes dela, a de hoje */
+let contaDiv = {};
+function divisaoCp(total = orcamento().total) {
+  const de = JSON.stringify([perfil.c, total, comPontos().map(s => [s.n, s.v, pontosDe(s.n), mediana(s.n)])]); if (contaDiv.de == de) return contaDiv.r;
+  const hoje = Object.fromEntries(comPontos().filter(s => pontosDe(s.n)).map(s => [s.n, pontosDe(s.n)])), nomes = Object.keys(hoje), cp = v => cpSeMudar(Object.fromEntries(nomes.map(n => [n, v[n] - hoje[n]]))), sobra = total - soma(nomes.map(n => custoPontos(hoje[n])));
+  let v = gastarCp(Object.fromEntries(nomes.map(n => [n, 1])), Math.max(0, total - nomes.length)); if (sobra >= 0) for (const x of [gastarCp(hoje, sobra), hoje]) if (cp(x) > cp(v) - 1) v = x;
+  contaDiv = {de, r: {l: nomes.map(n => [n, hoje[n], v[n]]), cp: cp(v)}}; return contaDiv.r;
 }
 
 /* ---------- cristais do Daevanion ---------- */
@@ -561,7 +564,7 @@ const slotSkill = (n, {k = '', fixa, nivel, usada} = {}) => { const s = n && sk(
 const deLugar = (n, carta) => soma(D.itens.filter(x => x.slot > 40 == carta).map(x => doItem(x, n)));
 const DE_ONDE = n => [[pontosDe(n), 'de pontos'], [nosAbertos(n), 'do Daevanion'], [deLugar(n, true), 'das Arcanas'], [deLugar(n, false), 'do equipamento']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
 const skNivel = (n, t, cl = '') => `<span class="at ${cl}">${sk(n) ? `<img src="${esc(sk(n).i)}" alt="">` : ''}${esc(n)} ${t}</span>`;
-const telaSkills = () => telaPresets() + telaNiveis();
+const telaSkills = () => telaPresets() + telaPontosCp() + telaNiveis();
 const PRECO_TXT = 'Cada nível custa 1 ponto até o 4, 2 do 5 ao 7 e 4 do 8 ao 10.', CP_NIVEL_TXT = 'Cada nível de skill soma 100 de CP até o 14 e 200 do 15 em diante. A ativa ganha mais 400 ao chegar no 12 e mais 600 no 16, e a passiva mais 100 no 20.';
 function telaNiveis() {
   if (semComparar()) return convite('Escolha uma meta para pôr o nível que você quer em cada skill e ver como chegar lá.') + telaOutrasSkills() + telaMelhoresEspec();
@@ -610,19 +613,28 @@ function telaOutrasSkills() {
   return `<div class="painel"><div class="titulo"><h2>${sem ? 'Suas skills' : 'Outras skills'}</h2>${sem ? '' : '<small>clique para pôr uma meta</small>'}</div><div class="outras-sk">${grupo('Active', 'Ativas') + grupo('Passive', 'Passivas') + grupo('Dp', 'Estigmas', sem ? '' : 'têm pontos próprios, então não entram nas metas')}</div></div>`;
 }
 
+/* ---------- o máximo de Combat Power: um quadro fixo na página Skills, em qualquer meta ---------- */
+let verPts = null; // o que a pessoa pediu no quadro: {c: personagem, total: pontos, aberto}
+const pedePts = () => verPts && verPts.c == perfil.c ? verPts : {};
+function telaPontosCp() {
+  if (!faixaCp()) return ''; // Coreia: as regras de lá são outras
+  const o = orcamento(), pede = pedePts(), total = pede.total || o.total, V = divisaoCp(total), aberto = pede.aberto ?? (focoCp() == 'cp' && V.cp >= 100), uso = o.total - o.livres;
+  return `<div class="painel"><div class="titulo"><div><h2>Níveis para o máximo de Combat Power</h2><small>com o personagem como está hoje, sem trocar nenhuma peça</small></div>${aberto && V.cp >= 1 ? seloCp({v: V.cp, fora: [], det: 'mais especializações abertas e níveis altos'}) : ''}</div>
+    <div class="linha-pts"><label for="ptsCp">Pontos de skill</label><input type="number" id="ptsCp" inputmode="numeric" min="1" max="999" value="${total}">${bt('pontosCp', '', aberto ? 'Calcular de novo' : 'Ver os níveis', 'mini')}${aberto ? bt('pontosFecha', '', 'Fechar', 'link') : ''}<small>${num(uso)} em uso${o.livres ? ` e ${num(o.livres)} sem usar` : ''}.${D.perfil.nivel < 45 ? ' Antes do nível 45 o Illume só conhece os pontos que já viu. Se no jogo você tiver mais, corrija o número.' : ''}</small></div>${aberto ? telaDivisao(V, total) : ''}</div>`;
+}
 /* os quadros seguem a tela de skills do jogo: a mesma ordem, cinco por linha, e o nível final, já com Daevanion, Arcanas e peças */
-function telaDivisao(V) {
+function telaDivisao(V, total) {
   const quadro = ([n, de, ate]) => { const s = sk(n), fim = s.v - de + ate, c = ate > de ? 'sobe' : ate < de ? 'desce' : ''; return `<div class="${c}" title="${esc(n)}: ${ate} de pontos${fim > ate ? ` e ${fim - ate} de bônus` : ''}"><img src="${esc(s.i)}" alt="${esc(n)}">${c ? `<small>era ${s.v}</small>` : ''}<b>Lv.${fim}</b></div>` };
   const grupo = (c, t) => `<section><h4>${t}</h4><div class="como-jogo">${D.skills.map(s => V.l.find(x => x[0] == s.n)).filter(x => x && sk(x[0]).c == c).map(quadro).join('')}</div></section>`;
-  const muda = (cor, t, l) => l.length ? `<p><b class="${cor}">${t}:</b> ${l.map(([n, de, ate]) => `${esc(n)} para ${sk(n).v - de + ate}`).join(', ')}.</p>` : '';
-  return `<div class="painel"><div class="titulo"><div><h2>Repartir os pontos para mais Combat Power</h2><small>com os mesmos pontos, sem trocar nenhuma peça</small></div>${seloCp({v: V.cp, fora: [], det: 'mais especializações abertas e níveis altos'})}</div>
-    <div class="divisao">${grupo('Active', 'Ativas')}${grupo('Passive', 'Passivas')}<section><h4>O que mudar no jogo</h4>${muda('bom', 'Suba', V.l.filter(x => x[2] > x[1]))}${muda('falta', 'Desça', V.l.filter(x => x[2] < x[1]))}<p class="nota">Os números são os que aparecem na tela de skills, já com os bônus.${classe() == 'Assassin' ? '' : ' A conta foi medida num Assassin, então confira se o seu CP subiu.'} O dano pode mudar um pouco. Antes, tire uma foto de como está hoje.</p></section></div></div>`;
+  const sobe = V.l.filter(x => x[2] > x[1]), desce = V.l.filter(x => x[2] < x[1]), lista = (cor, t, l) => l.length ? `<p><b class="${cor}">${t}:</b> ${l.map(([n, de, ate]) => `${esc(n)} para ${sk(n).v - de + ate}`).join(', ')}.</p>` : '', vai = num(Math.round(D.perfil.cp + V.cp));
+  const fim = !sobe.length && !desce.length ? '<p class="bom">✔ Nada para mudar: a divisão de hoje já é a que mais soma com esses pontos.</p>' : `<p>${V.cp < 0 ? `Com ${num(total)} pontos, menos do que estão em uso, o melhor fica perto de <b>${vai}</b> de CP.` : `De ${num(D.perfil.cp)} para perto de <b>${vai}</b> de CP.`}</p>${lista('bom', 'Suba', sobe)}${lista('falta', 'Desça', desce)}`;
+  return `<div class="divisao">${grupo('Active', 'Ativas')}${grupo('Passive', 'Passivas')}<section><h4>O que mudar no jogo</h4>${fim}<p class="nota">Os números são os que aparecem na tela de skills, já com os bônus.${classe() == 'Assassin' ? '' : ' A conta foi medida num Assassin, então confira se o CP subiu.'}${sobe.length || desce.length ? ' O dano pode mudar um pouco.' : ''}${desce.length ? ' Antes de zerar, tire uma foto de como está hoje.' : ''}</p></section></div>`;
 }
 /* com foco em CP: onde pôr os pontos, o que mais sobe nível de skill e, à parte, a disposição, que é só dano */
 function painelSkillsCp(semCp) {
   const {L} = missoes(), livres = L.filter(x => tipo(x) == 'sk' && x.id != 'sk:cp'), l = grupos(L).filter(g => g.cat != 'Skills' && g.cat != 'Pantheon').map(g => ({g, p: g.passos.filter(x => x.cp && (['us', 'en', 'tr', 'dae'].includes(tipo(x)) || tipo(x) == 'sb' && x.entra.some(y => sk(y[0]))))})).filter(x => x.p.length).sort((a, b) => somaCp({passos: b.p}) - somaCp({passos: a.p})).slice(0, 5);
-  const V = divisaoCp(), muda = L.some(x => x.id == 'sk:cp');
-  return `${muda ? telaDivisao(V) : ''}<div class="painel skills-cp"><section><h2>Onde pôr os pontos pelo Combat Power</h2><p>${livres.length ? `Você tem pontos livres. Ponha em ${livres.map(x => `<b>${esc(x.onde.nome)}</b> ${esc(x.entra[0][0])} ${seloCp(x.cp)}`).join(', ')}.` : muda ? '<b>Dá para somar mais com os mesmos pontos:</b> a divisão está no quadro de cima.' : '<b>A sua divisão já é a que mais soma Combat Power.</b>'}</p><p class="nota">${CP_NIVEL_TXT} ${PRECO_TXT}</p></section>
+  const muda = L.some(x => x.id == 'sk:cp');
+  return `<div class="painel skills-cp"><section><h2>Onde pôr os pontos pelo Combat Power</h2><p>${livres.length ? `Você tem pontos livres. Ponha em ${livres.map(x => `<b>${esc(x.onde.nome)}</b> ${esc(x.entra[0][0])} ${seloCp(x.cp)}`).join(', ')}.` : muda ? '<b>Dá para somar mais com os mesmos pontos:</b> os níveis estão em "Níveis para o máximo de Combat Power", acima.' : '<b>A sua divisão já é a que mais soma Combat Power.</b>'}</p><p class="nota">${CP_NIVEL_TXT} ${PRECO_TXT}</p></section>
     <section><h4>O que ainda sobe nível de skill</h4>${l.map(({g, p}) => `<div class="li">${g.img ? `<img src="${esc(g.img)}" alt="">` : `<i class="ic">${icone(g.cat)}</i>`}<span>${bt('ver', g.k, esc(g.nome), 'link')} <small>${g.k == 'dae:cp' ? 'trocar nós' : esc([...new Set(p.map(x => x.verbo.toLowerCase()))].join(' ou '))}</small></span>${seloCp({v: somaCp({passos: p}), fora: [], det: p.length == 1 ? p[0].cp.det : ''})}</div>`).join('') || '<p class="bom">Nada pendente nas cartas e nos nós.</p>'}</section>
     <section><h4>Disposição <small>só muda o dano</small></h4><p>${semCp} ${temDps() ? 'A melhor ordem para o dano está na Calculadora, em "Testar outras ordens".' : 'A estimativa desta classe ainda não testa a ordem da barra, então fique com a que você já usa.'}</p></section></div>`;
 }
@@ -916,6 +928,11 @@ async function pedirPlano() {
 }
 /* ---------- ações ---------- */
 const ACOES = {
+  pontosCp: () => {
+    const v = Math.round(+$('ptsCp').value), n = comPontos().filter(s => pontosDe(s.n)).length, t = Math.min(v, n * custoPontos(MAX_PONTOS)); if (!(v >= n)) { avisar(`Escreva quantos pontos de skill o personagem tem, contando o nível 1 de cada skill: pelo menos ${n}.`); return false }
+    if (D.perfil.nivel < 45) gravar('pts', t); verPts = {c: perfil.c, total: t, aberto: true}; $('ptsCp').value = t;
+  },
+  pontosFecha: () => { verPts = {c: perfil.c, aberto: false}; $('ptsCp').value = orcamento().total },
   recarregar: () => { location.reload(); return false }, dePlano: () => { pedirPlano() },
   aba: v => { if (v == 'Builds') { voltaBuild = ''; if (aba == v) vendoBuild = null } irPara(v) }, ver: verMissao, verDae: v => { const outra = v == 'meus' ? 'meta' : 'meus'; gravar('verDae', ler('verDae', '') == outra ? '' : outra) }, /* desligar a única ligada acende a outra: o tabuleiro nunca fica vazio */ melhores: v => { melhores = v; gravar('melhores', v) },
   visitaMeta: () => { const c = perfil; abrir(ler('principal', null)); usarAlvo(c); return false },
@@ -936,7 +953,7 @@ const pecaDe = e => { const el = e.target.closest && e.target.closest('[data-pec
 const dicaDe = e => { const el = e.target.closest && e.target.closest('[data-dica]'); return el && +el.dataset.dica }; // só mostra ao passar; o clique ali já faz outra coisa
 document.addEventListener('mouseover', e => { if (balao.fixo) return; const s = pecaDe(e) || dicaDe(e); if (s) { if (s != balao.slot) abrirBalao(s, false) } else if (balao.slot && !e.target.closest('#balao')) fecharBalao() });
 document.addEventListener('click', e => { const s = pecaDe(e); if (s) balao.fixo && balao.slot == s ? fecharBalao() : abrirBalao(s, true); else if (balao.slot && !e.target.closest('#balao')) fecharBalao() });
-document.addEventListener('keydown', e => { if (e.key == 'Escape') fecharBalao() });
+document.addEventListener('keydown', e => { if (e.key == 'Escape') fecharBalao(); if (e.key == 'Enter' && e.target.id == 'ptsCp' && ACOES.pontosCp() !== false) desenhar() });
 document.addEventListener('scroll', () => { if (balao.slot) abrirBalao(balao.slot) }, {passive: true});
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id != 'formPasta') return procurar(e.target); const v = $('conPasta').value.trim(); if (v) pedirConexao({acao: 'usar', pasta: v}) });
 addEventListener('popstate', e => { const v = doEndereco(); if (abasVisiveis().includes(v)) { vendoBuild = v == 'Builds' && e.state ? e.state.build : null; irPara(v, false); desenhar() } });
