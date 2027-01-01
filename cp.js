@@ -27,10 +27,21 @@ function cpLista(l) {
 }
 const cpAtributos = a => a ? cpLista(Object.entries(a).map(([k, x]) => { const [n, c] = CHAVE_CP[k] || [k]; return [n, x / (c || 1), !!c] })) : null;
 const cpDeus = pontos => faixaCp() && {v: faixaCp().deus * pontos, min: false, fora: [], det: `${sinal(pontos)} ponto${Math.abs(pontos) == 1 ? '' : 's'} de deus`};
-const pesoSkill = n => { const f = faixaCp(), s = sk(n); return f && (s && f.skill[s.c] || f.skill.Active) || null };
+/* O CP de uma skill no nível v, que é o final, com os bônus. Medido num Assassin em 01/01/2027, enquanto ele repartia os pontos: as 27 divisões que o medidor anotou batem exatamente */
+const cpNivelSk = (c, v) => 100 * v + 100 * Math.max(0, v - 14) + (c == 'Active' ? 400 * (v >= 12) + 600 * (v >= 16) : 100 * (v >= 20));
+function cpDeSkill(n, v) {
+  const f = faixaCp(), s = sk(n); if (!f || !s || s.c == 'Dp') return f ? (f.skill[s && s.c] || f.skill.Active) * v : 0;
+  const a = Math.max(0, Math.floor(v)), r = Math.max(0, v - a), x = cpNivelSk(s.c, a); return r ? x + r * (cpNivelSk(s.c, a + 1) - x) : x; // nível quebrado: a média de um sorteio
+}
+/* quanto o CP muda quando as skills sobem ou descem. o: {skill: níveis} */
+const cpSeMudar = o => soma(Object.entries(o).map(([n, q]) => { const v = (sk(n) || {v: 0}).v; return cpDeSkill(n, v + q) - cpDeSkill(n, v) }));
+/* as skills que uma peça leva e as que a outra traz, numa conta só. Cada lista: [{n, v}] */
+const trocaSk = (sai, entra = []) => { const o = {}; for (const s of sai) o[s.n] = (o[s.n] || 0) - s.v; for (const s of entra) o[s.n] = (o[s.n] || 0) + s.v; return o };
+/* cada nó de skill vale a média dos nós dela, para a soma não depender de qual abre primeiro */
+const cpNoSk = x => { const n = (x.ef[0] || '').replace(/ \+1$/, ''), l = nosDe(n).length, s = sk(n), sem = s ? s.v - nosAbertos(n) : 0; return l ? (cpDeSkill(n, sem + l) - cpDeSkill(n, sem)) / l : cpDeSkill(n, 1) };
 const niveisTxt = q => `${sinal(q)} ${Math.abs(q) == 1 ? 'nível' : 'níveis'} de skill`;
-/* passar pontos tira de um lado e põe no outro: só os pontos livres somam */
-const cpSkill = (n, q = 1, tira = []) => { if (!faixaCp()) return null; const saldo = q - soma(tira.map(x => x[1])); return {v: pesoSkill(n) * q - soma(tira.map(([d, k]) => pesoSkill(d) * k)), min: false, fora: [], det: saldo ? niveisTxt(saldo) : 'os níveis só mudam de skill'} };
+/* passar pontos tira níveis de um lado e põe no outro: o CP muda porque cada nível vale e custa diferente */
+const cpSkill = (n, q = 1, tira = []) => { if (!faixaCp()) return null; const saldo = q - soma(tira.map(x => x[1])); return {v: cpSeMudar({[n]: q, ...Object.fromEntries(tira.map(([d, k]) => [d, -k]))}), min: false, fora: [], det: saldo ? niveisTxt(saldo) : 'o total de níveis não muda'} };
 
 /* peça do personagem indo de um nível a outro; acima do máximo, os níveis são os da amplificação */
 const chaveNivel = (c, de, ate) => [c.slot, c.id, de, ate].join(':');
@@ -38,13 +49,13 @@ const cpNivel = (c, de, ate) => cpAtributos(NIVEIS[chaveNivel(c, de, ate)]);
 /* o % que cada nível de amplificação dá, que não aparece nos atributos da peça: 1% de dano na arma, 0,5% nos acessórios e 0,5% de redução nas armaduras */
 const cpAmpl = c => (c.ampl || 0) * (c.slot > 2 ? .5 : 1) * (pesoCp(c.slot <= 2 || c.slot >= 10 && c.slot != 19 ? 'Damage Boost' : 'Damage Tolerance') || 0);
 const basePeca = c => (c.base || []).map(([n, v, x]) => [n, numero(v) + numero(x || 0)]), linhasPeca = l => l.map(x => [x[0], numero(x[1])]);
-const cpSkillsPeca = c => soma(c.skills.map(s => (pesoSkill(s.n) || 0) * s.v));
-/* tudo o que uma peça soma hoje, com linhas, pedras, skills e amplificação */
-const cpDaPeca = c => cpLista([...basePeca(c), ...linhasPeca(c.sub || []), ...linhasPeca(c.mg || [])]).v + cpSkillsPeca(c) + cpAmpl(c);
+const cpSkillsPeca = c => -cpSeMudar(trocaSk(c.skills)); // o que se perde sem ela
+/* o que uma peça soma hoje, com linhas, pedras e amplificação. As skills entram à parte */
+const cpDaPeca = c => cpLista([...basePeca(c), ...linhasPeca(c.sub || []), ...linhasPeca(c.mg || [])]).v + cpAmpl(c);
 /* troca por uma peça com atributos conhecidos, no nível máximo; com um jogador na comparação, vale a peça dele como está */
 function cpTroca(c, nome) {
   const f = faixaCp(), nova = CP.pecas[nome], dele = alvo && alvo.itens.find(x => x.slot == c.slot); if (!f) return null;
-  if (dele && dele.nome == nome) return {v: cpDaPeca(dele) - cpDaPeca(c), min: false, fora: [], det: `como a de ${alvo.nome}, com as linhas e as pedras dele`};
+  if (dele && dele.nome == nome) return {v: cpDaPeca(dele) - cpDaPeca(c) + cpSeMudar(trocaSk(c.skills, dele.skills)), min: false, fora: [], det: `como a de ${alvo.nome}, com as linhas e as pedras dele`};
   if (!nova) return null; const {deuses, ...a} = nova, n = cpAtributos(a);
   return {...n, v: n.v + f.deus * deuses - cpLista([...basePeca(c), ...linhasPeca(c.sub)]).v - cpAmpl(c), det: `no nível máximo, menos o que a sua dá`};
 }
@@ -54,16 +65,16 @@ function cpTroca(c, nome) {
 const deusPorMais = conj => SEASON2.includes(conj) ? 2 : 1, pontosCarta = (conj, mais, grau) => ({Unique: 20, Legend: 16})[grau] + deusPorMais(conj) * mais;
 const deusDaCarta = c => soma(basePeca(c).filter(x => doDeus(x[0])).map(x => x[1]));
 const detCarta = (niveis, pontos) => [niveis && niveisTxt(Math.round(10 * niveis) / 10), pontos && `${sinal(pontos)} ponto${Math.abs(pontos) == 1 ? '' : 's'} de deus`].filter(Boolean).join(', ') || 'os mesmos níveis e pontos';
-/* carta do jogo, como o medidor lê: {v: {skill: nível}, deus: {deus: pontos}} */
-const cpCartaPronta = c => soma(Object.entries(c.v).map(([n, q]) => (pesoSkill(n) || 0) * q)) + faixaCp().deus * soma(Object.values(c.deus));
+/* carta do jogo, como o medidor lê: {slot, v: {skill: nível}, deus: {deus: pontos}}. As skills contam no lugar das que a equipada dá */
+const cpCartaPronta = c => c.cp ??= soma(Object.entries(c.v).map(([n, q]) => { const sem = (sk(n) || {v: 0}).v - doItem(item(c.slot), n); return cpDeSkill(n, sem + q) - cpDeSkill(n, sem) })) + faixaCp().deus * soma(Object.values(c.deus));
 /* carta nova no lugar da atual. skills: {nome: nível}; o que faltar para os níveis de uma carta cheia conta como skill ativa. pontos: os de deus, quando se sabe */
 function cpCarta(c, skills, conj, mais, cheia, pontos = pontosCarta(conj, mais, cheia ? 'Unique' : c.grau)) {
   const f = faixaCp(); if (!f || !pontos) return null;
   const resta = cheia ? Math.max(0, PONTOS_CARTA - soma(Object.values(skills))) : 0, d = pontos - deusDaCarta(c);
-  return {v: soma(Object.entries(skills).map(([n, q]) => pesoSkill(n) * q)) + f.skill.Active * resta - cpSkillsPeca(c) + f.deus * d, min: false, fora: [], det: detCarta(soma(Object.values(skills)) + resta - soma(c.skills.map(s => s.v)), d)};
+  return {v: cpSeMudar(trocaSk(c.skills, Object.entries(skills).map(([n, v]) => ({n, v})))) + f.skill.Active * resta + f.deus * d, min: false, fora: [], det: detCarta(soma(Object.values(skills)) + resta - soma(c.skills.map(s => s.v)), d)};
 }
 /* cada + sobe uma skill da carta por sorteio: vale a média delas */
-const cpCartaMais = (c, q) => { const f = faixaCp(), d = q * deusPorMais(familia(c.nome)); return f && {v: q * (soma(c.skills.map(s => pesoSkill(s.n) || 0)) / c.skills.length || f.skill.Active) + f.deus * d, min: false, fora: [], det: detCarta(q, d)} };
+const cpCartaMais = (c, q) => { const f = faixaCp(), d = q * deusPorMais(familia(c.nome)); return f && {v: (c.skills.length ? cpSeMudar(Object.fromEntries(c.skills.map(s => [s.n, q / c.skills.length]))) : f.skill.Active * q) + f.deus * d, min: false, fora: [], det: detCarta(q, d)} };
 
 /* ---------- pedras ---------- */
 const PEDRA_MAX = {Attack: 10, Defense: 100, HP: 160, 'Critical Hit': 15, 'Accuracy Bonus': 15, 'Damage Boost': 1, 'Weapon Damage Boost': 1, 'Critical Damage Boost': 1}; // o maior valor visto nas 126 fichas, das que têm CP medido
@@ -81,7 +92,12 @@ const pedrasCp = () => { const l = faixaCp() ? Object.keys(PEDRA_MAX).map(n => [
 /* ---------- Daevanion ---------- */
 const cpNos = l => cpLista(l.filter(x => x.t != 'Start' && x.t != 'SkillLevel').flatMap(x => (x.ef.length ? x.ef : [x.nome]).map(lerAtributo)).map(a => [a.nome, a.valor, a.pc]));
 /* o que os nós somam, já com as skills; fora: atributos sem valor medido */
-function cpDosNos(l) { const r = cpNos(l), q = l.filter(x => x.t == 'SkillLevel'); return r && {...r, fora: [...new Set(r.fora)], v: r.v + soma(q.map(x => pesoSkill((x.ef[0] || '').replace(/ \+1$/, '')))), det: ''} }
+/* o que muda no CP ao trocar nós, com as skills contadas pelo nível em que param */
+function cpTrocaNos(abre, fecha) {
+  const o = {}; for (const [l, q] of [[abre, 1], [fecha, -1]]) for (const x of l) if (x.t == 'SkillLevel') { const n = (x.ef[0] || '').replace(/ \+1$/, ''); o[n] = (o[n] || 0) + q }
+  return cpNos(abre).v - cpNos(fecha).v + cpSeMudar(o);
+}
+function cpDosNos(l) { const r = cpNos(l), q = l.filter(x => x.t == 'SkillLevel'); return r && {...r, fora: [...new Set(r.fora)], v: r.v + soma(q.map(cpNoSk)), det: ''} }
 /* a melhor montagem dos quatro tabuleiros pelo CP, com os cristais que a pessoa tem. É uma busca: abre o caminho que mais rende por cristal, depois tira pedaços e enche de novo, guardando o melhor.
    Um nó fechado conta 70% do que vale, e um aberto sem valor medido conta como um nó comum: assim só muda o que compensa mesmo com a margem da conta */
 const PRUDENCIA = .7, SEM_VALOR = 40, VOLTAS = 200;
@@ -116,10 +132,10 @@ let contaDae = {k: ''};
 /* os nós que ficam abertos nessa montagem; null enquanto a conta é feita, aos poucos para não travar a página. Fica guardada até os nós mudarem */
 function daeCp() {
   if (!D || !D.dae || !faixaCp()) return null;
-  const tabs = ['1', '2', '3', '4'].map(b => D.dae[b] || []), k = JSON.stringify([classe(), faixaCp().geral ? SORTEIO.cp_ponto : faixaCp(), tabs.map(l => l.filter(x => x.o).map(x => x.id)), cristais().total]); if (contaDae.k == k) return contaDae.r || null;
+  const tabs = ['1', '2', '3', '4'].map(b => D.dae[b] || []), k = JSON.stringify([classe(), faixaCp().geral ? SORTEIO.cp_ponto : faixaCp(), tabs.map(l => l.filter(x => x.o).map(x => x.id)), cristais().total, [...new Set(tabs.flat().filter(x => x.t == 'SkillLevel').map(x => x.ef[0] + Math.round(cpNoSk(x))))]]); if (contaDae.k == k) return contaDae.r || null;
   const g = ler('daeCp', null); if (g && g.k == k) { contaDae = g; return g.r }
   const eu = contaDae = {k}, vale = x => { const c = cpDosNos([x]); return x.o ? Math.max(c.v, c.fora.length ? SEM_VALOR * (CUSTO_NO[x.g] || 0) : 0) : PRUDENCIA * c.v }, busca = buscarNos(tabs, vale, cristais().total);
-  const passo = () => { if (contaDae != eu) return; if (!faixaCp()) { contaDae = {k: ''}; return } const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 30); if (!r.done) return setTimeout(passo, 20); eu.r = r.value; gravar('daeCp', eu); desenhar() };
+  const passo = () => { if (contaDae != eu) return; if (!faixaCp()) { contaDae = {k: ''}; return } const t0 = performance.now(); let r; do r = busca.next(); while (!r.done && performance.now() - t0 < 30); if (!r.done) return setTimeout(passo, 20); const q = new Set(r.value), nos = tabs.flat().filter(x => x.t != 'Start'); eu.r = arredonda(cpTrocaNos(nos.filter(x => q.has(x.id) && !x.o), nos.filter(x => x.o && !q.has(x.id)))) > 0 ? r.value : abertosJa(); gravar('daeCp', eu); desenhar() };
   setTimeout(passo, 60); return null;
 }
 
@@ -183,7 +199,7 @@ const usoNo = x => { const T = DAE.classes[classe()], y = T && T.uso && T.uso[x.
 const DESEMPATE = .00005, FICA_PROPRIO = 8, FICA_COPIA = 20, PESOS_PROPRIO = [0, .0003, .001, .003], MUDA_DANO = .05, MUDA_CP = 50, MUDA_USO = .05; // FICA_*: quanto vale a mais, por cristal, um nó já aberto, para não trocar um por outro quase igual; PESOS_PROPRIO: quanto o CP pesa em cada tentativa de "sem perder CP"; abaixo de MUDA_* a troca não compensa mexer, e com o mesmo dano fica a de mais CP
 const contasProprias = {};
 function* montarProprio(b, F, W, total, alvoNos) {
-  const nos = D.dae[b], quer = new Set(alvoNos), hoje = abertosEm(b), copia = b == '6' && F != 'cp', de = l => ({uso: soma(l.map(x => usoNo(x) * custoNo(x))), dano: soma(l.map(x => danoNo(x, W))), cp: soma(l.map(cpNo1)), meta: l.filter(x => quer.has(x.id)).length}), r0 = de(hoje);
+  const nos = D.dae[b], quer = new Set(alvoNos), hoje = abertosEm(b), copia = b == '6' && F != 'cp', de = l => ({uso: soma(l.map(x => usoNo(x) * custoNo(x))), dano: soma(l.map(x => danoNo(x, W))), cp: faixaCp() ? cpTrocaNos(l, hoje) : 0, meta: l.filter(x => quer.has(x.id)).length}), r0 = de(hoje);
   const vale = (x, p) => (copia ? usoNo(x) * custoNo(x) : F == 'cp' ? Math.max(cpNo1(x) * (x.o ? 1 : PRUDENCIA), x.o && semMedida(x) ? SEM_VALOR * custoNo(x) : 0) : 1000 * (danoNo(x, W) + p * cpNo1(x))) + (x.o ? (copia ? FICA_COPIA : FICA_PROPRIO) * custoNo(x) : 0) + 1000 * DESEMPATE * usoNo(x) + (quer.has(x.id) ? 5000 * custoNo(x) : 0), l = [];
   for (const p of F == 'cp' || quer.size || copia ? [0] : F == 'danocp' ? PESOS_PROPRIO : PESOS_PROPRIO.slice(0, 2)) { const q = new Set(yield* buscarNos([nos], x => vale(x, p), total)); l.push({ids: [...q], ...de(nos.filter(x => q.has(x.id)))}) }
   if (quer.size) return l[0].ids;
@@ -202,7 +218,7 @@ function proprio(b) {
 }
 /* o que muda num deles; null enquanto não se sabe */
 function trocaPropria(b) {
-  const m = mudancas(b); if (!m) return null; const F = focoCp(), W = F == 'cp' ? null : pesosProntos(), s = f => soma(m.abre.map(f)) - soma(m.fecha.map(f)), cp = s(cpNo1), dano = s(x => danoNo(x, W)), n = m.abre.length + m.fecha.length;
+  const m = mudancas(b); if (!m) return null; const F = focoCp(), W = F == 'cp' ? null : pesosProntos(), s = f => soma(m.abre.map(f)) - soma(m.fecha.map(f)), cp = faixaCp() ? cpTrocaNos(m.abre, m.fecha) : 0, dano = s(x => danoNo(x, W)), n = m.abre.length + m.fecha.length;
   return {b, ...m, n, dano, cp: faixaCp() ? {v: cp, fora: [...new Set(m.abre.flatMap(x => cpDosNos([x]).fora.filter(n => !SEM_CP.test(n))))], det: `${m.abre.length} nós abrem, ${m.fecha.length} fecham`} : null, perde: F == 'danocp' && arredonda(cp) < 0, rende: n > 0 && !(F == 'danocp' && arredonda(cp) < 0) && (F == 'cp' ? arredonda(cp) > 0 : b != '6' && dano >= MUDA_DANO)};
 }
 /* a tabela do lado: quanto cada tipo de nó rende por cristal, do que mais rende na meta de hoje para o que menos rende */
@@ -260,9 +276,9 @@ function melhoresCp(G) {
 /* a diferença de CP para o jogador comparado, por parte do personagem. Os níveis de skill ficam em quem dá cada um: pontos, cartas, peças ou nós */
 function cpPartes(q) {
   const pecas = q.itens.filter(x => x.slot < 40), cartas = q.itens.filter(x => x.slot > 40), nos = Object.values(q.dae || {}).flat().filter(x => x.o), lista = l => cpLista(l).v, P = lerPantheon(q, String(q.s || perfil.s)[0] == '1' ? 'Elyos' : 'Asmodians');
-  const nosSk = l => soma(l.filter(x => x.t == 'SkillLevel').map(x => pesoSkill((x.ef[0] || '').replace(/ \+1$/, ''))));
-  return {'Peças': soma(pecas.map(c => lista(basePeca(c)) + cpAmpl(c))), 'Soul bind': soma(pecas.map(c => lista(linhasPeca(c.sub)) + cpSkillsPeca(c))), Pedras: soma(pecas.map(c => lista(linhasPeca(c.mg)))), Arcanas: soma(cartas.map(c => lista(basePeca(c)) + cpSkillsPeca(c))),
-    'Pontos de skill': soma(q.skills.filter(s => s.c != 'Dp').map(s => (pesoSkill(s.n) || 0) * s.v)) - soma(q.itens.map(cpSkillsPeca)) - nosSk(nos), Daevanion: cpDosNos(nos).v, ...(P ? {Pantheon: faixaCp().deus * P.total} : {})};
+  const skPontos = q.skills.filter(s => s.c != 'Dp'), medio = Object.fromEntries(skPontos.map(s => [s.n, s.v ? cpNivelSk(s.c, s.v) / s.v : 0])), daPeca = c => soma(c.skills.map(s => (medio[s.n] || 0) * s.v)), noSk = soma(nos.filter(x => x.t == 'SkillLevel').map(x => medio[(x.ef[0] || '').replace(/ \+1$/, '')] || 0)); // o CP da skill, dividido por igual entre os níveis dela
+  return {'Peças': soma(pecas.map(c => lista(basePeca(c)) + cpAmpl(c))), 'Soul bind': soma(pecas.map(c => lista(linhasPeca(c.sub)) + daPeca(c))), Pedras: soma(pecas.map(c => lista(linhasPeca(c.mg)))), Arcanas: soma(cartas.map(c => lista(basePeca(c)) + daPeca(c))),
+    'Pontos de skill': soma(skPontos.map(s => cpNivelSk(s.c, s.v))) - soma(q.itens.map(daPeca)) - noSk, Daevanion: cpNos(nos).v + noSk, ...(P ? {Pantheon: faixaCp().deus * P.total} : {})};
 }
 
 /* ---------- tela ---------- */
@@ -280,11 +296,12 @@ const cpSolto = v => `≈ ${num(arredonda(v))} CP`;
 const melhorCp = g => Math.max(...g.passos.map(x => x.cp ? x.cp.v : -1e9));
 /* a explicação, igual em toda página */
 function comoCp() {
-  const f = faixaCp(); if (!f) return ''; const vale = [['nível de skill ativa', f.skill.Active], ['de passiva', f.skill.Passive], ['de estigma', f.skill.Dp], ['ponto de deus, Might ou Precision', pesoCp('Justice')], ['Attack', pesoCp('Attack')], ['1% de Damage Boost', pesoCp('Damage Boost')], ['1% de PvE Damage Boost', pesoCp('PvE Damage Boost')], ['1% de Weapon Damage Boost', pesoCp('Weapon Damage Boost')], ['1% de Combat Speed', pesoCp('Combat Speed')], ['1% de Damage Tolerance', pesoCp('Damage Tolerance')], ['Critical Hit', pesoCp('Critical Hit')], ['Defense', pesoCp('Defense')], ['HP', pesoCp('HP')]].filter(x => x[1]);
+  const f = faixaCp(); if (!f) return ''; const vale = [['nível de estigma', f.skill.Dp], ['ponto de deus, Might ou Precision', pesoCp('Justice')], ['Attack', pesoCp('Attack')], ['1% de Damage Boost', pesoCp('Damage Boost')], ['1% de PvE Damage Boost', pesoCp('PvE Damage Boost')], ['1% de Weapon Damage Boost', pesoCp('Weapon Damage Boost')], ['1% de Combat Speed', pesoCp('Combat Speed')], ['1% de Damage Tolerance', pesoCp('Damage Tolerance')], ['Critical Hit', pesoCp('Critical Hit')], ['Defense', pesoCp('Defense')], ['HP', pesoCp('HP')]].filter(x => x[1]);
   return `<details class="como-cp"><summary>Como o CP é calculado</summary><p>O Combat Power é uma soma: cada atributo, nível de skill e ponto de deus vale um tanto. O número ao lado de cada melhoria é o que muda vezes o quanto cada ponto vale.</p><p class="chips">${vale.map(([n, v]) => `<span class="at">${n} <b>${num(v)}</b></span>`).join('')}</p>
     <ul><li><b>De onde vem:</b> ${esc(fonteCp())}</li>${faixaCp() && faixaCp().geral ? `<li><b>Margem:</b> no CP total de um personagem a conta errou ${ERRO_CP}, em média. Em cada melhoria o erro é maior, perto de 30%.</li>` : ''}
+    <li><b>Skills:</b> ${CP_NIVEL_TXT} Estes números bateram exatamente em 27 divisões de pontos de um Assassin, em 01/01/2027.</li>
     <li><b>Fica fora</b>, sem valor medido: MP, Block, Evasion, Penetration, Cooldown Reduction, resistências, ataque só contra monstro ou chefe e bônus de conjunto das Arcanas.</li>
-    <li><b>Não muda o CP:</b> a ordem da barra e da macro, as especializações, e passar pontos de uma skill para outra. Isso só muda o dano.</li></ul></details>`;
+    <li><b>Não muda o CP:</b> a ordem da barra e da macro e quais especializações você escolhe. Isso só muda o dano.</li></ul></details>`;
 }
 /* com foco em CP: quanto dá para subir em cada parte do personagem e por onde começar */
 function resumoCp(G) {

@@ -7,7 +7,7 @@ const CATEGORIAS = {Skills:['sk'],Arcanas:['us','en','tr','rol','cj'],Equipament
 const MISSOES = 10, PRINCIPAIS = 4;     // missões na tela antes de "mostrar todas"; as primeiras trazem uma de cada área
 const ORDENS = {recomendada:'Recomendada',ganho:'Maior ganho',cp:'Maior CP',facil:'Mais fácil',peca:'Por peça',minha:'Minha ordem'};
 const PONTOS_CARTA = 9, MAX_CARTA = 4;  // Arcana Unique +5: 4 skills no nível 1 e mais 5 aprimoramentos; cada skill vai até 4
-const MAX_PONTOS = 10;                  // pontos por skill; acima disso só Daevanion e itens
+const MAX_PONTOS = 10;                  // nível que os pontos alcançam; acima disso só Daevanion e itens
 const META_MINIMA = 16;                 // nível a partir do qual a skill de outro jogador vira meta
 const USO_BOM = 50, USO_RUIM = 20;      // % dos melhores jogadores que usam o atributo
 const PEDRA_BOA = 1.2, PEDRA_RUIM = 0.8; // uso dos melhores dividido pela chance de a pedra sair
@@ -53,7 +53,7 @@ const sk = n => D.skills.find(s => s.n == n), item = s => D.itens.find(x => x.sl
 const doItem = (it, n) => ((it && it.skills.find(s => s.n == n)) || {v: 0}).v;
 
 /* ---------- regras do jogo ---------- */
-/* nível = pontos (até 10) + nós do Daevanion + itens */
+/* nível = o dos pontos (até 10) + nós do Daevanion + itens */
 const deItens = n => soma(D.itens.map(x => doItem(x, n)));
 let nosPorSkill = {de: null}; // índice refeito a cada leitura
 function nosDe(n) {
@@ -78,23 +78,52 @@ function limiteItem(slot, n) {
 }
 
 /* ---------- pontos de skill ---------- */
-/* ativas e passivas têm totais separados; o total é o maior já lido, e a diferença são pontos livres */
-const investidos = c => soma(D.skills.filter(s => s.c == c).map(s => pontosDe(s.n)));
-function orcamento(c) { const o = ler('orc', {}), v = investidos(c); if (v > (o[c] || 0)) { o[c] = v; gravar('orc', o) } return o[c] || 0 }
+/* Ativas e passivas usam os mesmos pontos, e cada nível custa mais que o anterior: 1 ponto até o 4, 2 do 5 ao 7 e 4 do 8 ao 10.
+   No nível 45 o total é 405, contando o nível 1 de cada skill: em 159 fichas do Global, 140 somam exatamente isso e nenhuma passa (01/01/2027). Antes do 45 vale o maior total já lido */
+const PRECO_NIVEL = [0, 1, 1, 1, 1, 2, 2, 2, 4, 4, 4], PONTOS_45 = 405;
+const custoPontos = v => soma(PRECO_NIVEL.slice(0, v + 1));
+const comPontos = () => D.skills.filter(s => s.c != 'Dp');
+function orcamento() {
+  const g = soma(comPontos().map(s => custoPontos(pontosDe(s.n)))); if (D.perfil.nivel >= 45 && !coreano()) return {total: PONTOS_45, livres: Math.max(0, PONTOS_45 - g)};
+  const v = Math.max(g, ler('pts', 0)); gravar('pts', v); return {total: v, livres: v - g};
+}
 const querPontos = n => cumprida(n) ? pontosDe(n) : Math.max(1, Math.min(MAX_PONTOS, metas[n] - nosDe(n).length));
-function pontos(c) {
-  const l = D.skills.filter(s => s.c == c), total = orcamento(c), livres = total - investidos(c);
-  const pedem = soma(l.filter(s => metas[s.n]).map(s => querPontos(s.n))), outras = l.filter(s => !metas[s.n]).length;
-  // tira primeiro das skills que os melhores da classe menos sobem
-  const doam = l.filter(s => !metas[s.n] && pontosDe(s.n) > 1).sort((a, b) => mediana(a.n) - mediana(b.n)).map(s => [s.n, pontosDe(s.n) - 1]);
-  let sobra = livres; const passos = [];
+function pontos() {
+  const l = comPontos(), {total, livres} = orcamento(), pedem = soma(l.map(s => custoPontos(metas[s.n] ? querPontos(s.n) : 1)));
+  // tira primeiro das skills que os melhores da classe menos sobem, um nível por vez
+  const doam = l.filter(s => !metas[s.n]).sort((a, b) => mediana(a.n) - mediana(b.n)).map(s => [s.n, pontosDe(s.n)]);
+  let sobra = livres, soltos = livres; const passos = [];
   for (const n of Object.keys(metas).filter(n => l.some(s => s.n == n))) {
-    let f = querPontos(n) - pontosDe(n); if (f <= 0) continue;
-    const tira = [], usa = Math.min(f, sobra); sobra -= usa; f -= usa;
-    for (const d of doam) { const k = Math.min(f, d[1]); if (k) { tira.push([d[0], k]); d[1] -= k; f -= k } }
-    passos.push({n, sobe: querPontos(n) - pontosDe(n), livres: usa, tira, falta: f});
+    const de = pontosDe(n), ate = querPontos(n); if (ate <= de) continue;
+    const tira = {}; let v = de, custo = 0;
+    for (; v < ate; v++) {
+      const k = PRECO_NIVEL[v + 1]; if (sobra + soma(doam.map(d => Math.max(0, custoPontos(d[1]) - 1))) < k) break;
+      while (sobra < k) { const d = doam.find(d => d[1] > 1); sobra += PRECO_NIVEL[d[1]--]; tira[d[0]] = (tira[d[0]] || 0) + 1 }
+      sobra -= k; custo += k;
+    }
+    const usa = Math.min(soltos, custo); soltos -= usa;
+    passos.push({n, sobe: ate - de, livres: usa, tira: Object.entries(tira), falta: ate - v});
   }
-  return {total, livres, pedem, passou: Math.max(0, pedem + outras - total), passos};
+  const barato = Math.min(...l.map(s => PRECO_NIVEL[pontosDe(s.n) + 1] || Infinity)); // sobra que não paga nível nenhum não é ponto livre
+  return {total, livres: livres >= barato ? livres : 0, passou: Math.max(0, pedem - total), passos};
+}
+/* a melhor forma de gastar a verba pelo CP, a partir de {skill: nível dos pontos}. Testa todas: o CP pula nos níveis que abrem especialização, então ir pelo que rende mais agora erra.
+   No empate, ganham as skills que os melhores da classe mais sobem */
+function gastarCp(de, verba) {
+  let m = new Float64Array(verba + 1); const nomes = Object.keys(de), volta = [];
+  for (const n of nomes) {
+    const bonus = sk(n).v - pontosDe(n), op = [], novo = new Float64Array(verba + 1).fill(-1), fica = new Uint8Array(verba + 1);
+    for (let v = de[n]; v <= MAX_PONTOS; v++) op.push([custoPontos(v) - custoPontos(de[n]), cpDeSkill(n, v + bonus) + (mediana(n) || 1) * v / 100, v]);
+    for (let g = 0; g <= verba; g++) for (const [k, x, v] of op) if (k <= g && m[g - k] + x > novo[g]) { novo[g] = m[g - k] + x; fica[g] = v }
+    m = novo; volta.push(fica);
+  }
+  const r = {}; for (let i = nomes.length - 1, g = verba; i >= 0; i--) { const n = nomes[i]; r[n] = volta[i][g]; g -= custoPontos(r[n]) - custoPontos(de[n]) }
+  return r;
+}
+/* a divisão que mais soma CP, começando do zero. l: [skill, nível dos pontos hoje, nível novo] */
+function divisaoCp() {
+  const hoje = Object.fromEntries(comPontos().filter(s => pontosDe(s.n)).map(s => [s.n, pontosDe(s.n)])), nomes = Object.keys(hoje), v = gastarCp(Object.fromEntries(nomes.map(n => [n, 1])), Math.max(0, orcamento().total - nomes.length));
+  return {l: nomes.map(n => [n, hoje[n], v[n]]), cp: cpSeMudar(Object.fromEntries(nomes.map(n => [n, v[n] - hoje[n]])))};
 }
 
 /* ---------- cristais do Daevanion ---------- */
@@ -193,8 +222,8 @@ function conjuntosCp() {
 }
 /* maior meta que fecha sem atrapalhar as outras; pode ficar abaixo do nível de hoje se elas precisarem desses pontos */
 function limite(n) {
-  const antes = metas, nomes = n in antes ? Object.keys(antes) : [...Object.keys(antes), n], c = sk(n).c;
-  const custo = t => { metas = Object.fromEntries(nomes.filter(x => x != n || t).map(x => [x, x == n ? t : antes[x]])); return [faltaTotal(planejar()), pontos(c).passou] };
+  const antes = metas, nomes = n in antes ? Object.keys(antes) : [...Object.keys(antes), n];
+  const custo = t => { metas = Object.fromEntries(nomes.filter(x => x != n || t).map(x => [x, x == n ? t : antes[x]])); return [faltaTotal(planejar()), pontos().passou] };
   const sem = custo(0), cabe = t => custo(t).every((x, i) => x <= sem[i]), fim = teto(n) + soma(D.itens.map(x => limiteItem(x.slot, n)));
   let v = [antes[n], sk(n).v].find(t => t && cabe(t));
   if (v) while (v < fim && cabe(v + 1)) v++;
@@ -298,8 +327,8 @@ const valorNo = x => { const t = x.ef[0] || x.nome; return x.t != 'SkillLevel' ?
 /* o que muda em cada tabuleiro e o saldo; como os quatro dividem os cristais, só vale a pena se a soma deles for positiva */
 function trocasDae() {
   const l = ['1', '2', '3', '4'].map(b => ({b, ...mudancas(b)})).filter(m => m.fecha && m.fecha.length + m.abre.length);
-  const F = focoCp(), cpNo = x => faixaCp() ? cpDosNos([x]).v : 0, vale = F == 'cp' ? cpNo : valorNo;
-  l.forEach(m => { m.abre.sort((x, y) => vale(y) - vale(x)); m.saldo = soma(m.abre.map(valorNo)) - soma(m.fecha.map(valorNo)); m.cp = faixaCp() ? {v: soma(m.abre.map(cpNo)) - soma(m.fecha.map(cpNo)), fora: [...new Set(m.abre.flatMap(x => cpDosNos([x]).fora))], det: `${m.abre.length} nós abrem, ${m.fecha.length} fecham`} : null });
+  const F = focoCp(), cpNo = x => faixaCp() ? cpDosNos([x]).v : 0, vale = F == 'cp' ? cpNo : valorNo, ate = i => cpTrocaNos(l.slice(0, i).flatMap(m => m.abre), l.slice(0, i).flatMap(m => m.fecha)); // a mesma skill tem nós em mais de um tabuleiro: cada um conta o que soma depois dos anteriores
+  l.forEach((m, i) => { m.abre.sort((x, y) => vale(y) - vale(x)); m.saldo = soma(m.abre.map(valorNo)) - soma(m.fecha.map(valorNo)); m.cp = faixaCp() ? {v: ate(i + 1) - ate(i), fora: [...new Set(m.abre.flatMap(x => cpDosNos([x]).fora))], det: `${m.abre.length} nós abrem, ${m.fecha.length} fecham`} : null });
   const cp = soma(l.map(m => m.cp ? m.cp.v : 0)), perde = F == 'danocp' && arredonda(cp) < 0;
   return {l, cp, perde, rende: F == 'cp' ? arredonda(cp) > 0 : soma(l.map(m => m.saldo)) > 0 && !perde};
 }
@@ -313,17 +342,18 @@ function missoes() {
     acao: `${onde.nome}: ${verbo.toLowerCase()} ${sai.map(x => x[0]).join(', ')}`.trim(), alvo: entra.map(x => x[0]).join(', ') || info});
   const daPeca = c => ({k: 'p:' + c.slot, slot: c.slot, nome: PECA[c.slot], sub: `${c.nome} +${c.mais}`, img: c.img, grau: c.grau});
   const comIcone = (n, v) => [n + (v ? ' ' + v : ''), (sk(n) || {}).i], texto = l => l.map(n => [n]);
-  const passos = Object.fromEntries(['Active', 'Passive'].flatMap(c => pontos(c).passos.map(x => [x.n, x]))), fila = Object.keys(metas);
+  const pts = pontos(), passos = Object.fromEntries(pts.passos.map(x => [x.n, x])), fila = Object.keys(metas), nv = q => `+${q} ${q > 1 ? 'níveis' : 'nível'}`;
   const ondeSk = (n, nivel) => ({k: 'sk:' + n, skill: n, nome: n, sub: sk(n).c == 'Passive' ? 'Passiva' : 'Skill', img: sk(n).i, nivel});
-  if (F == 'cp') for (const c of ['Active', 'Passive']) { // mudar pontos de lugar não muda o CP: só os livres somam, primeiro nas metas
-    let {livres} = pontos(c); const quem = D.skills.filter(s => s.c == c && pontosDe(s.n) < MAX_PONTOS).map(s => s.n).sort((a, b) => (metas[b] && !cumprida(b)) - (metas[a] && !cumprida(a)) || mediana(b) - mediana(a));
-    for (const n of quem) { const q = Math.min(livres, MAX_PONTOS - pontosDe(n)); if (q <= 0) break; livres -= q; add('sk:' + n, ondeSk(n, [sk(n).v, sk(n).v + q]), 'Usar pontos livres', [], [[`+${q} ponto${q > 1 ? 's' : ''}`]], {info: 'soma o mesmo CP em qualquer skill; esta é a que mais ajuda o dano', cp: cpSkill(n, q)}) }
+  if (F == 'cp' && faixaCp()) { // usar os pontos livres onde mais somam ou, se render mais, repartir todos de novo
+    const ja = Object.fromEntries(comPontos().filter(s => pontosDe(s.n)).map(s => [s.n, pontosDe(s.n)])), v = pts.livres ? gastarCp(ja, pts.livres) : ja, sobe = Object.keys(ja).filter(n => v[n] > ja[n]), V = divisaoCp();
+    if (V.cp - cpSeMudar(Object.fromEntries(sobe.map(n => [n, v[n] - ja[n]]))) >= 100) add('sk:cp', {k: 'sk:cp', nome: 'Pontos de skill', sub: 'os mesmos pontos, em outras skills', img: sk(V.l.find(x => x[2] > x[1])[0]).i}, 'Repartir', [], [['de novo']], {info: 'os níveis estão na página Skills', cp: {v: V.cp, fora: [], det: 'mais especializações abertas e níveis altos'}});
+    else for (const n of sobe) { const q = v[n] - ja[n]; add('sk:' + n, ondeSk(n, [sk(n).v, sk(n).v + q]), 'Usar pontos livres', [], [[nv(q)]], {info: 'é onde os seus pontos livres mais somam', cp: cpSkill(n, q)}) }
   }
-  else for (const n of fila) {
+  else if (F != 'cp') for (const n of fila) {
     const s = sk(n); if (!s || cumprida(n)) continue;
     const bonus = Math.max(0, metas[n] - MAX_PONTOS) - nosAbertos(n) - deItens(n), x = passos[n], vez = (fila.length - fila.indexOf(n)) / 10; // empate: a ordem das metas decide
     const falta = bonus > 0 ? `${bonus > 1 ? `os outros ${bonus} vêm` : 'o outro vem'} das Arcanas, das peças ou do Daevanion` : ''; // esses já são missões das cartas e peças: aqui só entram os pontos
-    if (x) add('sk:' + n, ondeSk(n, [s.v, metas[n]]), 'Passar pontos', x.tira.map(([d, k]) => comIcone(d, '−' + k)), [[`+${x.sobe} ponto${x.sobe > 1 ? 's' : ''}`]], {info: [x.livres ? `${x.livres} já livres` : '', x.falta ? 'sem pontos sobrando' : '', falta].filter(Boolean).join(' · '), ganho: PESO_SKILL * x.sobe + vez, facil: x.falta ? 30 : 100, cp: cpSkill(n, x.sobe - x.falta, x.tira)});
+    if (x) add('sk:' + n, ondeSk(n, [s.v, metas[n]]), 'Passar pontos', x.tira.map(([d, k]) => comIcone(d, '−' + k)), [[nv(x.sobe)]], {info: [x.livres ? `usa ${x.livres} ponto${x.livres > 1 ? 's' : ''} livre${x.livres > 1 ? 's' : ''}` : '', x.falta ? 'sem pontos sobrando' : '', falta].filter(Boolean).join(' · '), ganho: PESO_SKILL * x.sobe + vez, facil: x.falta ? 30 : 100, cp: cpSkill(n, x.sobe - x.falta, x.tira)});
   }
   const niveis = s => soma(Object.entries(P.fica[s]).map(([n, v]) => metas[n] ? Math.max(0, v - doItem(item(s), n)) : 0)); // os que a carta ganha nas skills das metas
   const quero = contar(Object.values(seta)), tenho = conjuntosDe(D.itens), [forte, quantas] = quero[0] || ['', 0], jaTem = uso(tenho, forte), faltam = quantas - jaTem; // o bônus de 4 vale para a carta que falta
@@ -532,10 +562,11 @@ const deLugar = (n, carta) => soma(D.itens.filter(x => x.slot > 40 == carta).map
 const DE_ONDE = n => [[pontosDe(n), 'de pontos'], [nosAbertos(n), 'do Daevanion'], [deLugar(n, true), 'das Arcanas'], [deLugar(n, false), 'do equipamento']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
 const skNivel = (n, t, cl = '') => `<span class="at ${cl}">${sk(n) ? `<img src="${esc(sk(n).i)}" alt="">` : ''}${esc(n)} ${t}</span>`;
 const telaSkills = () => telaPresets() + telaNiveis();
+const PRECO_TXT = 'Cada nível custa 1 ponto até o 4, 2 do 5 ao 7 e 4 do 8 ao 10.', CP_NIVEL_TXT = 'Cada nível de skill soma 100 de CP até o 14 e 200 do 15 em diante. A ativa ganha mais 400 ao chegar no 12 e mais 600 no 16, e a passiva mais 100 no 20.';
 function telaNiveis() {
   if (semComparar()) return convite('Escolha uma meta para pôr o nível que você quer em cada skill e ver como chegar lá.') + telaOutrasSkills() + telaMelhoresEspec();
-  if (focoCp() == 'cp') return `<div class="painel convite"><p>A meta agora é Combat Power, e nela o nível de cada skill não importa. Para escolher os níveis, troque a meta.</p>${bt('meta', 'skills', 'Usar "Minhas skills" como meta', 'mini')}</div>` + painelSkillsCp('A ordem da barra e da macro, as especializações e passar pontos de uma skill para outra mudam o dano, não o Combat Power.') + telaMelhoresEspec();
-  const livre = planejar(), P = planoArcanas(), passos = ['Active', 'Passive'].flatMap(c => pontos(c).passos);
+  if (focoCp() == 'cp') return `<div class="painel convite"><p>A meta agora é Combat Power, e nela o nível de cada skill não importa. Para escolher os níveis, troque a meta.</p>${bt('meta', 'skills', 'Usar "Minhas skills" como meta', 'mini')}</div>` + painelSkillsCp('A ordem da barra e da macro e as especializações que você escolhe mudam o dano, não o Combat Power.') + telaMelhoresEspec();
+  const livre = planejar(), P = planoArcanas(), {passos} = pontos();
   return telaMetas(P, passos) + telaCaminho(P, livre, passos) + telaOutrasSkills() + telaMelhoresEspec();
 }
 /* até onde cada meta chega com os pontos, os nós, as cartas e as peças do plano */
@@ -551,7 +582,7 @@ function telaMetas(P, passos) {
   return `<div class="painel"><div class="titulo"><div><h2>Metas de skill</h2><small>${ajustada() ? 'as suas: Objetivos, Arcanas e Daevanion seguem estes níveis' : `as de ${esc(nomeMeta(metaAtual()))}: mude um nível e elas viram as suas`}</small></div><div class="fila">${ajustada() ? (ler('skillsAntes', null) ? bt('voltarMinhas', '', 'Voltar às que eu tinha antes', 'mini fraco') : '') + bt('desajustar', '', 'Recomeçar do padrão da classe', 'mini fraco') : ''}${nomes.length ? bt('guardarBuild', '', 'Guardar como build minha', 'mini fraco') : ''}</div></div>
     ${nomes.length ? `<div class="metas">${nomes.map(uma).join('')}</div>` : '<p>Nenhuma meta. Clique numa skill abaixo para pôr uma.</p>'}${aviso ? `<p class="falta">${esc(aviso)}</p>` : ''}
     ${!curtas.length ? '' : `<p class="falta">${trocas < 6 ? `Para chegar a todas, aceite trocar mais Arcanas. ${bt('aba', 'Arcanas', 'Mudar nas Arcanas', 'mini')}` : P.falta.length ? 'Estas metas não cabem juntas. Baixe um nível ou tire uma delas.' : focoCp() == 'danocp' ? `O resto viria de Arcanas que baixam o Combat Power. ${ajustada() ? bt('seguraCp', '', 'Aceitar perder CP', 'mini') : 'Na meta Dano elas entram.'}` : 'O resto não cabe com o que você tem hoje.'}</p>`}
-    <p class="nota">A ordem é a prioridade: a primeira recebe pontos e cartas antes.${faixaCp() ? ` Cada nível que vier de carta, peça ou Daevanion soma perto de ${num(arredonda(pesoSkill('')))} de CP; passar pontos de outra skill não muda o CP.` : ''}</p></div>`;
+    <p class="nota">A ordem é a prioridade: a primeira recebe pontos e cartas antes.${faixaCp() ? ` ${CP_NIVEL_TXT}` : ''}</p></div>`;
 }
 /* o que fazer para as metas saírem, por lugar, contando os níveis que as peças já dão. livre: o plano só pelas metas; o que ele troca e o do foco não, aparece com o motivo */
 function telaCaminho(P, livre, passos) {
@@ -565,11 +596,11 @@ function telaCaminho(P, livre, passos) {
   const deCada = (l, cl) => l.map(x => skNivel(x.n, `+${x.v} <small>${esc(PECA[x.s])}</small>`, cl)).join('');
   const temEq = `${servem.length ? `<small>Já contam para as metas:</small><div class="chips">${deCada(servem, 'entra')}</div>` : ''}${soltas.length ? `<small>Fora das metas:</small><div class="chips">${deCada(soltas, '')}</div>` : ''}`;
   const pecas = [...new Set(P.pecas.map(x => x[0]))].map(s => `<button type="button" class="passo-sk" data-a="irPeca" data-v="${s}"><img src="${esc(item(s).img)}" alt=""><span><b>${PECA[s]}</b> <small>sintonizar até sair</small><span class="chips">${P.pecas.filter(x => x[0] == s).map(x => skNivel(x[1], '+1', 'entra')).join('')}</span></span></button>`);
-  const pts = passos.filter(x => x.sobe > x.falta).map(x => `<div class="passo-sk"><img src="${esc(sk(x.n).i)}" alt=""><span><b>${esc(x.n)}</b> <b class="bom">+${x.sobe - x.falta}</b> <small>${[x.livres && `${x.livres} dos pontos livres`, x.tira.length && `tire ${x.tira.map(([n, k]) => `${k} de ${esc(n)}`).join(' e ')}`].filter(Boolean).join(' e ')}</small></span></div>`);
-  const bolsa = [['Active', 'ativas'], ['Passive', 'passivas']].map(([c, t]) => { const q = pontos(c); return `${q.total} de ${t}${q.livres ? ` (<b class="bom">${q.livres} livres</b>)` : ''}${q.passou ? ` <b class="falta">faltam ${q.passou}</b>` : ''}` }).join(' · ');
+  const pts = passos.filter(x => x.sobe > x.falta).map(x => `<div class="passo-sk"><img src="${esc(sk(x.n).i)}" alt=""><span><b>${esc(x.n)}</b> <b class="bom">+${x.sobe - x.falta}</b> <small>${[x.livres && `${x.livres} dos pontos livres`, x.tira.length && `tire ${x.tira.map(([n, k]) => `${k} ${k > 1 ? 'níveis' : 'nível'} de ${esc(n)}`).join(' e ')}`].filter(Boolean).join(' e ')}</small></span></div>`);
+  const pt = pontos(), bolsa = `${pt.total} pontos para ativas e passivas${pt.livres ? ` (<b class="bom">${pt.livres} livre${pt.livres > 1 ? 's' : ''}</b>)` : ''}${pt.passou ? ` <b class="falta">faltam ${pt.passou}</b>` : ''}. ${PRECO_TXT}`;
   const T = trocasDae(), contando = !mudancas('1'), nos = T.l.map(m => `<button type="button" class="passo-sk" data-a="verTabu" data-v="${m.b}"><span><b>${esc(D.tabuleiros[m.b])}</b>${m.fecha.length ? `<small><b class="tira-no">Tire:</b> ${esc(resumoNos(m.fecha))}</small>` : ''}${m.abre.length ? `<small><b class="abre-no">Abra:</b> ${esc(resumoNos(m.abre))}</small>` : ''}</span></button>`);
   return `<div class="painel"><h2>Como chegar lá</h2><div class="caminho-sk">
-    <section><h4>Pontos de skill</h4><small>${bolsa}</small>${pts.join('') || '<p class="bom">✔ Nada para mudar.</p>'}</section>
+    <section><h4>Pontos de skill</h4><small>${bolsa}</small>${pts.join('') || `<p class="bom">✔ ${pt.livres ? 'As metas já têm os pontos de que precisam. Use os livres onde quiser.' : 'Nada para mudar.'}</p>`}</section>
     <section><h4>Daevanion</h4>${contando ? erroPlano ? `<p>${contaFalhou()}</p>` : '<p class="nota" role="status">Fazendo a conta…</p>' : (nos.join('') || '<p class="bom">✔ Nada para mudar pelas suas skills.</p>') + (T.perde ? `<p class="nota">Isto baixaria o Combat Power em ${num(Math.abs(arredonda(T.cp)))}, então fica fora dos Objetivos com esta meta.</p>` : '')}</section>
     <section><h4>Arcanas</h4>${cartas.join('') || '<p class="bom">✔ Nada para mudar.</p>'}</section>
     <section><h4>Equipamento</h4>${temEq || '<small>Nenhuma peça sua dá nível de skill.</small>'}${pecas.join('')}${cabe}</section></div></div>`;
@@ -579,10 +610,19 @@ function telaOutrasSkills() {
   return `<div class="painel"><div class="titulo"><h2>${sem ? 'Suas skills' : 'Outras skills'}</h2>${sem ? '' : '<small>clique para pôr uma meta</small>'}</div><div class="outras-sk">${grupo('Active', 'Ativas') + grupo('Passive', 'Passivas') + grupo('Dp', 'Estigmas', sem ? '' : 'têm pontos próprios, então não entram nas metas')}</div></div>`;
 }
 
+/* os quadros seguem a tela de skills do jogo: a mesma ordem, cinco por linha, e o nível final, já com Daevanion, Arcanas e peças */
+function telaDivisao(V) {
+  const quadro = ([n, de, ate]) => { const s = sk(n), fim = s.v - de + ate, c = ate > de ? 'sobe' : ate < de ? 'desce' : ''; return `<div class="${c}" title="${esc(n)}: ${ate} de pontos${fim > ate ? ` e ${fim - ate} de bônus` : ''}"><img src="${esc(s.i)}" alt="${esc(n)}">${c ? `<small>era ${s.v}</small>` : ''}<b>Lv.${fim}</b></div>` };
+  const grupo = (c, t) => `<section><h4>${t}</h4><div class="como-jogo">${D.skills.map(s => V.l.find(x => x[0] == s.n)).filter(x => x && sk(x[0]).c == c).map(quadro).join('')}</div></section>`;
+  const muda = (cor, t, l) => l.length ? `<p><b class="${cor}">${t}:</b> ${l.map(([n, de, ate]) => `${esc(n)} para ${sk(n).v - de + ate}`).join(', ')}.</p>` : '';
+  return `<div class="painel"><div class="titulo"><div><h2>Repartir os pontos para mais Combat Power</h2><small>com os mesmos pontos, sem trocar nenhuma peça</small></div>${seloCp({v: V.cp, fora: [], det: 'mais especializações abertas e níveis altos'})}</div>
+    <div class="divisao">${grupo('Active', 'Ativas')}${grupo('Passive', 'Passivas')}<section><h4>O que mudar no jogo</h4>${muda('bom', 'Suba', V.l.filter(x => x[2] > x[1]))}${muda('falta', 'Desça', V.l.filter(x => x[2] < x[1]))}<p class="nota">Os números são os que aparecem na tela de skills, já com os bônus.${classe() == 'Assassin' ? '' : ' A conta foi medida num Assassin, então confira se o seu CP subiu.'} O dano pode mudar um pouco. Antes, tire uma foto de como está hoje.</p></section></div></div>`;
+}
 /* com foco em CP: onde pôr os pontos, o que mais sobe nível de skill e, à parte, a disposição, que é só dano */
 function painelSkillsCp(semCp) {
-  const {L} = missoes(), livres = L.filter(x => tipo(x) == 'sk'), vale = num(arredonda(pesoSkill(''))), l = grupos(L).filter(g => g.cat != 'Skills' && g.cat != 'Pantheon').map(g => ({g, p: g.passos.filter(x => x.cp && (['us', 'en', 'tr', 'dae'].includes(tipo(x)) || tipo(x) == 'sb' && x.entra.some(y => sk(y[0]))))})).filter(x => x.p.length).sort((a, b) => somaCp({passos: b.p}) - somaCp({passos: a.p})).slice(0, 5);
-  return `<div class="painel skills-cp"><section><h2>Onde pôr os pontos pelo Combat Power</h2><p>${livres.length ? `Você tem pontos livres. Ponha em ${livres.map(x => `<b>${esc(x.onde.nome)}</b> ${esc(x.entra[0][0])} ${seloCp(x.cp)}`).join(', ')}.` : `<b>Os pontos já estão todos em uso.</b> Cada nível de ativa soma perto de ${vale} de CP e o de passiva perto de ${num(arredonda(faixaCp().skill.Passive))}, seja qual for a skill. Então deixe os pontos nas que dão mais dano.`}</p></section>
+  const {L} = missoes(), livres = L.filter(x => tipo(x) == 'sk' && x.id != 'sk:cp'), l = grupos(L).filter(g => g.cat != 'Skills' && g.cat != 'Pantheon').map(g => ({g, p: g.passos.filter(x => x.cp && (['us', 'en', 'tr', 'dae'].includes(tipo(x)) || tipo(x) == 'sb' && x.entra.some(y => sk(y[0]))))})).filter(x => x.p.length).sort((a, b) => somaCp({passos: b.p}) - somaCp({passos: a.p})).slice(0, 5);
+  const V = divisaoCp(), muda = L.some(x => x.id == 'sk:cp');
+  return `${muda ? telaDivisao(V) : ''}<div class="painel skills-cp"><section><h2>Onde pôr os pontos pelo Combat Power</h2><p>${livres.length ? `Você tem pontos livres. Ponha em ${livres.map(x => `<b>${esc(x.onde.nome)}</b> ${esc(x.entra[0][0])} ${seloCp(x.cp)}`).join(', ')}.` : muda ? '<b>Dá para somar mais com os mesmos pontos:</b> a divisão está no quadro de cima.' : '<b>A sua divisão já é a que mais soma Combat Power.</b>'}</p><p class="nota">${CP_NIVEL_TXT} ${PRECO_TXT}</p></section>
     <section><h4>O que ainda sobe nível de skill</h4>${l.map(({g, p}) => `<div class="li">${g.img ? `<img src="${esc(g.img)}" alt="">` : `<i class="ic">${icone(g.cat)}</i>`}<span>${bt('ver', g.k, esc(g.nome), 'link')} <small>${g.k == 'dae:cp' ? 'trocar nós' : esc([...new Set(p.map(x => x.verbo.toLowerCase()))].join(' ou '))}</small></span>${seloCp({v: somaCp({passos: p}), fora: [], det: p.length == 1 ? p[0].cp.det : ''})}</div>`).join('') || '<p class="bom">Nada pendente nas cartas e nos nós.</p>'}</section>
     <section><h4>Disposição <small>só muda o dano</small></h4><p>${semCp} ${temDps() ? 'A melhor ordem para o dano está na Calculadora, em "Testar outras ordens".' : 'A estimativa desta classe ainda não testa a ordem da barra, então fique com a que você já usa.'}</p></section></div>`;
 }
@@ -761,7 +801,7 @@ const SEM_PERSONAGEM = ['Mapa', 'Builds', 'Classes'];
 /* quanto há para fazer em cada página: a parada já diz se vale a visita */
 function faltaEm(t, lista) {
   if (semComparar() || !['Objetivos', 'Skills', 'Arcanas', 'Equipamento', 'Pantheon', 'Daevanion', 'Títulos', 'Genus'].includes(t)) return null;
-  const l = t == 'Objetivos' ? lista : lista.filter(g => g.cat == t), cp = focoCp() == 'cp' && t != 'Objetivos' ? arredonda(soma(l.map(somaCp))) : 0, livres = t == 'Skills' ? soma(['Active', 'Passive'].map(c => pontos(c).livres)) : 0;
+  const l = t == 'Objetivos' ? lista : lista.filter(g => g.cat == t), cp = focoCp() == 'cp' && t != 'Objetivos' ? arredonda(soma(l.map(somaCp))) : 0, livres = t == 'Skills' ? pontos().livres : 0;
   return livres ? `${livres} ponto${livres > 1 ? 's' : ''} livre${livres > 1 ? 's' : ''}` : cp ? textoCp(cp) : l.length ? `${l.length} para fazer` : calculando() ? 'calculando…' : '';
 }
 function telaGuia(lista) {
@@ -937,7 +977,7 @@ async function migrar() {
   const velho = JSON.parse(localStorage.getItem('ultima') || 'null'); if (ler('principal', null) || !velho || !velho.perfil) return;
   const c = (await json('api/buscar', {n: velho.perfil.nome})).find(x => x.nome == velho.perfil.nome && x.servidor == velho.perfil.servidor); if (!c) return;
   const pega = k => localStorage.getItem(k);
-  for (const [k, v] of [['barra', pega('barra')], ['metas', pega('metas')], ['concluidas', pega('concluidas')], ['alvo', pega('alvo')], ['metasAntes', pega('metasAntes')], ['orc', pega('orc')]]) if (v) localStorage.setItem(`p:${c.c}:${k}`, v);
+  for (const [k, v] of [['barra', pega('barra')], ['metas', pega('metas')], ['concluidas', pega('concluidas')], ['alvo', pega('alvo')], ['metasAntes', pega('metasAntes')]]) if (v) localStorage.setItem(`p:${c.c}:${k}`, v);
   for (const [a, b] of [['recentes', 'recentesEu'], ['recentesM', 'recentesAlvo']]) if (localStorage.getItem(a)) localStorage.setItem(b, localStorage.getItem(a));
   Object.keys(localStorage).filter(k => /^(barra|metas|concluidas|alvo|metasAntes|orc|recentes|recentesM)$|(^|:)(ultima|plano|quando)$/.test(k)).forEach(k => localStorage.removeItem(k));
   gravar('principal', c); gravar('perfil', c);

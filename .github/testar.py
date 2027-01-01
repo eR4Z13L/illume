@@ -412,6 +412,14 @@ onload = async () => {
   j.eval("ACOES.genSel('6'); desenhar()"); gen(quantos('.gen-runa.fechada') == 6, 'nivel 3 tem de ter seis vagas fechadas'); gen(j.document.querySelectorAll('.gen-plano li').length == 2, 'plano curto');
   gen(j.eval("missoes().L.some(x => x.id.startsWith('gen:'))"), 'nao virou missao');
   j.eval("medidor.r = {...medidor.r, genus: null}; desenhar()"); gen(!quantos('.gen-tenho') && quantos('.gen-tipo') == 5 && quantos('.gen-melhor img') > 3, 'sem o medidor faltou a lista');
+  // os pontos de skill: o preco e o CP de cada nivel, e a divisao sugerida contra todas as possiveis com tres skills
+  const pto = (certo, o) => { if (!certo) ruins.push('pontos: ' + o) };
+  pto(j.eval("[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(custoPontos).join()") == '1,2,3,4,6,8,10,14,18,22', 'preco errado');
+  pto(j.eval("[['Active', 12], ['Active', 14], ['Active', 15], ['Active', 16], ['Passive', 12], ['Passive', 20]].map(([c, v]) => cpNivelSk(c, v) - cpNivelSk(c, v - 1)).join()") == '500,100,200,800,100,300', 'CP por nivel errado');
+  const divide = j.eval(`(() => {
+    const n = comPontos().filter(s => pontosDe(s.n)).slice(-3).map(s => s.n), bonus = n.map(x => sk(x).v - pontosDe(x)), cp = v => soma(v.map((k, i) => cpDeSkill(n[i], k + bonus[i]))), gasta = v => soma(v.map(custoPontos)) - 3;
+    if (n.length < 3) return 'sem skills'; for (const verba of [9, 20, 33]) { let m = 0; for (let a = 1; a < 11; a++) for (let b = 1; b < 11; b++) for (let c = 1; c < 11; c++) if (gasta([a, b, c]) <= verba) m = Math.max(m, cp([a, b, c])); const r = gastarCp(Object.fromEntries(n.map(x => [x, 1])), verba), v = n.map(x => r[x]); if (gasta(v) > verba || Math.abs(cp(v) - m) > .5) return verba + ' pontos: ' + v + ' soma ' + cp(v) + ' e daria ' + m }
+    const V = divisaoCp(); return V.cp < -.5 || soma(V.l.map(x => custoPontos(x[2]))) > orcamento().total ? 'a divisao inteira perde CP ou passa dos pontos' : '' })()`); pto(!divide, divide);
   // os eventos: um cartao com desenho para cada um, e no menu os que estao para comecar
   const ev = (certo, o) => { if (!certo) ruins.push('eventos: ' + o) }, vez = (id, ...q) => { const r = j.eval(`proximaVez(EVENTOS.find(e => e.id == '${id}'), ${Date.UTC(2026, 11, ...q)})`); return [r.t, r.fecha].map(t => t ? new Date(t).toISOString().slice(8, 16) : '').join(' ') };
   j.eval("irPara('Início'); desenhar()"); ev(quantos('#hoje li') == j.eval('EVENTOS.length') && quantos('#hoje li img') == 10, 'faltou cartao'); ev(quantos('#logo .ev-logo') && quantos('#logo img'), 'nada no menu');

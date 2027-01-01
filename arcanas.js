@@ -24,7 +24,7 @@ function cartaNo(c, ate) {
   }
   if (nova) { const podem = skillsDaCarta(classe(), c.slot).filter(n => !(n in v)); podem.forEach(n => v[n] = nova / podem.length) }
   const d = Object.keys(c.deus), porMais = (SEASON2.includes(c.conj) ? 2 : 1) / (d.length || 1);
-  return {conj: c.conj, v, deus: Object.fromEntries(d.map(g => [g, c.deus[g] + porMais * sobe]))};
+  return {slot: c.slot, conj: c.conj, v, deus: Object.fromEntries(d.map(g => [g, c.deus[g] + porMais * sobe]))};
 }
 /* quanto vale cada bônus de conjunto, na mesma régua das missões */
 const pctBonus = texto => { const n = re => +((texto.match(re) || [])[1] || '0').replace(',', ''); const W = danoGeral(), [ataque, chefe] = W ? [W.campo.pveAtk, W.campo.boss] : [PCT_ATAQUE, PCT_CHEFE]; return ataque * n(/\+([\d,]+) PvE Attack/) + chefe * n(/\+([\d.]+)% Boss Damage/) };

@@ -36,7 +36,7 @@ function tetoLinha(c, n) {
 const comUnidade = (n, v) => num(v) + ((SORTEIO.soul_pct || []).includes(n) ? '%' : '');
 /* quanto a linha soma ao Combat Power: o valor dela vezes o peso de cada ponto */
 const cpLinha = (n, v) => (pesoCp(n) || 0) * v;
-const cpSkillLinha = (n = '') => pesoSkill(n) || 0;
+const cpSkillLinha = (n, q = 1) => faixaCp() ? Math.sign(q) * cpSeMudar({[n]: q}) : 0; // com q negativo, o que se perde ao tirar a linha
 
 /* quanto a linha soma ao dano, em %, com os pesos já medidos */
 function danoLinha(n, v, W) {
@@ -52,7 +52,7 @@ function trocasDaPeca(c, foco, W) {
   const deLinha = (n, v) => ({n, v, dano: W ? danoLinha(n, v, W) : usam(n), cp: cpLinha(n, v), usam: usam(n)});
   const podem = [...Object.keys(t).filter(n => !tem.includes(n)).map(n => ({...deLinha(n, tetoLinha(c, n)), p: 100 * t[n] / livre})), ...(porSkill ? lista.filter(n => !minhasSk.includes(n)).map(n => ({n, skill: true, dano: W ? W.mais[n] || 0 : 0, cp: cpSkillLinha(n), p: 100 * porSkill / livre})) : [])];
   const minhas = [...c.sub.filter(x => !ehFixa(c, x[0]) && t[x[0]]).map(([n, v]) => ({...deLinha(n, Math.max(numero(v), tetoLinha(c, n))), hoje: v})),
-    ...(W || foco == 'cp' ? c.skills.filter(s => (!W || W.menos[s.n] != null || W.sabe && !W.sabe.has(s.n) && mediana(s.n) < META_MINIMA) && !DEGRAUS.includes((sk(s.n) || {}).v) && !DPS.DEPENDE[s.n]).map(s => ({n: s.n, skill: true, dano: W ? -(W.menos[s.n] || 0) : 0, cp: cpSkillLinha(s.n) * s.v, hoje: '+' + s.v})) : [])]
+    ...(W || foco == 'cp' ? c.skills.filter(s => (!W || W.menos[s.n] != null || W.sabe && !W.sabe.has(s.n) && mediana(s.n) < META_MINIMA) && !DEGRAUS.includes((sk(s.n) || {}).v) && !DPS.DEPENDE[s.n]).map(s => ({n: s.n, skill: true, dano: W ? -(W.menos[s.n] || 0) : 0, cp: cpSkillLinha(s.n, -s.v), hoje: '+' + s.v})) : [])]
     .filter(x => foco == 'cp' || x.skill || !W || !(geralDe() && INCERTAS.includes(x.n) && x.usam >= USO_BOM))
     .filter(x => foco == 'cp' || x.skill || !W || linhaDano(x.n) || doDeus(x.n) || x.usam < USO_BOM); // o que a calculadora não conhece e os melhores usam, fica
   return minhas.map(x => {
