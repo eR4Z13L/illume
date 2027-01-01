@@ -17,10 +17,10 @@ const cpGen = (n, v) => { const p = n ? pesoCp(n) : null; return p == null ? 0 :
 const semCpGen = n => !!n && pesoCp(n) == null && !SEM_CP.test(n) && !CONTRA_GEN.test(n);
 const parecidaGen = n => /Damage Boost$|^Endurance Pen/.test(n) ? 'Damage Boost' : /Attack$/.test(n) ? 'Attack Bonus' : /Defense$|^Penetration$/.test(n) ? 'Defense Bonus' : '';
 const cpGuarda = (n, v) => semCpGen(n) ? cpGen(parecidaGen(n), v) : cpGen(n, v);
-/* a linha que veio do jogo: [vaga, cor, código do atributo, valor]. Um código novo ainda é reconhecido se só um atributo couber ali */
+/* a linha que veio do jogo: [vaga, cor, código do atributo, valor]. Um código novo ainda é reconhecido se, tirando os atributos de código já conhecido, só um couber ali; senão, talvez guarda os que cabem */
 function linhaGen(q, [vaga, g, id, bruto]) {
-  const l = GENUS.listas[q.v[vaga - 1]] || [], val = n => GENUS.pct.includes(n) ? bruto / 100 : bruto, cabe = GENUS.ids[id] ? [] : l.filter(x => x[0] == g && val(x[1]) >= x[2] && val(x[1]) <= x[3]);
-  const n = GENUS.ids[id] || (cabe.length == 1 ? cabe[0][1] : ''); return {vaga, g, n, id, v: n ? val(n) : bruto, topo: Math.max(0, ...l.filter(x => x[1] == n).map(x => x[3]))};
+  const l = GENUS.listas[q.v[vaga - 1]] || [], val = n => GENUS.pct.includes(n) ? bruto / 100 : bruto, sabidos = Object.values(GENUS.ids), cabe = GENUS.ids[id] ? [] : l.filter(x => x[0] == g && !sabidos.includes(x[1]) && val(x[1]) >= x[2] && val(x[1]) <= x[3]);
+  const n = GENUS.ids[id] || (cabe.length == 1 ? cabe[0][1] : ''); return {vaga, g, n, id, v: n ? val(n) : bruto, talvez: n ? [] : cabe.map(x => [x[1], val(x[1])]), topo: Math.max(0, ...l.filter(x => x[1] == n).map(x => x[3]))};
 }
 const valorGen = (n, v) => `+${v.toLocaleString('pt-BR', {maximumFractionDigits: 2})}${GENUS.pct.includes(n) ? '%' : ''}`;
 
@@ -61,7 +61,7 @@ let contaGen = {k: null, E: {}};
 function estadoGen(foco = focoCp()) {
   const J = !visita() && medidor.r && medidor.r.genus || null, W = pesosProntos(), k = [D, J, W, GENUS]; if (!contaGen.k || !k.every((x, i) => x === contaGen.k[i])) contaGen = {k, E: {}}; if (contaGen.E[foco]) return contaGen.E[foco];
   const cp = foco == 'cp' || !W, nota = (n, v) => cp ? cpGen(n, v) : danoGen(n, v, W), firme = !cp && foco == 'danocp', calcula = foco != 'cp' && temDano() && !semComparar() && !W;
-  const quadro = (b, i) => { const q = GENUS.quadros.find(x => x.k == b.k), l = (b.presets[i] || []).map(x => linhaGen(q, x)).filter(x => x.g).map(x => ({...x, nota: nota(x.n, x.v), guarda: cp ? cpGuarda(x.n, x.v) : danoGen(x.n, x.v, W), dano: danoGen(x.n, x.v, W), cp: cpGen(x.n, x.v)})); return {q, k: b.k, n: q.n, nivel: b.nivel, exp: b.exp, linhas: l, nota: soma(l.map(x => x.nota)), dano: soma(l.map(x => x.dano)), cp: soma(l.map(x => x.cp))} };
+  const quadro = (b, i) => { const q = GENUS.quadros.find(x => x.k == b.k), l = (b.presets[i] || []).map(x => linhaGen(q, x)).filter(x => x.g).map(x => ({...x, nota: nota(x.n, x.v), guarda: Math.max(...(x.n ? [[x.n, x.v]] : [['', 0], ...x.talvez]).map(([n, v]) => cp ? cpGuarda(n, v) : danoGen(n, v, W))), dano: danoGen(x.n, x.v, W), cp: cpGen(x.n, x.v)})); return {q, k: b.k, n: q.n, nivel: b.nivel, exp: b.exp, linhas: l, nota: soma(l.map(x => x.nota)), dano: soma(l.map(x => x.dano)), cp: soma(l.map(x => x.cp))} };
   const daqui = J ? J.quadros.filter(b => GENUS.quadros.some(q => q.k == b.k)) : [], quadros = daqui.map(b => quadro(b, J.ativo - 1)).map(Q => {
     const abertas = Math.min(9, Q.nivel), teto = soma(Q.q.v.slice(0, abertas).map(i => Math.max(0, ...GENUS.listas[i].map(x => nota(x[1], x[3])))));
     const vazias = Array.from({length: abertas}, (_, i) => i + 1).filter(v => !Q.linhas.some(x => x.vaga == v)).map(vaga => ({vaga, g: 0, n: '', v: 0, topo: 0, nota: 0, guarda: 0, dano: 0, cp: 0})), todas = [...Q.linhas, ...vazias].sort((a, b) => a.vaga - b.vaga);

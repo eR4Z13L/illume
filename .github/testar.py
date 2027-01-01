@@ -405,6 +405,8 @@ onload = async () => {
   j.eval("medidor.r = {...medidor.r, titulos: null}; desenhar()"); const falta = j.eval('estadoTit().faltam.length'); j.eval("ACOES.titTenho('13010021'); desenhar()"); ruim(j.eval('estadoTit().faltam.length') == falta - 1, 'marcar nao contou');
   // genus insight: um quadro com uma linha boa e oito fracas manda travar a boa; sem o medidor, sobra a lista do que procurar
   const gen = (certo, o) => { if (!certo) ruins.push('genus: ' + o) };
+  const acha = (...x) => j.eval(`(() => { const x = linhaGen(GENUS.quadros.find(q => q.k == 3), ${JSON.stringify(x)}); return [x.n, x.v, x.talvez.length > 1].join() })()`);
+  gen(acha(4, 4, 379, 223) == 'PvE Damage Boost,2.23,false', 'nao leu o PvE Damage Boost: ' + acha(4, 4, 379, 223)); gen(acha(7, 4, 99999, 110) == ',110,true', 'codigo novo sem os atributos que cabem: ' + acha(7, 4, 99999, 110));
   j.eval("gravar('focoSoul', 'cp'); medidor.r = {...medidor.r, genus: {ativo: 1, quadros: [{k: 2, nivel: 10, exp: 0, presets: [[[1, 1, 193, 12], [2, 1, 193, 12], [3, 1, 193, 12], [4, 5, 28, 295], [5, 1, 193, 12], [6, 1, 193, 12], [7, 1, 193, 12], [8, 1, 193, 12], [9, 1, 9999, 12]], []]}, {k: 6, nivel: 3, exp: 0, presets: [[[1, 1, 193, 12]], []]}]}}; irPara('Genus'); desenhar()");
   gen(j.eval("estadoGen().quadros[0].plano.trava.join()") == '4' && j.eval("estadoGen().quadros[0].plano.cada") == 40, 'travou ' + j.eval("JSON.stringify(estadoGen().quadros[0].plano)"));
   const quantos = s => j.document.querySelectorAll(s).length, chances = j.eval("estadoGen().quadros[0].plano.espera.reduce((v, x) => v * x.nao, 1) + estadoGen().quadros[0].plano.p");
