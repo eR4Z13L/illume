@@ -81,7 +81,7 @@ async function pedirMedidor() {
   if (!D || coreano() || visita()) { medidor = {de: '', r: null, leu: false}; return }
   const de = perfil.c, vez = quando || 1; if (medidor.de == de && medidor.vez == vez) return;
   if (medidor.de == de) medidor.vez = vez; else medidor = {de, r: null, leu: false, vez}; // de novo no mesmo personagem: a leitura anterior fica na tela até a nova chegar
-  try { const r = await json('api/medidor', {n: D.perfil.nome, s: perfil.s, classe: classe()}); if (medidor.de != de) return; medidor.r = r || medidor.r; gravar('temLutas', !!(medidor.r && medidor.r.lutas)); if (!Object.keys(barra).length && !ler('presetsBarra', null) && r && r.barra) usarBarraDoJogo() } catch { /* sem o medidor, a barra é a que a pessoa montar */ }
+  try { const r = await json('api/medidor', {n: D.perfil.nome, s: perfil.s, classe: classe()}); if (medidor.de != de) return; medidor.r = r || medidor.r; gravar('temLutas', !!(medidor.r && medidor.r.lutas)); gravar('temInv', !!(medidor.r && medidor.r.inventario)); if (!Object.keys(barra).length && !ler('presetsBarra', null) && r && r.barra) usarBarraDoJogo() } catch { /* sem o medidor, a barra é a que a pessoa montar */ }
   medidor.leu = true; desenhar();
   if (doJogoAgora() && medidor.r && medidor.r.ficha != null && Date.now() - 1000 * medidor.r.ficha > quando + 5000) atualizar(); // mudou no jogo depois da última leitura
 }

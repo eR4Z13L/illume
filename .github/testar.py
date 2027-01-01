@@ -86,6 +86,14 @@ assert medidor.titulos("x", 1) == {"usa": [13010021, 22010061], "tem": [13010021
 medidor.do_jogo = lambda *a: None; assert medidor.titulos("x", 1) is None
 medidor.do_jogo = do_jogo
 print("titulos ok")
+# inventario: as pilhas dos tres lugares, com nome do medidor, da pagina oficial ou nenhum
+guarda = medidor.do_jogo, medidor.nomes_dos_itens, medidor.pecas_vistas
+medidor.do_jogo = lambda *a: {"inventory": {"capturedUtc": "2027-01-01T21:08:00Z", "bag": [{"id": 536630001, "count": 2, "slot": 1}, {"id": 110330105, "count": 1, "slot": 2}], "characterStorage": [{"id": 999, "count": 3, "slot": 0, "expiresUtc": "2027-01-06T07:00:00Z"}]}}
+medidor.nomes_dos_itens = lambda: {"536630001": {"name": "Sync Stone (Unique) (Bound)", "grade": "Unique", "type": "USABLE", "icon": "I"}}; medidor.pecas_vistas = lambda: {"110330105": {"nome": "Dagger", "grau": "Unique", "img": "https://x/y.png"}}
+assert medidor.inventario("x", 1) == {"lugares": [[[536630001, 2], [110330105, 1]], [[999, 3, "2027-01-06T07:00:00Z"]], []], "itens": {"536630001": ["Sync Stone (Unique) (Bound)", "Unique", "USABLE", "I"], "110330105": ["Dagger", "Unique", "EQUIP", "https://x/y.png"]}, "quando": "2027-01-01T21:08:00Z"}
+medidor.do_jogo = lambda *a: None; assert medidor.inventario("x", 1) is None
+medidor.do_jogo, medidor.nomes_dos_itens, medidor.pecas_vistas = guarda
+print("inventario ok")
 
 # genus insight: as chances de cada cor e de cada linha fecham em 100%, e todo codigo do jogo tem de existir nas listas
 gen = json.loads(pedir("/dados/genus.json")); cinco = [1, 2, 3, 4, 5]
@@ -368,7 +376,7 @@ onload = async () => {
   for (const q of ['error', 'unhandledrejection']) j.addEventListener(q, e => ruins.push(e.message || String(e.reason)));
   while (!j.eval('!!D')) await sono(100);
   while (!j.eval('medidor.leu')) await sono(100);
-  j.eval(`gravar('temLutas', true); lutas = {de: perfil.c, vez: medidor.vez, falta: 0, l: [.3, .2, .1, null].map((p, i) => ({t: Date.now() - i * 1e6, dur: 90, fim: 'Kill', mapa: 1, nome: i < 3 ? 'Chefe' : 'Sozinho', lugar: 'Lugar', nivel: '', dps: 5e4 + 1e4 * i, costas: i ? .8 : null, parado: p, mortes: i, gParado: i < 3 ? .1 : null, gMortes: i < 3 ? 1 : null, posto: 1, de: i < 3 ? 5 : 1}))}`);
+  j.eval(`gravar('temLutas', true); gravar('temInv', true); lutas = {de: perfil.c, vez: medidor.vez, falta: 0, l: [.3, .2, .1, null].map((p, i) => ({t: Date.now() - i * 1e6, dur: 90, fim: 'Kill', mapa: 1, nome: i < 3 ? 'Chefe' : 'Sozinho', lugar: 'Lugar', nivel: '', dps: 5e4 + 1e4 * i, costas: i ? .8 : null, parado: p, mortes: i, gParado: i < 3 ? .1 : null, gMortes: i < 3 ? 1 : null, posto: 1, de: i < 3 ? 5 : 1}))}`);
   const abas = j.eval('Object.keys(TELAS)');
   for (const a of abas) {
     try { j.eval(`irPara(${JSON.stringify(a)}); desenhar()`) } catch (e) { ruins.push(a + ': ' + e.message) }
@@ -403,6 +411,19 @@ onload = async () => {
   ruim(j.eval("(estadoTit().vagas[0].troca || {x: {}}).x.n") == 'Unbound by Genus' && j.document.querySelector('.placa-troca'), 'nao mandou trocar'); ruim(j.eval("missoes().L.some(x => x.id == 'tit:troca:13010021')"), 'a troca nao virou missao');
   ruim(j.document.querySelectorAll('.busca-tit li').length == 6 && j.document.querySelectorAll('.carta-tit').length == 24, 'lista curta');
   j.eval("medidor.r = {...medidor.r, titulos: null}; desenhar()"); const falta = j.eval('estadoTit().faltam.length'); j.eval("ACOES.titTenho('13010021'); desenhar()"); ruim(j.eval('estadoTit().faltam.length') == falta - 1, 'marcar nao contou');
+  // inventario: soma as pilhas, busca por nome, troca de lugar e mostra o que nao tem nome; sem a leitura, a pagina sai do menu
+  const inv = (certo, o) => { if (!certo) ruins.push('inventario: ' + o) }, linhas = () => [...j.document.querySelectorAll('.inv-lista li')].map(x => x.querySelector('b').textContent + ' ' + x.querySelector('strong').textContent).join('|');
+  j.eval("gravar('temInv', false)"); inv(!j.eval("abasVisiveis().includes('Inventário')"), 'apareceu sem a leitura');
+  j.eval("gravar('temInv', true); medidor.r = {...medidor.r, inventario: {quando: '2027-01-01T21:08:00Z', lugares: [[[536630001, 2], [536630001, 3], [110330086, 1]], [], [[536630001, 4], [930100001, 1500]]], itens: {536630001: ['Sync Stone (Unique) (Bound)', 'Unique', 'USABLE', ''], 930100001: ['Kina (Bound)', 'Common', 'CURRENCY', '']}}}; irPara('Inventário'); desenhar()");
+  inv(linhas() == 'Sync Stone (Unique) 9|Item 110330086 1|Kina 1.500', 'lista: ' + linhas()); inv(j.document.querySelector('.inv-uteis strong').textContent == '9', 'total errado no alto');
+  inv(!j.document.querySelector('.inv-logo'), 'nada vence e mesmo assim avisou');
+  j.eval("{ const em = d => new Date(Date.now() + d * 864e5 + 6e4).toISOString(), L = medidor.r.inventario.lugares; L[0][0].push(em(4)); L[0].push([530716062, 7, em(1)], [530716061, 9, em(-1)], [930100029, 5, em(60)]) } desenhar()");
+  const logo = [...j.document.querySelectorAll('.inv-logo li')].map(x => x.querySelector('b').textContent + ' ' + x.querySelector('strong').textContent + ' ' + x.querySelector('.inv-vence').textContent.split(',')[0]).join('|');
+  inv(logo == 'Item 530716062 7 em 24 horas|Sync Stone (Unique) 2 em 4 dias', 'vence logo: ' + logo); inv(!linhas().includes('530716061'), 'mostrou o que ja venceu'); inv([...j.document.querySelectorAll('#invLista .inv-vence')].map(x => x.textContent).join('|') == '2 vencem em 4 dias|Vence em 24 horas|Vence em 60 dias', 'prazo na lista: ' + [...j.document.querySelectorAll('#invLista .inv-vence')].map(x => x.textContent).join('|'));
+  j.eval("medidor.r.inventario.lugares[0] = [[536630001, 5], [110330086, 1]]; desenhar()");
+  j.eval("ACOES.invOnde('2'); desenhar()"); inv(linhas() == 'Sync Stone (Unique) 4|Kina 1.500', 'Server Storage: ' + linhas());
+  const campo = j.document.getElementById('invBusca'); campo.value = 'KINÁ'; campo.dispatchEvent(new j.Event('input', {bubbles: true})); inv(linhas() == 'Kina 1.500', 'busca: ' + linhas());
+  j.eval("invBusca = ''; ACOES.invOnde(''); gravar('temInv', false); medidor.r = {...medidor.r, inventario: null}; irPara('Início'); desenhar()");
   // genus insight: um quadro com uma linha boa e oito fracas manda travar a boa; sem o medidor, sobra a lista do que procurar
   const gen = (certo, o) => { if (!certo) ruins.push('genus: ' + o) };
   const acha = (...x) => j.eval(`(() => { const x = linhaGen(GENUS.quadros.find(q => q.k == 3), ${JSON.stringify(x)}); return [x.n, x.v, x.talvez.length > 1].join() })()`);

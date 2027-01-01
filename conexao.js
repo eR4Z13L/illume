@@ -23,9 +23,10 @@ function partesCon() {
     ['Peças do Pantheon', !!r.pantheon, '', 'Só as que estão colocadas'],
     ['Títulos', !!r.titulos, '', 'Você marca os que tem'],
     ['Genus Insight', !!r.genus, '', 'A página mostra só o que procurar em cada vaga'],
+    ['Bolsa e baús', !!r.inventario, '', 'A página Inventário não aparece'],
     ['Missões e moedas da semana', !!r.semana, '', 'Você marca nas páginas da semana'],
     ['Lutas gravadas', C.lutas > 0, C.lutas > 0 ? `${num(C.lutas)}, a última há ${haCon(C.luta)}` : '', 'A página Lutas não aparece'],
-  ].map(([nome, tem, diz, sem], i) => ({nome, tem: tem && (i == 7 || !!meu), diz, sem}));
+  ].map(([nome, tem, diz, sem]) => ({nome, tem: tem && (nome == 'Lutas gravadas' || !!meu), diz, sem}));
 }
 function estadoCon(r) {
   if (!r) return conexao.lendo || !conexao.erro ? '<section class="painel con-estado" role="status"><h2>Procurando o Aion2Dps…</h2></section>' : `<section class="painel con-estado con-nao" role="alert"><h2>Não consegui conferir</h2><p>${esc(conexao.erro)}</p></section>`;

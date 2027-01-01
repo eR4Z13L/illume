@@ -770,6 +770,7 @@ function telaHeroi() {
 /* um losango por parada, na linha dourada da trilha do Combat Power: dourado cheio, está em dia; dourado vazado, tem o que fazer. A estrela desce com a página */
 const PARADAS = [
   ['Objetivos', 'A lista do que fazer agora, do que mais ajuda para o que menos ajuda. O que você já resolveu no jogo sai dela sozinho.'],
+  ['Inventário', 'A sua bolsa e os dois baús numa lista só: busque um item e veja quanto você tem e onde está.'],
   ['Equipamento', 'Cada peça por dentro: quais linhas manter, quais trocar e a chance de vir a que você quer.'],
   ['Skills', 'Escreva o nível que você quer em cada skill e veja o caminho até lá. Aqui também ficam os presets da sua barra.'],
   ['Arcanas', 'Quais Arcanas usar em cada vaga, contando o bônus de conjunto, e em quais vale a pena investir.'],
@@ -831,7 +832,7 @@ const ACOES_INICIO = {
   mapaDoInicio: k => { irPara('Mapa'); desenhar(); MAPA.ACOES.mapaIr(k) }, verBuildDoInicio: v => { irPara('Builds'); ACOES.verBuild(v) },
 };
 
-const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Bosses: () => telaBosses(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth(), Aion2Dps: () => telaConexao()};
+const TELAS = {Início: telaInicio, Objetivos: telaObjetivos, Builds: () => telaBuilds(), Classes: () => telaClasses(), Personagem: telaPersonagem, Inventário: () => telaInventario(), Equipamento: telaEquipamento, Arcanas: telaArcanas, Skills: telaSkills, Daevanion: telaDaevanion, Pantheon: () => telaPantheon(), Títulos: () => telaTitulos(), Genus: () => telaGenus(), Bosses: () => telaBosses(), Calculadora: () => telaCalculadora(), Lutas: () => telaLutas(), Mapa: () => MAPA.tela(), Season: () => telaSeason(), Abismo: () => telaAbismo(), Arena: () => telaArena(), Nightmare: () => telaNightmare(), Growth: () => telaGrowth(), Aion2Dps: () => telaConexao()};
 const DA_SEMANA = ['Season', 'Abismo', 'Arena', 'Nightmare', 'Growth'];
 const DESENHOS = {
   Início: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z', Personagem: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
@@ -842,6 +843,7 @@ const DESENHOS = {
   Lutas: 'M3 21h18M6 17v-5M10.5 17V7M15 17v-7M19.5 17V4', Bosses: 'M5 3c0 4 1 6 3 7M19 3c0 4-1 6-3 7M12 8c-4 0-6.500 2.800-6.500 6.300 0 2 1 3.400 2.500 4.200V21h8v-2.500c1.500-.8 2.500-2.200 2.500-4.200C18.500 10.800 16 8 12 8zM9.300 14h.01M14.700 14h.01',
   Season: 'M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500L12 17.300l-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.900z', Abismo: 'M12 2l7 8-7 12-7-12zM5 10h14M12 2l-3 8 3 12 3-12z',
   Arena: 'M4 4l12 12M20 4L8 16M4 4v3.500l9.500 9.500M20 4v3.500L10.500 17M5 15l4 4M19 15l-4 4M6 18l-2.500 2.500M18 18l2.500 2.500', Nightmare: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM16 4v4M14 6h4', Growth: 'M4 21V10a8 8 0 0 1 16 0v11M4 21h16M12 17v-7M9 12.500l3-3 3 3',
+  Inventário: 'M5 9h14v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8.500 9V6.500a3.500 3.500 0 0 1 7 0V9M5 14h14M12 12.500v3',
   Aion2Dps: 'M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4',
   Mapa: 'M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20',
   Genus: 'M12 12.500c-3 0-5.500 2.600-5.500 5 0 1.500 1.200 2.500 2.700 2.500 1 0 1.800-.500 2.800-.500s1.800.500 2.800.500c1.500 0 2.700-1 2.700-2.500 0-2.400-2.500-5-5.500-5zM5.300 9.500v1.800M9.500 5v2.200M14.500 5v2.200M18.700 9.500v1.800',
@@ -850,7 +852,7 @@ const DESENHOS = {
 };
 const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DESENHOS[n]}"/></svg>`;
 /* sem personagem dá para montar build e ver o mapa; num perfil da Coreia, as peças no lugar das builds */
-const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa', ...(BOSSES.grupos ? ['Bosses'] : []), 'Aion2Dps'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (t != 'Bosses' || BOSSES.grupos) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
+const abasVisiveis = () => !perfil ? ['Início', 'Builds', 'Classes', 'Mapa', ...(BOSSES.grupos ? ['Bosses'] : []), 'Aion2Dps'] : coreano() ? ['Início', 'Personagem', 'Mapa'] : Object.keys(TELAS).filter(t => (t != 'Lutas' || temLutas()) && (t != 'Inventário' || temInv()) && (t != 'Bosses' || BOSSES.grupos) && (![...DA_SEMANA, 'Genus'].includes(t) || !visita()) && (SEMANA.season || !DA_SEMANA.includes(t)));
 const doEndereco = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } };
 function irPara(v, historico = true) {
   if (v == 'Início' && coreano()) { const pr = ler('principal', null); if (pr) abrir(pr); else perfil = D = null } // o início é sempre o do personagem da pessoa
@@ -943,7 +945,7 @@ const ACOES = {
   mais: v => mudarMeta(v, 1), menos: v => mudarMeta(v, -1), tirar: v => { delete metas[v]; aviso = ''; mudouMeta() },
   subir: v => { const l = Object.keys(metas), i = l.indexOf(v); [l[i - 1], l[i]] = [l[i], l[i - 1]]; metas = Object.fromEntries(l.map(n => [n, metas[n]])); mudouMeta() },
   principalAbrir: () => { abrir(ler('principal', null)); return false }, principalTrocar: () => { gravar('principal', perfil); gravar('perfil', perfil); lembrar('recentesEu', perfil) },
-  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...ACOES_BOS, ...ACOES_CON, ...MAPA.ACOES,
+  ...ACOES_INICIO, ...ACOES_BUILD, ...ACOES_TOPO, ...ACOES_BARRA, ...ACOES_PRESETS, ...ACOES_DPS, ...ACOES_PAN, ...ACOES_TIT, ...ACOES_GEN, ...ACOES_SOUL, ...ACOES_LUTAS, ...ACOES_SEM, ...ACOES_SEA, ...ACOES_ABI, ...ACOES_ARE, ...ACOES_NIG, ...ACOES_BOS, ...ACOES_CON, ...ACOES_INV, ...MAPA.ACOES,
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || ACOES[el.dataset.a](el.dataset.v, el) === false) return; anotarBuild(); desenhar() });
 /* a build aberta entra no histórico: o Voltar do navegador fecha a build antes de sair da página */

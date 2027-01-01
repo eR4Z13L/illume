@@ -167,6 +167,42 @@ def asas(nome, servidor):
     return sorted({de[n] for n in tem if n in de}) or None
 
 
+# os nomes dos itens vem junto com o Aion2Dps instalado; as pecas que ele nao conhece, o Illume ja viu na pagina oficial
+TABELA = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Aion2Dps/data/items/items.json"
+
+
+def nomes_dos_itens():
+    try:
+        quando = TABELA.stat().st_mtime
+        if guardado.get("itens", (0,))[0] != quando:
+            guardado["itens"] = (quando, json.loads(TABELA.read_text(encoding="utf-8")))
+        return guardado["itens"][1]
+    except (OSError, ValueError):
+        return {}
+
+
+def pecas_vistas():
+    try:
+        return json.loads((AQUI / "dados/cache/dojogo.json").read_text(encoding="utf-8")).get("pecas", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def inventario(nome, servidor):
+    """A bolsa, o bau do personagem e o Server Storage: as pilhas [item, quantidade, quando vence] de cada um (a data so aparece no que vence), e [nome, cor, tipo, desenho] de cada item conhecido."""
+    i = (do_jogo(nome, servidor, "inventory") or {}).get("inventory")
+    if not i:
+        return None
+    lugares = [[[x["id"], x["count"], *([x["expiresUtc"]] if x.get("expiresUtc") else [])] for x in i.get(k) or []] for k in ("bag", "characterStorage", "serverStorage")]
+    tabela, vistas, itens = nomes_dos_itens(), pecas_vistas(), {}
+    for n in {str(x[0]) for l in lugares for x in l}:
+        if n in tabela:
+            itens[n] = [tabela[n].get(k) or "" for k in ("name", "grade", "type", "icon")]
+        elif n in vistas:
+            itens[n] = [vistas[n].get("nome") or "", vistas[n].get("grau") or "", "EQUIP", vistas[n].get("img") or ""]
+    return {"lugares": lugares, "itens": itens, "quando": i.get("capturedUtc")}
+
+
 def genus(nome, servidor):
     """Os quadros do Genus Insight, com as linhas de cada preset: [vaga, cor de 1 a 5, codigo do atributo, valor]."""
     g = (do_jogo(nome, servidor, "genus") or {}).get("genus") or {}
@@ -332,7 +368,7 @@ def urllib_path(p):
 
 def ler(nome, servidor, classe):
     de, r = nomes(), {}
-    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("asas", lambda: asas(nome, servidor)), ("semana", lambda: semana(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
+    for k, f in (("barra", lambda: barra(nome, servidor, de)), ("arcanas", lambda: arcanas(nome, servidor, de)), ("pantheon", lambda: pantheon(nome, servidor)), ("titulos", lambda: titulos(nome, servidor)), ("genus", lambda: genus(nome, servidor)), ("asas", lambda: asas(nome, servidor)), ("inventario", lambda: inventario(nome, servidor)), ("semana", lambda: semana(nome, servidor)), ("lutas", lambda: lutas(nome, classe, de))):
         try:
             r[k] = f()
         except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):  # arquivo em uso ou de outra versao: segue sem ele
